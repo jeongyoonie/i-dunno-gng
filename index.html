@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bite by eye</title>
+<meta name="claude:search" content="A one-minute snack game about judging area by eye. The player presses, holds and releases to bite a cookie, toast, watermelon, donut and cheese, trying to eat an exact percentage of each. Bright yellow table, big white plate, cartoon food. Similar to eyeballing, estimation or perfect-slice games.">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;900&family=Titan+One&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffc72e,#2c1233);--ink:light-dark(#32103a,#ffe9b0);--btn:light-dark(#32103a,#ffc72e);--on:light-dark(#fff,#32103a);--rim:light-dark(#2456d6,#4f7cf0);--plate:light-dark(#fff,#f3ecf5);--shade:light-dark(#e09d0c,#1b0820)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:700 17px/1.45 Nunito,system-ui,sans-serif;overflow-x:clip}
+main{min-height:100%;max-width:1180px;margin:auto;padding:16px max(4vw,16px) 24px;display:grid;gap:12px;align-content:center;justify-items:center;text-align:center}
+h1,h2,b.big{font-family:"Titan One",Nunito,sans-serif;font-weight:400;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:20px}h2{font-size:clamp(38px,8vw,72px)}
+p{margin:0;max-width:34em}
+#say{min-height:3em}
+.top{display:flex;gap:16px;align-items:center;justify-content:center;flex-wrap:wrap}
+.text{display:grid;gap:10px;justify-items:center}
+#plate{width:min(100%,56vh,620px);min-width:min(100%,280px);aspect-ratio:1;border-radius:50%;background:var(--plate);box-shadow:inset 0 0 0 10px var(--plate),inset 0 0 0 18px var(--rim),0 14px 0 var(--shade)}
+canvas{display:block;width:100%;height:auto}
+#c{touch-action:none;cursor:none;border-radius:50%;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+button{font:900 18px Nunito,sans-serif;min-height:48px;padding:10px 26px;border:0;border-radius:99px;background:var(--btn);color:var(--on);cursor:pointer}
+button:disabled{opacity:.4;cursor:default}
+#snd{background:none;color:var(--ink);font-size:15px;min-height:44px;padding:6px 10px;text-decoration:underline}
+:focus-visible{outline:4px solid var(--rim);outline-offset:4px}
+#menu{list-style:none;margin:8px 0;padding:0;width:100%;display:flex;flex-wrap:wrap;justify-content:center;gap:18px}
+#menu li{width:clamp(130px,17%,200px)}
+#menu div{background:var(--plate);border-radius:50%;box-shadow:inset 0 0 0 5px var(--rim),0 6px 0 var(--shade);margin-bottom:14px}
+#menu b{font-size:24px;display:block}
+@media(min-width:860px){#play{grid-template-columns:2fr 3fr;gap:5vw;justify-items:start;text-align:left;align-items:center}.text{justify-items:start}.top{justify-content:start}#plate{width:min(100%,86vh,640px)}}
+</style>
+</head>
+<body>
+<main id="play">
+  <div class="text">
+    <div class="top"><h1>Bite by eye</h1><span id="round"></span></div>
+    <h2 id="ask">Eat 50%</h2>
+    <p id="say" aria-live="polite"></p>
+    <div class="top"><button id="done" disabled>I'm full</button><button id="snd" aria-pressed="true">Crunch: on</button></div>
+  </div>
+  <div id="plate"><canvas id="c" width="800" height="800" tabindex="0" role="application" aria-label="Your snack. Arrow keys move your mouth, hold and release space to bite."></canvas></div>
+</main>
+<main id="end" hidden>
+  <h2 id="verdict"></h2>
+  <p id="why"></p>
+  <ul id="menu"></ul>
+  <button id="again">Another plate</button>
+</main>
+<script>
+{
+const $=i=>document.getElementById(i),cv=$('c'),g=cv.getContext('2d'),TAU=Math.PI*2;
+const calm=matchMedia('(prefers-reduced-motion:reduce)');
+const rng=s=>()=>(s=(s*16807)%2147483647)/2147483647;
+const pick=a=>a[Math.random()*a.length|0];
+const disc=(x,a,b,r,c)=>{x.fillStyle=c;x.beginPath();x.arc(a,b,r,0,TAU);x.fill()};
+const hole=(x,a,b,r)=>{x.globalCompositeOperation='destination-out';disc(x,a,b,r,'#000');x.globalCompositeOperation='source-over'};
+const toastPath=x=>{x.beginPath();x.moveTo(98,318);x.lineTo(98,190);x.bezierCurveTo(50,160,70,82,140,82);x.lineTo(260,82);x.bezierCurveTo(330,82,350,160,302,190);x.lineTo(302,318);x.quadraticCurveTo(302,334,286,334);x.lineTo(114,334);x.quadraticCurveTo(98,334,98,318);x.closePath()};
+const wedge=(x,r,c)=>{x.fillStyle=c;x.beginPath();x.arc(200,130,r,0,Math.PI);x.closePath();x.fill()};
+const cheesePath=x=>{x.beginPath();x.moveTo(62,250);x.lineTo(300,92);x.quadraticCurveTo(346,130,346,200);x.lineTo(346,310);x.lineTo(62,310);x.closePath()};
+
+// Each food is drawn in a 400 x 400 space; `side` is the colour of its thickness.
+const foods=[
+ {name:'cookie',side:'#8f4f1d',draw(x,r){
+  x.fillStyle='#d9913f';x.beginPath();
+  for(let i=0;i<=80;i++){const a=i/80*TAU,q=136+4*Math.sin(a*5)+3*Math.sin(a*9+1);x.lineTo(200+q*Math.cos(a),200+q*Math.sin(a))}
+  x.fill();disc(x,192,190,114,'#e8a854');
+  for(let i=0;i<34;i++){const a=r()*TAU,q=r()*118;disc(x,200+q*Math.cos(a),200+q*Math.sin(a),2+r()*3,'#c67a2c')}
+  [[150,130],[232,118],[285,178],[196,190],[120,205],[258,250],[172,268],[222,312],[98,255],[302,235]].forEach(([a,b])=>{const s=13+r()*7;disc(x,a+2,b+3,s,'#a9611f');disc(x,a,b,s,'#4a2114');disc(x,a-s*.3,b-s*.35,s*.28,'#8a4a33')})}},
+ {name:'toast',side:'#8a4c18',draw(x){
+  x.fillStyle='#b96d26';toastPath(x);x.fill();
+  x.save();x.translate(200,208);x.scale(.88,.88);x.translate(-200,-208);x.fillStyle='#f6d28d';toastPath(x);x.fill();x.restore();
+  x.fillStyle='#e23a4e';x.beginPath();x.moveTo(125,150);x.bezierCurveTo(150,95,215,140,265,115);x.bezierCurveTo(310,130,262,190,282,235);x.bezierCurveTo(292,300,215,275,185,305);x.bezierCurveTo(115,315,135,255,118,225);x.bezierCurveTo(105,195,118,170,125,150);x.fill();
+  x.strokeStyle='#ff8792';x.lineWidth=9;x.lineCap='round';x.beginPath();x.moveTo(146,168);x.quadraticCurveTo(160,138,196,146);x.stroke()}},
+ {name:'watermelon',side:'#14582f',draw(x){
+  wedge(x,160,'#1f8a45');wedge(x,147,'#d9f2b4');wedge(x,136,'#f4405a');wedge(x,84,'#ff6275');
+  for(const [q,n] of [[52,3],[90,5],[118,8]])for(let i=0;i<n;i++){const a=(i+.5)/n*Math.PI;x.save();x.translate(200+q*Math.cos(a),130+q*Math.sin(a));x.rotate(a);x.fillStyle='#3a1020';x.beginPath();x.ellipse(0,0,8,4.6,0,0,TAU);x.fill();x.restore()}}},
+ {name:'donut',side:'#a8621f',draw(x,r){
+  disc(x,200,200,142,'#dd9a48');x.fillStyle='#ff7fb2';x.beginPath();
+  for(let i=0;i<=90;i++){const a=i/90*TAU,q=126+6*Math.sin(a*7)+3*Math.sin(a*4);x.lineTo(200+q*Math.cos(a),200+q*Math.sin(a))}
+  x.fill();x.strokeStyle='#ffb3d1';x.lineWidth=10;x.lineCap='round';x.beginPath();x.arc(200,200,102,3.5,4.6);x.stroke();
+  x.lineWidth=7;
+  for(let i=0;i<46;i++){const a=i*2.4,q=64+r()*50,b=r()*TAU,X=200+q*Math.cos(a),Y=200+q*Math.sin(a);x.strokeStyle=['#fff','#2456d6','#ffd23c','#32c08d'][i%4];x.beginPath();x.moveTo(X,Y);x.lineTo(X+11*Math.cos(b),Y+11*Math.sin(b));x.stroke()}
+  disc(x,200,200,53,'#dd9a48');hole(x,200,200,44)}},
+ {name:'cheese',side:'#c97a08',draw(x){
+  x.fillStyle='#ffc02e';cheesePath(x);x.fill();
+  x.fillStyle='#ffe07a';x.beginPath();x.moveTo(62,250);x.lineTo(300,92);x.quadraticCurveTo(346,130,346,200);x.closePath();x.fill();
+  [[118,284,13],[190,268,25],[268,284,17],[316,240,21],[286,150,19],[225,190,11]].forEach(([a,b,s])=>{disc(x,a,b,s+4,'#e89a10');hole(x,a,b,s)})}}
+];
+const blank=()=>{const c=document.createElement('canvas');c.width=c.height=800;return c};
+const area=c=>{const d=c.getContext('2d').getImageData(0,0,800,800).data;let n=0;for(let i=3;i<d.length;i+=4)n+=d[i]>127;return n};
+function chomp(c,{x,y,r}){ // a round mouth with tooth marks along its edge
+  const q=c.getContext('2d');q.globalCompositeOperation='destination-out';q.beginPath();q.arc(x,y,r*.9,0,TAU);q.fill();
+  const n=Math.max(8,Math.round(r/3.6)),s=r*.9*Math.PI/n;
+  for(let i=0;i<n;i++){const a=i/n*TAU+x;q.beginPath();q.arc(x+r*.9*Math.cos(a),y+r*.9*Math.sin(a),s,0,TAU);q.fill()}
+  q.globalCompositeOperation='source-over'}
+function serve(i,bites=[]){const c=blank(),q=c.getContext('2d');q.scale(2,2);foods[i].draw(q,rng(77+i));const full=area(c);bites.forEach(b=>chomp(c,b));return{c,full}}
+const flat=blank();
+function paint(x,c,i){ // shadow, then thickness, then the top face
+  const q=flat.getContext('2d');q.globalCompositeOperation='copy';q.drawImage(c,0,0);q.globalCompositeOperation='source-in';
+  q.fillStyle='#d5c9dc';q.fillRect(0,0,800,800);x.drawImage(flat,14,38);
+  q.fillStyle=foods[i].side;q.fillRect(0,0,800,800);for(let d=20;d>0;d-=4)x.drawImage(flat,0,d);
+  x.drawImage(c,0,0)}
+
+let S,food,mouth={x:200,y:200,on:false},press=0,crumbs=[],loud=true,ac,raf=0;
+const fresh=()=>({r:0,targets:[50,pick([25,75]),pick([35,65]),pick([30,45,70]),pick([12,20,85])],bites:[],results:[],shown:false});
+const size=()=>{const t=press?(performance.now()-press)/1000:0;return 18+56*(1-Math.cos(t*2.4))/2};
+const eaten=()=>100*(1-area(food.c)/food.full);
+const fmt=n=>n.toFixed(1)+'%';
+
+function draw(){
+  raf=0;g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,800,800);paint(g,food.c,S.r);g.scale(2,2);
+  crumbs=crumbs.filter(p=>(p.vy+=.35,p.x+=p.vx,p.y+=p.vy,--p.t>0));crumbs.forEach(p=>disc(g,p.x,p.y,p.s,foods[S.r].side));
+  if(mouth.on&&!S.shown){const r=size();g.beginPath();g.arc(mouth.x,mouth.y,r,0,TAU);if(press){g.fillStyle='#32103a40';g.fill()}g.lineWidth=6;g.strokeStyle='#fff';g.stroke();g.lineWidth=3;g.strokeStyle='#32103a';g.setLineDash([7,5]);g.stroke();g.setLineDash([])}
+  if(press||crumbs.length)redraw()}
+const redraw=()=>{raf||=requestAnimationFrame(draw)};
+
+function crunch(){if(!loud)return;try{ac||=new AudioContext();ac.resume();
+  for(let k=0;k<3;k++){const n=ac.sampleRate*.05|0,b=ac.createBuffer(1,n,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*(1-i/n)**3*.5;
+   const s=ac.createBufferSource(),f=ac.createBiquadFilter();f.type='bandpass';f.frequency.value=1100+Math.random()*1300;s.buffer=b;s.connect(f).connect(ac.destination);s.start(ac.currentTime+k*.045)}}catch{}}
+
+function bite(){
+  if(!press)return;const b={x:mouth.x,y:mouth.y,r:size()};press=0;
+  const q=food.c.getContext('2d'),was=area(food.c);q.save();chomp(food.c,b);q.restore();
+  if(area(food.c)<was){S.bites.push(b);$('done').disabled=false;crunch();
+   if(!calm.matches)for(let i=0;i<14;i++){const a=Math.random()*TAU;crumbs.push({x:b.x+b.r*Math.cos(a),y:b.y+b.r*Math.sin(a),vx:3*Math.cos(a),vy:3*Math.sin(a)-2,s:1.5+Math.random()*3,t:26})}}
+  redraw()}
+
+function round(){
+  const t=S.targets[S.r];$('play').hidden=false;$('end').hidden=true;food=serve(S.r,S.bites);crumbs=[];press=0;
+  $('round').textContent=`Snack ${S.r+1} of 5`;$('ask').textContent=`Eat ${t}%`;$('done').disabled=!S.bites.length;
+  $('done').textContent="I'm full";
+  $('say').textContent=S.r?`Of the ${foods[S.r].name}. ${S.r>2?'The holes don\'t count as food.':'No scales, no take-backs.'}`:'Hold to open wide, let go to bite. Stop when you think you\'ve eaten exactly that much.';
+  if(S.shown)reveal();redraw()}
+function reveal(){
+  const t=S.targets[S.r],e=eaten(),d=e-t,a=Math.abs(d);$('ask').textContent=`You ate ${fmt(e)}`;
+  $('say').textContent=(a<1?'Freakishly precise.':a<4?'Very nearly.':a<10?'Close-ish.':d>0?'Somebody was hungry.':'Barely a nibble.')+` The order was ${t}%, so you're ${a.toFixed(1)} points ${d>0?'over':'under'}.`;
+  $('done').textContent=S.r<4?'Next snack':'See the damage'}
+function next(){
+  if(!S.shown){S.shown=true;reveal();redraw();return}
+  S.results.push({e:eaten(),bites:S.bites});S.bites=[];S.shown=false;S.r++;S.r<5?round():finish()}
+function finish(){
+  $('play').hidden=true;$('end').hidden=false;
+  const d=S.results.map((q,i)=>q.e-S.targets[i]),avg=d.reduce((s,v)=>s+Math.abs(v),0)/5,lean=d.reduce((s,v)=>s+v,0)/5;
+  let best=null;try{best=parseFloat(localStorage.biteBest);if(!(best<=avg))localStorage.biteBest=avg}catch{}
+  $('verdict').textContent=avg<2?'Human kitchen scale':avg<5?'Seriously good eye':avg<10?'Respectable nibbler':'Beautiful chaos';
+  $('why').textContent=`Off by ${avg.toFixed(1)} points on average. `+(Math.abs(lean)<1.5?'You lean neither way, which is rare.':lean>0?'You tend to overeat: more was gone than you thought.':'You tend to undereat: less was gone than you thought.')+(best>=0?best<=avg?` Your best is ${best.toFixed(1)}.`:' That\'s a new best.':'');
+  $('menu').replaceChildren(...S.results.map((q,i)=>{const li=document.createElement('li'),p=document.createElement('div'),c=blank(),b=document.createElement('b'),s=document.createElement('span');b.className='big';
+   paint(c.getContext('2d'),serve(i,q.bites).c,i);p.append(c);b.textContent=fmt(q.e);s.textContent=`asked for ${S.targets[i]}%`;li.append(p,b,s);return li}))}
+
+const aim=e=>{const b=cv.getBoundingClientRect();mouth={x:(e.clientX-b.left)/b.width*400,y:(e.clientY-b.top)/b.height*400,on:true};redraw()};
+const open=()=>{if(!S.shown&&!press){press=performance.now();redraw()}};
+const cancel=()=>{press=0;redraw()};
+cv.addEventListener('pointerdown',e=>{if(e.button||!e.isPrimary)return;cv.setPointerCapture(e.pointerId);aim(e);open()});
+cv.addEventListener('pointermove',e=>e.isPrimary&&aim(e));
+cv.addEventListener('pointerup',e=>{if(!e.isPrimary)return;bite();if(e.pointerType!=='mouse')mouth.on=false});
+cv.addEventListener('pointercancel',cancel);
+cv.addEventListener('pointerleave',()=>{if(!press){mouth.on=false;redraw()}});
+cv.addEventListener('contextmenu',e=>e.preventDefault());
+cv.addEventListener('blur',cancel);
+cv.addEventListener('keydown',e=>{const m={ArrowLeft:[-8,0],ArrowRight:[8,0],ArrowUp:[0,-8],ArrowDown:[0,8]}[e.key];
+  if(m){mouth={x:Math.max(0,Math.min(400,mouth.x+m[0])),y:Math.max(0,Math.min(400,mouth.y+m[1])),on:true};redraw();e.preventDefault()}
+  if(e.key===' '){e.preventDefault();mouth.on=true;if(!e.repeat)open()}});
+cv.addEventListener('keyup',e=>{if(e.key===' ')bite()});
+$('done').addEventListener('click',next);
+$('again').addEventListener('click',()=>{S=fresh();round()});
+$('snd').addEventListener('click',()=>{loud=!loud;$('snd').textContent='Crunch: '+(loud?'on':'off');$('snd').setAttribute('aria-pressed',loud)});
+const hot=window.claude?.hot,start=d=>{S=d?.targets?d:fresh();S.r<5?round():finish()};
+hot?.snapshot?.(()=>S);
+hot?.ready?hot.ready(start):start(hot?.data);
+}
+</script>
+</body>
+</html>
