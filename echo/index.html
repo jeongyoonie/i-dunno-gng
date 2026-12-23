@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Echo puzzle game</title>
+<meta name="claude:search" content="Echo is a three-level browser puzzle game about time loops. You move a small round character for ten seconds, then time rewinds and an echo repeats what you did while you play again, holding plates to open doors and switch off lasers. Top-down rooms in deep teal with a coral hero and pale mint ghosts. Also called a time-clone or ghost-replay puzzle.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#052d32;--panel:#0b4449;--ink:#effaf3;--soft:#a9d3cb;--hero:#ff7259;--echo:#a8f0d8;--sun:#ffe08a}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:radial-gradient(circle at 50% 35%,#0c5155,var(--bg) 70%);color:var(--ink);font:16px/1.4 Fredoka,"Trebuchet MS",sans-serif}
+main{min-height:100%;max-width:980px;margin:auto;padding:14px 16px;display:flex;flex-direction:column;justify-content:center;gap:12px}
+header,footer{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px}
+h1{margin:0;font-size:36px;font-weight:600;line-height:1.05}
+nav,.acts{display:flex;flex-wrap:wrap;gap:8px}
+button{font:500 16px Fredoka,"Trebuchet MS",sans-serif;color:var(--ink);background:var(--panel);border:0;border-radius:12px;min-height:44px;min-width:44px;padding:0 14px;cursor:pointer}
+button:hover{background:#12595e}
+button:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+button[aria-current=true],.main{background:var(--hero);color:#33100a}
+button[aria-current=true]:hover,.main:hover{background:#ff8b75}
+button:disabled{opacity:.4;cursor:default}
+#hint{margin:0;min-height:2.8em;color:var(--ink)}
+.stage{position:relative;width:min(100%,calc((100dvh - 270px)*15/9));min-width:min(100%,300px);margin:auto}
+canvas{display:block;width:100%;aspect-ratio:15/9;border-radius:16px;touch-action:none;box-shadow:0 14px 0 #021e22}
+#timer{height:12px;border-radius:6px;background:#021e22;margin-bottom:8px;overflow:hidden}
+#fill{height:100%;background:var(--sun);transform-origin:left}
+#card{position:absolute;inset:20px 0 0;display:grid;place-content:center;justify-items:center;gap:12px;text-align:center;background:#052d32e6;border-radius:16px;padding:16px}
+#card[hidden]{display:none}
+#card h2{margin:0;font-size:32px;font-weight:600;line-height:1.05}
+#card p{margin:0;max-width:34ch}
+#selves{color:var(--soft)}
+.keys{margin:14px 0 0;color:var(--soft);font-size:14px}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Echo</h1>
+    <nav id="levels" aria-label="Levels"></nav>
+  </header>
+  <p id="hint" aria-live="polite"></p>
+  <div class="stage">
+    <div id="timer"><div id="fill"></div></div>
+    <canvas id="board" role="img" aria-label="Top-down puzzle room"></canvas>
+    <div id="card" hidden>
+      <h2 id="cardTitle"></h2>
+      <p id="cardText"></p>
+      <button id="next" class="main"></button>
+    </div>
+  </div>
+  <p class="keys">Move with arrow keys or WASD, or drag on the room. Space rewinds, R retries, Z removes your last echo.</p>
+  <footer>
+    <span id="selves"></span>
+    <div class="acts">
+      <button id="rewind" class="main">Rewind now</button>
+      <button id="retry">Retry</button>
+      <button id="undo">Undo echo</button>
+      <button id="sound" aria-pressed="false">Sound off</button>
+    </div>
+  </footer>
+</main>
+<script>
+{
+// ---------- Things that are fun to change ----------
+const SECONDS = 10;      // how long each loop lasts
+const SPEED = 4.5;       // tiles per second
+const COLORS = {hero:'#ff7259', echo:'#a8f0d8', sun:'#ffe08a', laser:'#ff4d6d'};
+
+// Map key: # wall, . floor, S start, E exit, a/b plates,
+// A/B doors opened by the matching plates, L laser switched off by plate b.
+// If a letter has several plates, all of them must be held at once.
+const LEVELS = [
+  {name:'Hold the door', selves:2,
+   hint:'The door only stays open while someone stands on the plate. Stand on it, rewind, then walk through as your next self.',
+   map:['###############',
+        '#......#......#',
+        '#......#......#',
+        '#.a....#......#',
+        '#......A....E.#',
+        '#......#......#',
+        '#.S....#......#',
+        '#......#......#',
+        '###############']},
+  {name:'Chain of selves', selves:3,
+   hint:'Two doors, three of you. One self can let another through, but don’t bump into yourself.',
+   map:['###############',
+        '#....#....#...#',
+        '#.a..#....#...#',
+        '#....#....#...#',
+        '#....A....B.E.#',
+        '#....#....#...#',
+        '#....#..b.#...#',
+        '#.S..#....#...#',
+        '###############']},
+  {name:'Four of a kind', selves:4,
+   hint:'The striped door needs both of its plates held. The red laser is deadly until someone switches it off.',
+   map:['###############',
+        '#.a..#....#...#',
+        '#....#....L...#',
+        '##.###....L.E.#',
+        '#....A....L...#',
+        '#....#....#...#',
+        '#.##.#.####...#',
+        '#S..a#...b#...#',
+        '###############']}
+];
+
+// ---------- Setup ----------
+const W = 15, H = 9, STEP = 1/60, TICKS = SECONDS*60, R = .3;
+const $ = id => document.getElementById(id);
+const cv = $('board'), g = cv.getContext('2d');
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+let level = 0, L, echoes = [], me, rec, tick, mode = 'ready', rewindAt = 0, held = {}, away = [], clock = 0, soundOn = false, audio;
+const keys = new Set();
+let drag = null;
+
+function load(i, saved = []) {
+  level = i;
+  const map = LEVELS[i].map;
+  L = {...LEVELS[i], plates:[], start:null, exit:null};
+  map.forEach((row, y) => [...row].forEach((c, x) => {
+    if (c === 'S') L.start = {x:x+.5, y:y+.5};
+    if (c === 'E') L.exit = {x:x+.5, y:y+.5};
+    if (c === 'a' || c === 'b') L.plates.push({c, x, y});
+  }));
+  echoes = saved;
+  $('card').hidden = true;
+  begin(L.hint);
+}
+// Start a fresh attempt. Existing echoes are kept.
+function begin(msg) {
+  me = {...L.start, dx:0, dy:1};
+  rec = []; tick = 0; mode = 'ready';
+  away = echoes.map(() => false);
+  held = holding();
+  if (msg) $('hint').textContent = msg;
+  drawUi();
+}
+function drawUi() {
+  $('levels').innerHTML = LEVELS.map((l, i) => `<button data-i="${i}" aria-current="${i === level}" aria-label="Level ${i+1}: ${l.name}">${i+1}</button>`).join('');
+  $('selves').textContent = `${L.name}: self ${echoes.length+1} of ${L.selves}`;
+  $('undo').disabled = !echoes.length;
+}
+
+// ---------- Rules ----------
+const echoPos = (e, t) => e[Math.min(t, e.length-1)];
+const tile = (x, y) => L.map[Math.floor(y)]?.[Math.floor(x)] ?? '#';
+function holding() {
+  const people = [[me.x, me.y], ...echoes.map(e => echoPos(e, tick))];
+  const out = {a:true, b:true};
+  for (const p of L.plates) {
+    p.on = people.some(q => Math.floor(q[0]) === p.x && Math.floor(q[1]) === p.y);
+    if (!p.on) out[p.c] = false;
+  }
+  return out;
+}
+const solidTile = c => c === '#' || (c === 'A' && !held.a) || (c === 'B' && !held.b);
+const corners = (x, y) => [[x-R,y-R],[x+R,y-R],[x-R,y+R],[x+R,y+R]];
+function blocked(x, y) {
+  // A door that shuts on you lets you step out instead of trapping you.
+  const inside = new Set(corners(me.x, me.y).map(([a, b]) => Math.floor(a)+','+Math.floor(b)));
+  return corners(x, y).some(([a, b]) => {
+    const c = tile(a, b);
+    return solidTile(c) && !(c !== '#' && inside.has(Math.floor(a)+','+Math.floor(b)));
+  });
+}
+function move(dx, dy) {
+  const d = SPEED*STEP;
+  if (!blocked(me.x+dx*d, me.y)) me.x += dx*d;
+  else if (!dy && !solidTile(tile(me.x+Math.sign(dx), me.y))) slide('y', d);
+  if (!blocked(me.x, me.y+dy*d)) me.y += dy*d;
+  else if (!dx && !solidTile(tile(me.x, me.y+Math.sign(dy)))) slide('x', d);
+}
+// Nudge toward the middle of an opening so narrow gaps feel easy.
+function slide(axis, d) {
+  const off = Math.floor(me[axis])+.5-me[axis];
+  const p = {x:me.x, y:me.y};
+  p[axis] += Math.sign(off)*Math.min(Math.abs(off), d);
+  if (!blocked(p.x, p.y)) me[axis] = p[axis];
+}
+function input() {
+  let x = 0, y = 0;
+  if (keys.has('arrowleft') || keys.has('a')) x--;
+  if (keys.has('arrowright') || keys.has('d')) x++;
+  if (keys.has('arrowup') || keys.has('w')) y--;
+  if (keys.has('arrowdown') || keys.has('s')) y++;
+  if (drag && Math.hypot(drag.x, drag.y) > 10) {
+    x = drag.x; y = drag.y;
+    if (Math.abs(x) > 2.4*Math.abs(y)) y = 0;
+    else if (Math.abs(y) > 2.4*Math.abs(x)) x = 0;
+  }
+  const n = Math.hypot(x, y);
+  return n ? [x/n, y/n] : [0, 0];
+}
+function update() {
+  const [dx, dy] = input();
+  if (mode === 'ready' && (dx || dy)) mode = 'play';   // the clock waits for you
+  if (mode !== 'play') return;
+  const before = JSON.stringify(held);
+  held = holding();
+  if (JSON.stringify(held) !== before) beep(held.a || held.b ? 520 : 300, .08);
+  if (dx || dy) { move(dx, dy); me.dx = dx; me.dy = dy; }
+  rec.push([me.x, me.y]);
+  if (Math.hypot(me.x-L.exit.x, me.y-L.exit.y) < .5) return win();
+  if (!held.b && corners(me.x, me.y).some(([x, y]) => tile(x, y) === 'L')) return fail('Zapped! Someone has to hold the plate that switches the laser off.');
+  for (let i = 0; i < echoes.length; i++) {
+    const p = echoPos(echoes[i], tick), d = Math.hypot(p[0]-me.x, p[1]-me.y);
+    // You all start on the same spot, so an echo is only dangerous once you have parted.
+    if (d > 1) away[i] = true;
+    else if (away[i] && d < .5) return fail('Paradox! You bumped into yourself. Try that loop again.');
+  }
+  if (++tick >= TICKS) endLoop();
+}
+function endLoop() {
+  if (mode !== 'play') return;
+  if (echoes.length+1 >= L.selves) return fail('That was your last self. Try this loop again, or undo an echo to change the plan.');
+  beep(700, .3, 180);
+  rewindAt = clock; mode = 'rewind';
+  if (calm.matches) finishRewind();
+}
+function finishRewind() {
+  echoes.push(rec);
+  begin(`Echo ${echoes.length} will repeat what you just did. Time starts when you move.`);
+}
+function fail(msg) {
+  beep(170, .3, 70);
+  begin(msg);
+}
+function undo() {
+  if (mode === 'rewind' || mode === 'won' || !echoes.length) return;
+  echoes.pop();
+  begin('Last echo removed. Play that self again.');
+}
+function win() {
+  mode = 'won';
+  beep(520, .12); setTimeout(() => beep(660, .12), 120); setTimeout(() => beep(880, .25), 240);
+  const last = level === LEVELS.length-1;
+  $('cardTitle').textContent = last ? 'You all made it out' : 'Level clear';
+  $('cardText').textContent = last ? 'All three rooms solved, with a little help from yourself.' : `Next up: ${LEVELS[level+1].name}.`;
+  $('next').textContent = last ? 'Play again' : 'Next level';
+  $('card').hidden = false;
+  keys.clear(); drag = null;
+  $('next').focus();
+}
+function beep(f, len, to = f) {
+  if (!soundOn || !audio) return;
+  const o = audio.createOscillator(), v = audio.createGain(), t = audio.currentTime;
+  o.type = 'triangle';
+  o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(to, t+len);
+  v.gain.setValueAtTime(.12, t); v.gain.exponentialRampToValueAtTime(.001, t+len);
+  o.connect(v).connect(audio.destination); o.start(); o.stop(t+len);
+}
+
+// ---------- Drawing (1 unit = 1 tile) ----------
+function box(x, y, w, h, r, c) { g.fillStyle = c; g.beginPath(); g.roundRect(x, y, w, h, r); g.fill(); }
+function glow(x, y, r, c) {
+  const q = g.createRadialGradient(x, y, 0, x, y, r);
+  q.addColorStop(0, c+'66'); q.addColorStop(1, c+'00');
+  g.fillStyle = q; g.fillRect(x-r, y-r, 2*r, 2*r);
+}
+function person(x, y, dx, dy, c, label) {
+  glow(x, y, 1.1, c);
+  g.fillStyle = '#021e2288'; g.beginPath(); g.ellipse(x+.06, y+.32, .32, .12, 0, 0, 7); g.fill();
+  g.fillStyle = c; g.beginPath(); g.arc(x, y-.06, .34, Math.PI, 0);
+  g.lineTo(x+.34, y+.28);
+  for (let i = 0; i < 3; i++) g.quadraticCurveTo(x+.34-.2267*(i+.5), y+(i%2 ? .36 : .18), x+.34-.2267*(i+1), y+.28);
+  g.fill();
+  for (const s of [-1, 1]) {
+    const ex = x+s*.13+dx*.06, ey = y-.08+dy*.05;
+    g.fillStyle = '#fff'; g.beginPath(); g.arc(ex, ey, .095, 0, 7); g.fill();
+    g.fillStyle = '#052d32'; g.beginPath(); g.arc(ex+dx*.035, ey+dy*.035, .05, 0, 7); g.fill();
+  }
+  if (label) { g.fillStyle = '#052d32'; g.font = '600 .27px Fredoka, sans-serif'; g.textAlign = 'center'; g.fillText(label, x, y+.21); }
+}
+function draw() {
+  const px = Math.round(cv.clientWidth*Math.min(devicePixelRatio || 1, 2));
+  if (!px) return;
+  if (cv.width !== px) { cv.width = px; cv.height = Math.round(px*H/W); }
+  g.setTransform(px/W, 0, 0, px/W, 0, 0);
+  g.fillStyle = '#0f6266'; g.fillRect(0, 0, W, H);
+  const pulse = calm.matches ? .5 : .5+.5*Math.sin(clock*4);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const c = L.map[y][x];
+    if (c !== '#') {
+      if ((x+y)%2) box(x, y, 1, 1, 0, '#126b6e');
+      if (y && L.map[y-1][x] === '#') box(x, y, 1, .22, 0, '#0a4c51');
+      if (c === 'S') { g.strokeStyle = '#a8f0d866'; g.lineWidth = .06; g.beginPath(); g.arc(x+.5, y+.5, .42, 0, 7); g.stroke(); }
+    }
+  }
+  for (const p of L.plates) {
+    const c = p.c === 'a' ? COLORS.sun : COLORS.laser;
+    if (p.on) glow(p.x+.5, p.y+.5, 1.2, c);
+    box(p.x+.1, p.y+.1, .8, .8, .16, '#063c41');
+    box(p.x+.17, p.y+(p.on ? .19 : .13), .66, .66, .12, c);
+    if (p.c === 'b') box(p.x+.4, p.y+(p.on ? .42 : .36), .2, .2, .1, '#063c41');
+  }
+  glow(L.exit.x, L.exit.y, 1.5+pulse*.2, COLORS.sun);
+  box(L.exit.x-.4, L.exit.y-.48, .8, .94, .38, '#fff6d8');
+  box(L.exit.x-.28, L.exit.y-.34, .56, .8, .28, COLORS.sun);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const c = L.map[y][x];
+    if (c === '#') {
+      box(x, y, 1.01, 1.01, 0, '#073a40');
+      if (y < H-1 && L.map[y+1][x] !== '#') box(x, y+.72, 1.01, .29, 0, '#03262b');
+    } else if (c === 'A' || c === 'B') {
+      const col = c === 'A' ? COLORS.sun : COLORS.laser, open = c === 'A' ? held.a : held.b;
+      const h = open ? .1 : .5;
+      for (const s of [0, 1-h]) {
+        box(x+.22, y+s, .56, h, .05, col);
+        if (!open) for (let i = 0; i < 2; i++) box(x+.22, y+s+.1+i*.22, .56, .08, 0, '#063c41');
+      }
+    } else if (c === 'L') {
+      if (held.b) box(x+.47, y, .06, 1, 0, '#ff4d6d33');
+      else { glow(x+.5, y+.5, .8, COLORS.laser); box(x+.4, y, .2, 1.01, 0, COLORS.laser); box(x+.47, y, .06, 1.01, 0, '#fff'); }
+    }
+  }
+  let t = tick, hx = me.x, hy = me.y;
+  if (mode === 'rewind') {
+    t = Math.max(0, Math.round(rec.length*(1-(clock-rewindAt)/.7))-1);
+    [hx, hy] = rec[t];
+  }
+  echoes.forEach((e, i) => {
+    const p = echoPos(e, t), q = echoPos(e, Math.max(0, t-4)), dx = p[0]-q[0], dy = p[1]-q[1], n = Math.hypot(dx, dy) || 1;
+    g.globalAlpha = .82; person(p[0], p[1], dx/n, dy/n, COLORS.echo, i+1); g.globalAlpha = 1;
+  });
+  person(hx, hy, me.dx, me.dy, COLORS.hero);
+  if (mode === 'rewind') { g.fillStyle = '#a8f0d822'; for (let y = 0; y < H; y += .3) g.fillRect(0, y, W, .12); }
+  $('fill').style.transform = `scaleX(${1-t/TICKS})`;
+}
+
+// ---------- Controls ----------
+const typing = {' ':endLoop, r:() => { if (mode === 'play' || mode === 'ready') begin('Retrying this loop.'); }, z:undo};
+addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const k = e.key.toLowerCase();
+  if ((k === ' ' || k === 'enter') && e.target.closest?.('button')) return;
+  if (k.startsWith('arrow') || k === ' ') e.preventDefault();
+  if (mode === 'won') return;
+  if (typing[k]) { if (!e.repeat) typing[k](); } else keys.add(k);
+});
+addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
+addEventListener('blur', () => { keys.clear(); drag = null; });
+cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); drag = {id:e.pointerId, ox:e.clientX, oy:e.clientY, x:0, y:0}; });
+cv.addEventListener('pointermove', e => { if (drag?.id === e.pointerId) { drag.x = e.clientX-drag.ox; drag.y = e.clientY-drag.oy; } });
+for (const n of ['pointerup', 'pointercancel']) cv.addEventListener(n, () => drag = null);
+const press = (id, fn) => $(id).addEventListener('click', () => { $(id).blur(); fn(); });
+press('rewind', endLoop); press('retry', typing.r); press('undo', undo);
+press('next', () => load((level+1)%LEVELS.length));
+press('sound', () => {
+  soundOn = !soundOn;
+  if (soundOn) { audio ??= new AudioContext(); audio.resume(); beep(600, .1); }
+  $('sound').textContent = soundOn ? 'Sound on' : 'Sound off';
+  $('sound').setAttribute('aria-pressed', soundOn);
+});
+$('levels').addEventListener('click', e => { const b = e.target.closest('button'); if (b) load(+b.dataset.i); });
+
+// ---------- Main loop ----------
+let last = 0, owed = 0;
+function frame(now) {
+  const dt = Math.min(.1, (now-last)/1000 || 0); last = now;
+  clock += dt; owed += dt;
+  while (owed >= STEP) { owed -= STEP; update(); }
+  if (mode === 'rewind' && clock-rewindAt > .7) finishRewind();
+  draw();
+  requestAnimationFrame(frame);
+}
+function start(s) {
+  const i = LEVELS[s?.level] ? s.level : 0;
+  load(i, Array.isArray(s?.echoes) ? s.echoes.slice(0, LEVELS[i].selves-1) : []);
+  requestAnimationFrame(frame);
+}
+window.echoState = () => ({level, mode, tick, x:me.x, y:me.y, echoes:echoes.length, held, hint:$('hint').textContent}); // for testing
+const hot = window.claude?.hot;
+hot?.snapshot?.(() => ({level, echoes}));
+if (hot?.ready) hot.ready(start); else start(hot?.data);
+}
+</script>
+</body>
+</html>
