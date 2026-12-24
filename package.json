@@ -1,0 +1,15 @@
+{
+  "name": "mute-city",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "render": "node tools/render.mjs",
+    "test": "node tools/render.mjs --check"
+  },
+  "devDependencies": {
+    "@fontsource/barlow-condensed": "5.3.1",
+    "@fontsource/dela-gothic-one": "5.3.1",
+    "@pixiv/three-vrm": "3.7.0",
+    "three": "0.186.0"
+  }
+}

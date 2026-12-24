@@ -1,0 +1,6 @@
+{
+  "fps": 24, "beat": 10,
+  "shots": [["city", 11], ["back", 10], ["face", 10], ["silence", 11], ["hush", 9], ["play", 7],
+    ["draw", 4], ["dash", 4], ["evade", 6], ["flurry", 6], ["roar", 2], ["eye", 2], ["splash", 8],
+    ["charge", 7], ["sever", 5], ["encore", 12], ["quiet", 12], ["title", 8]]
+}
