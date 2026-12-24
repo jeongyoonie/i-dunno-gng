@@ -30,7 +30,7 @@ export async function createFilm({ canvas, width, height, onProgress }) {
       c=mix(c,ink,step(mix(10.,4.85,in_),s));c=mix(c,pk,step(mix(10.,4.62,in_),s)*step(s,mix(10.,4.85,in_)));
       vec2 u=vec2(fract(v.x*2.4-t*.04+.1),v.y*6.2-3.62);float txt=texture2D(tx,u).r*step(0.,u.y)*step(u.y,1.);c=mix(c,mix(ink,lime,step(4.85,s)),txt);
       gl_FragColor=vec4(c*.92,1.);}` }));
-  { const c = Object.assign(document.createElement('canvas'), { width: 2048, height: 512 }), g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 2048, 512); g.fillStyle = '#fff'; g.font = '400px "Dela Gothic One"'; g.textBaseline = 'middle'; g.fillText('VESPER', 20, 280, 1960); const x = new THREE.CanvasTexture(c); x.wrapS = THREE.RepeatWrapping; x.anisotropy = 8; card.material.uniforms.tx.value = x; }
+  { const c = Object.assign(document.createElement('canvas'), { width: 2048, height: 512 }), g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 2048, 512); g.fillStyle = '#fff'; g.font = '400px "Dela Gothic One"'; g.textBaseline = 'middle'; g.fillText('VESPER', 20, 280, 1960); const x = new THREE.CanvasTexture(c); x.wrapS = THREE.RepeatWrapping; x.minFilter = THREE.LinearFilter; x.generateMipmaps = false; card.material.uniforms.tx.value = x; }
   card.position.set(0, 1.1, -4.5); card.visible = false; scene.add(card);
 
   const wind = new THREE.Vector3(), up = new THREE.Vector3(), tmp = new THREE.Vector3(), iris = hero.mats.filter(m => m.name.startsWith('EyeIris') && !m.isOutline), led = hero.phones.userData.led, led0 = led.color.clone(), edge = hero.sword.userData.edge, edge0 = edge.color.clone();

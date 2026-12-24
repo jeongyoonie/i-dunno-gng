@@ -201,7 +201,7 @@ export const SHOTS = {
     enter(c) {
       c.light([-.5, .4, .9], [0, 15, 6], 6, '#d6f6ff', 3.0, 1.2); const tip = () => c.tip(1.2);
       for (let i = 0; i < 4; i++) c.fx.bolts({ t: .3 + i * .45, from: tip, to: () => plus(tip(), [Math.sin(i * 3) * 2.4, .6 + i * .2, -1 - i * .3]), n: 4, life: .7, amp: .45, seed: i + 2, w: .02 });
-      for (let i = 0; i < 8; i++) c.fx.ring({ t: .25 + i * .28, pos: [0, 12.6, 6], rot: [-Math.PI / 2, 0, 0], r: 2.6 + i * .35, life: .7, power: .8, thick: .05 }); c.fx.debris({ t: 0, pos: [0, 10, 6], n: 46, speed: 2.8, spread: 1.7, dir: [0, 1.1, 0], life: 3.2, grav: -.6, size: .22, tick: -50, seed: 4 });
+      for (let i = 0; i < 8; i++) c.fx.ring({ t: .25 + i * .28, pos: [0, 12.6, 6], rot: [-Math.PI / 2, 0, 0], r: 2.6 + i * .35, life: .7, power: .8, thick: .05 }); c.fx.debris({ t: 0, pos: [0, 10, 2.6], n: 46, speed: 2.8, spread: 1.5, dir: [0, 1.1, -.7], life: 3.2, grav: -.6, size: .22, tick: -50, seed: 4 });
     },
     at(c, t, d) {
       const k = c01(t / d), rel = 2.42;
@@ -247,7 +247,7 @@ export const SHOTS = {
       const hold = p(STAND, { lh: [.215, 1.375, .035], rh: [-.215, 1.375, .035], le: [1, -1.6, .1], re: [-1, -1.6, .1], lb: [-.25, .1, -1], blade: [.25, .1, -1], rg: .28, lg: .28 }), down = p(hold, { lh: [.17, 1.22, .12], rh: [-.17, 1.22, .12], le: [1, -1, 0], re: [-1, -1, 0] });
       c.hero(breathe(kp(t, [[0, p(hold, { head: [.12, 0, 0] })], [.6, p(hold, { head: [.12, 0, 0] })], [1.5, p(down, { head: [.05, .05, 0] })], [2.3, p(STAND, { head: [-.02, .1, .02] })], [3.0, p(STAND, { head: [0, -.32, .10] })], [d, p(STAND, { head: [0, -.34, .13] })]]), t), { pos: [0, 0, 6.4], yaw: .15 }); c.wind(4.5, .8, -2.5); c.phones(dn); c.led(1.6);
       c.face({ blink: Math.max(kf(t, [[0, 1], [1.7, 1], [1.9, 0]]), blinkAt(t, 2.75), kf(t, [[3.9, 0], [4.1, .0]])), relaxed: ss(t, 2.8, 3.3) * .55, happy: ss(t, 3.7, 4.0) * .55, ih: t > 3.0 && t < 4.0 ? .25 * Math.abs(Math.sin(t * 12)) : 0 });
-      c.cam(mix([-.62, 1.38, 7.85], [-.50, 1.41, 7.55], k), mix([.10, 1.38, 6.4], [.12, 1.41, 6.4], k), lerp(29, 26, k), .02);
+      c.cam(mix([-.62, 1.38, 7.85], [-.50, 1.41, 7.55], k), mix([.10, 1.42, 6.4], [.12, 1.475, 6.4], k), lerp(29, 26, k), .02);
       c.fxp({ focus: 1.35, aperture: .019, flash: Math.max(0, .5 - t * 1.5) }); c.ov.sub('Same time tomorrow?', t, 2.95, d - .1);
     },
   },
