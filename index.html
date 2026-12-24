@@ -29,7 +29,7 @@ const $ = id => document.getElementById(id), q = new URLSearchParams(location.se
 const load = async o => (await import('./src/main.js')).createFilm({ canvas: c, ...o });
 if (q.has('w')) { c.hidden = false; window.film = await load({ width: +q.get('w'), height: +q.get('h') }); }   // used by tools/render.mjs
 for (const b of document.querySelectorAll('[data-t]')) b.onclick = () => { v.currentTime = +b.dataset.t; v.play().catch(() => {}); };
-let film, on = false, last = -1;
+let film, on = false, last = -1; const intro = msg.textContent;
 // The video keeps running underneath as the soundtrack and master clock.
 const loop = () => {
   if (!on) return; requestAnimationFrame(loop);
@@ -38,7 +38,7 @@ const loop = () => {
   film.draw(f, Math.min(4, Math.max(1, f - last)) / film.fps); last = f;
 };
 live.onclick = async () => {
-  if (on) { on = false; c.hidden = true; live.textContent = 'Run it live in 3D'; return; }
+  if (on) { on = false; c.hidden = true; live.textContent = 'Run it live in 3D'; msg.textContent = intro; return; }
   live.disabled = true;
   try {
     film ??= await load({ width: 1280, height: 720, onProgress: e => { msg.textContent = `Loading the character: ${(e.loaded / 1e6).toFixed(1)} MB of 10.8 MB`; } });
