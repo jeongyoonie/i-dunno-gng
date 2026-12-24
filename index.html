@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Apartment music box</title>
-<meta name="claude:search" content="A musical toy: an apartment block on a snowy night whose windows are a step sequencer. Switch on a window and the neighbour inside plays a note each time the moon passes over; street lamps are the drums. Plum and rose night scene with lit windows. Also: beat maker, loop maker, music grid.">
+<meta name="claude:search" content="A musical toy: an apartment block on a snowy night whose windows are a step sequencer. Switch on a window and the neighbour inside plays a note each time the moon passes over; street lamps are the drums. Type a word and the windows spell it out two letters at a time while playing it. Plum and rose night scene with lit windows. Also: beat maker, loop maker, music grid.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600&display=swap">
 <style>
 :root{color-scheme:dark;--w:min(100vw - 48px,560px,max(300px,(100svh - 366px)*1.05))}
@@ -46,18 +46,19 @@ button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2
 #ctl button:focus-visible,#ctl input:focus-visible{outline-color:#3a1230}
 #ctl label{display:flex;align-items:center;gap:8px;min-height:44px}
 input{width:96px;height:44px;accent-color:#8c2b42}
+#say{width:150px;font:inherit;color:inherit;background:#fff;border:2px solid #b9788a;border-radius:22px;padding:0 14px}
 @media(max-width:480px){#ctl button{padding:0 12px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}.win.hit svg{transform:none}}
 </style>
 </head>
 <body>
 <svg id="far" aria-hidden="true"></svg>
-<header><h1>Apartment music box</h1><p>Wake the neighbours. Everyone plays when the moon passes over.</p></header>
+<header><h1>Apartment music box</h1><p>Wake the neighbours. Or type a word and they’ll spell it.</p></header>
 <div id="sky" aria-hidden="true"><div id="moon"><i></i></div></div>
 <main id="house"><div id="grid" role="group" aria-label="Windows: columns are beats, higher floors are higher notes"></div></main>
 <div id="street">
 <div id="lamps" role="group" aria-label="Street lamps: drums"></div>
-<div id="ctl"><button id="play">Play</button><button id="mix">New tenants</button><button id="clear">Lights out</button><button id="undo">Undo</button><label for="bpm">Tempo <input id="bpm" type="range" min="60" max="150" value="96"></label></div>
+<div id="ctl"><input id="say" maxlength="40" placeholder="Type a word" aria-label="Word for the windows to spell" autocomplete="off" enterkeyhint="go"><button id="play">Play</button><button id="mix">New tenants</button><button id="clear">Lights out</button><button id="undo">Undo</button><label for="bpm">Tempo <input id="bpm" type="range" min="60" max="150" value="96"></label></div>
 </div>
 <canvas id="snow" aria-hidden="true"></canvas>
 <script>
@@ -80,7 +81,18 @@ const valid=s=>/^[01]{56}$/.test(s);
 let old={};try{old=JSON.parse(localStorage.apartment)||{}}catch{}
 let on=[...(valid(old.on)?old.on:start)].map(Number),past=[];
 if(old.bpm>=60&&old.bpm<=150)$('bpm').value=old.bpm;
-const save=()=>{try{localStorage.apartment=JSON.stringify({on:on.join(''),bpm:+$('bpm').value})}catch{}};
+if(typeof old.say==='string')$('say').value=old.say;
+// 3x5 letters: each octal digit is one row of three windows
+const font={A:'25755',B:'65656',C:'34443',D:'65556',E:'74647',F:'74644',G:'34553',H:'55755',I:'72227',J:'11152',K:'55655',L:'44447',M:'57755',N:'65555',O:'25552',P:'65644',Q:'25563',R:'65655',S:'34216',T:'72222',U:'55557',V:'55522',W:'55775',X:'55255',Y:'55222',Z:'71247',0:'75557',1:'26227',2:'61247',3:'61216',4:'55711',5:'74616',6:'34757',7:'71122',8:'75757',9:'75716','!':'22202','?':'61202',' ':'00000'};
+console.assert(Object.values(font).every(g=>/^[0-7]{5}$/.test(g)),'bad letter');
+// What is lit on a given pass: the tune, or two letters over the tune's bass and drums
+const grid=bar=>{
+  const w=[...$('say').value.normalize('NFD').toUpperCase()].filter(c=>font[c]).join('').trim();
+  if(!w)return on;
+  const at=bar%Math.ceil(w.length/2)*2,pair=[w[at],w[at+1]||' '];
+  return on.map((v,i)=>i>39?v:font[pair[i%8>>2]][i>>3]*2>>3-i%4&1);
+};
+const save=()=>{try{localStorage.apartment=JSON.stringify({on:on.join(''),bpm:+$('bpm').value,say:$('say').value})}catch{}};
 
 const cell=i=>{const r=i>>3,c=i%8;return r<6
 ?`<button class="win" data-i="${i}" style="--c:${tint[(r*3+c*2)%5]}" aria-label="Floor ${6-r}, beat ${c+1}"><span><svg viewBox="0 0 40 40">${folk[(r*5+c*7+(r*c>>1))%6]}</svg></span></button>`
@@ -88,8 +100,9 @@ const cell=i=>{const r=i>>3,c=i%8;return r<6
 $('grid').innerHTML=Array.from({length:48},(_,i)=>cell(i)).join('');
 $('lamps').innerHTML=Array.from({length:8},(_,i)=>cell(48+i)).join('');
 const cells=[...document.querySelectorAll('[data-i]')];
-const show=()=>{cells.forEach((b,i)=>b.setAttribute('aria-pressed',!!on[i]));$('undo').disabled=!past.length;$('undo').style.opacity=past.length?1:.5};
-const change=f=>{past.push(on.slice());f();show();save()};
+const light=g=>cells.forEach((b,i)=>b.setAttribute('aria-pressed',!!g[i]));
+const show=()=>{light(grid(0));$('undo').disabled=!past.length;$('undo').style.opacity=past.length?1:.5};
+const change=f=>{past.push(on.slice());$('say').value='';f();show();save()};
 
 let ac,out,noise;
 const audio=()=>{
@@ -121,8 +134,9 @@ const tick=()=>{
   // A throttled background tab falls behind: skip ahead, don't burst
   if(next<ac.currentTime)next=ac.currentTime+.05;
   while(next<ac.currentTime+.15){
-    for(let r=0;r<7;r++){const i=r*8+step%8;if(on[i])sound(i,next,step>>3)}
-    queue.push([next,step%8]);next+=30/$('bpm').value;step++;
+    const g=grid(step>>3);
+    for(let r=0;r<7;r++){const i=r*8+step%8;if(g[i])sound(i,next,step>>3)}
+    queue.push([next,step]);next+=30/$('bpm').value;step++;
   }
 };
 const stop=()=>{clearInterval(timer);timer=0;queue=[];$('play').textContent='Play'};
@@ -144,8 +158,10 @@ document.addEventListener('keydown',e=>{
 });
 $('mix').onclick=()=>change(()=>on=on.map((_,i)=>+(Math.random()<(i>47?(i%2?.3:.7):i>39?(i%4?.12:.8):.2))));
 $('clear').onclick=()=>change(()=>on=on.map(()=>0));
-$('undo').onclick=()=>{if(past.length){on=past.pop();show();save()}};
+$('undo').onclick=()=>{if(past.length){$('say').value='';on=past.pop();show();save()}};
 $('bpm').oninput=save;
+$('say').oninput=()=>{show();save()};
+$('say').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing&&!timer)$('play').click()};
 
 // Distant rooftops
 const far=[];let x=0,k=7;const rnd=()=>(k=k*16807%2147483647)/2147483647;
@@ -164,8 +180,8 @@ let last=0;
 const frame=t=>{
   const dt=Math.min(50,t-last);last=t;
   while(queue.length&&queue[0][0]<=ac.currentTime){
-    const c=queue.shift()[1];$('moon').style.transform=`translateX(${c*100}%)`;
-    for(let r=0;r<7;r++)if(on[r*8+c])hit(r*8+c);
+    const s=queue.shift()[1],c=s%8,lit=grid(s>>3);light(lit);$('moon').style.transform=`translateX(${c*100}%)`;
+    for(let r=0;r<7;r++)if(lit[r*8+c])hit(r*8+c);
   }
   g.clearRect(0,0,cv.width,cv.height);g.fillStyle='#fffc';
   for(const f of flakes){
