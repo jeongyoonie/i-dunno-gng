@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Just one more poem</title>
+<meta name="claude:search" content="A short story game, an unofficial fan toy about Doki Doki Literature Club. The player picks words from a notebook to write a poem, watches the club react, and can move the characters' pretend files in and out of a bin to change the story. The poem is played as a piano piece. Pink classroom, chibi characters, three endings. Also: DDLC fan game, visual novel, poem game.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&family=Mochiy+Pop+One&family=Patrick+Hand&display=swap">
+<style>
+:root{color-scheme:light;--ink:#4a1f3d;--pink:#ff8fc0;--hot:#c2286f;--pale:#ffe3f0;--hand:"Patrick Hand","Comic Sans MS",cursive}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;overflow:hidden;color:var(--ink);font:500 16px/1.5 "M PLUS Rounded 1c",system-ui,sans-serif;background:#ffd3e6}
+#game{position:relative;height:100%;min-height:480px;display:flex;flex-direction:column;align-items:center;overflow:hidden}
+#room{position:absolute;inset:0;z-index:-1}
+#game{z-index:0}
+#room svg{width:100%;height:100%;display:block}
+button,summary{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
+button{min-height:44px;border:0;border-radius:22px;padding:0 18px;background:var(--pale)}
+button:hover{background:#ffd0e4}
+.main{background:var(--hot);color:#fff;font-weight:800}
+.main:hover{background:#a51d5c}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+nav{width:100%;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;padding:10px 12px;height:64px;z-index:3}
+nav button{background:#fffd;white-space:nowrap}nav .row{flex-wrap:nowrap}
+#slot{flex:1;width:100%;min-height:0;display:grid;place-items:center;padding:0 12px 8px;z-index:2}
+.paper{width:min(100%,460px);max-height:100%;overflow:auto;padding:14px 18px 16px;background:#fffdfb;border:3px solid var(--pink);border-radius:14px;box-shadow:0 6px 0 #c2286f33}
+.paper h1,.paper h2{font-family:"Mochiy Pop One","M PLUS Rounded 1c",sans-serif;font-weight:400;line-height:1.1;margin:0 0 8px;color:var(--hot)}
+.paper h1{font-size:clamp(32px,8vw,44px)}.paper h2{font-size:19px}
+.paper p{margin:0 0 10px}.paper small{font-size:13px;display:block}
+.cover{background:radial-gradient(circle,#ffc4dd 22%,#0000 24%) 0 0/28px 28px,radial-gradient(circle,#ffc4dd 22%,#0000 24%) 14px 14px/28px 28px,#fff;padding:22px}
+.cover>*{background:#fff;box-shadow:0 0 0 8px #fff;border-radius:4px}
+.cover form{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0}
+input{flex:1 1 150px;height:44px;font:inherit;color:inherit;background:#fff;border:2px solid var(--pink);border-radius:22px;padding:0 16px}
+#words{display:grid;grid-template-columns:1fr 1fr;gap:2px 14px}
+#words button{font:22px/1 var(--hand);background:none;border-radius:8px;border-bottom:1px solid #f3bcd4;text-align:left;padding:0 8px}
+#words button:hover:enabled{background:var(--pale)}
+#page[inert]{opacity:.75}
+#words button:disabled{color:#a37a91;cursor:default}
+#words .monika{color:#1d6b45}
+.poem{font:20px/1.45 var(--hand);list-style:none;margin:0 0 12px;padding:0}
+.poem li{padding:0 6px;border-radius:6px}
+.poem .now{background:#ffd9e9}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.foot{position:sticky;bottom:-16px;margin:0 -18px -16px;padding:8px 18px 14px;background:#fffdfb}
+#cast{display:flex;justify-content:center;align-items:flex-end;width:100%;max-width:900px;padding:0 6px 6px;pointer-events:none}
+.girl{flex:0 1 min(200px,23vh);transition:transform .25s,filter .25s}
+.girl svg{display:block;width:100%;height:auto}
+.girl.quiet{filter:brightness(.94)}
+.girl.talk{transform:translateY(-6px)}
+.girl.hop{animation:hop .5s}
+.girl.gone{animation:gone .7s steps(6) forwards}
+@keyframes hop{30%{transform:translateY(-34px)}60%{transform:translateY(0)}78%{transform:translateY(-10px)}}
+@keyframes gone{30%{transform:translateX(9px) skewX(14deg)}60%{transform:translateX(-12px) scaleY(.7);opacity:.7}to{transform:scale(1.5,.02);opacity:0}}
+#aside{position:absolute;left:50%;transform:translateX(-50%);bottom:12px;z-index:4;width:max-content;max-width:min(92%,420px);padding:8px 14px;background:#fff;border-radius:16px;border:2px solid var(--pink)}
+#game:has(#talk:not([hidden])) #aside{bottom:166px}
+#talk{display:block;position:relative;width:min(100% - 24px,760px);height:auto;min-height:126px;margin:16px 0 14px;padding:22px 20px 14px;text-align:left;background:#fff5faf5;border:3px solid var(--pink);border-radius:16px;flex:none}
+#talk:hover{background:#fff5faf5}
+#who{position:absolute;left:16px;top:-17px;padding:2px 14px;background:var(--hot);color:#fff;border-radius:12px;font-weight:800}
+#who.monika{background:#1d6b45}
+#talk i{position:absolute;right:16px;bottom:4px;font-style:normal;color:var(--hot)}
+#files[open]{width:min(250px,64vw)}
+#files{flex:none;background:#fff;border:2px solid var(--ink);border-radius:8px;box-shadow:0 5px 0 #4a1f3d33}
+#files summary{min-height:40px;padding:7px 12px;background:var(--ink);color:#fff;font-weight:800;border-radius:4px}
+#files.ping summary{animation:ping .4s 3 alternate}
+@keyframes ping{to{background:var(--hot)}}
+#files h2{font-size:14px;margin:0;padding:6px 12px 0}
+#files ul{list-style:none;margin:0;padding:2px 6px 6px;min-height:48px}
+#files ul.over{background:var(--pale)}
+#files li button{width:100%;border-radius:6px;text-align:left;padding:0 8px;background:none;display:flex;align-items:center;gap:9px}
+#files li button:hover{background:var(--pale)}
+#files li svg{width:20px;height:24px;flex:none}
+#bin{border-top:2px solid var(--ink);background:#f0e4eb}
+#empty{padding:8px;margin:0;font-size:14px}
+dialog{width:min(440px,calc(100vw - 32px));color:inherit;background:#fff;border:3px solid var(--ink);border-radius:12px;padding:16px}
+dialog::backdrop{background:#4a1f3d88}
+dialog pre{white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.5 ui-monospace,Consolas,monospace;margin:0 0 14px}
+dialog h2{margin:0 0 8px;font-size:18px}
+#game.glitch #room{animation:tear .28s steps(4)}
+@keyframes tear{25%{transform:translateX(-14px);clip-path:inset(0 0 40%)}50%{transform:translateX(18px) scaleY(1.04)}75%{transform:translateX(-6px);clip-path:inset(30% 0 0)}}
+@media(max-width:480px){nav button{padding:0 13px}.poem{font-size:18px;line-height:1.35}}
+@media(max-height:640px){.girl{flex-basis:19vh}#talk{min-height:104px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.girl.gone{opacity:.3}}
+</style>
+</head>
+<body>
+<div id="game">
+<div id="room" aria-hidden="true"></div>
+<nav><div class="row"><button id="mute" aria-pressed="false">Sound on</button><button id="again" hidden>Restart</button></div>
+<details id="files" hidden><summary id="count">Files</summary>
+<h2>characters</h2><ul id="folder" aria-label="characters folder"></ul>
+<div id="bin"><h2>Bin</h2><ul id="binned" aria-label="Bin"></ul></div></details></nav>
+<div id="slot"><div class="paper cover">
+<h1>Just one more poem</h1>
+<p>The literature club needs a poem from you. Pick the words you like and see who likes them back.</p>
+<form id="begin"><input id="name" maxlength="16" placeholder="Your name" aria-label="Your name" autocomplete="off"><button class="main">Join the club</button></form>
+<small>An unofficial fan toy, not made by or affiliated with Team Salvato. Spoils Doki Doki Literature Club. Some glitch effects; no gore. The character files are pretend: nothing on your device is touched.</small>
+</div></div>
+<div id="aside" role="status" hidden></div>
+<div id="cast"></div>
+<button id="talk" hidden><span id="who"></span><span id="line"></span><i aria-hidden="true">▼</i></button>
+</div>
+<dialog id="view" aria-labelledby="vname"><h2 id="vname"></h2><pre id="vtext"></pre><div class="row"><button id="vmove" class="main"></button><button id="vclose">Close</button></div></dialog>
+<script src="script.js"></script>
+<script src="art.js"></script>
+<script src="sound.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i),THREE=['sayori','natsuki','yuri'],ALL=[...THREE,'monika'];
+const cap=s=>s[0].toUpperCase()+s.slice(1),calm=matchMedia('(prefers-reduced-motion:reduce)');
+const store=k=>{try{return JSON.parse(localStorage['poem-'+k])}catch{return null}},keep=(k,v)=>{try{localStorage['poem-'+k]=JSON.stringify(v)}catch{}};
+const shuffle=a=>{a=a.slice();for(let i=a.length;i>1;){const j=Math.random()*i--|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+
+let name='',phase='title',cast=new Set(),bin=new Set(),picks=[],read=new Set(),away=0,meddled=false,times=[],faces={};
+
+// A scene is an async function. Starting another one strands the old scene's pending waits, so it simply never continues.
+let run=0;
+const wait=setup=>new Promise(res=>{const id=run;setup(v=>{if(id===run)res(v)})});
+const pause=ms=>wait(done=>setTimeout(done,ms));
+const go=scene=>{run++;SOUND.stopSong();$('talk').hidden=true;$('slot').textContent='';scene()};
+
+/* Stage */
+const here=g=>cast.has(g)&&!bin.has(g);
+$('cast').innerHTML=ALL.map(g=>`<div class="girl" id="g-${g}" hidden></div>`).join('');
+const face=(g,f)=>{if(faces[g]!==f){faces[g]=f;$('g-'+g).innerHTML=ART.girl(g,f)}};
+const stage=()=>{for(const g of ALL){const e=$('g-'+g);if(e.hidden===here(g)){e.className='girl';e.hidden=!here(g)}if(here(g)&&!faces[g])face(g,'happy')}};
+const scene=(mood,tune,who)=>{$('room').innerHTML=ART.room(mood);SOUND.music(tune);cast=new Set(who);stage();who.forEach(g=>face(g,'happy'))};
+const replay=(e,c)=>{e.classList.remove(c);void e.offsetWidth;e.classList.add(c)};
+const glitch=()=>{SOUND.glitch();replay($('game'),'glitch')};
+
+/* Dialogue */
+const fill=(t,word)=>t.replace(/\{(\w+)\}/g,(m,k)=>({name,word,away,time:new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})})[k]??m);
+let typing=0;
+const type=text=>{
+  clearInterval(typing);typing=0;const el=$('line');
+  if(calm.matches){el.textContent=text;return}
+  // The unread part stays in the box, unseen, so the layout never jumps and screen readers get the whole line
+  const rest=document.createElement('span');rest.style.opacity=0;let n=0;
+  const draw=()=>{el.textContent=text.slice(0,n);rest.textContent=text.slice(n);el.append(rest);if(n>=text.length){clearInterval(typing);typing=0}n+=2};
+  typing=setInterval(draw,30);draw();
+};
+const say=async(beats,word)=>{
+  $('talk').hidden=false;
+  for(const b of beats){
+    if(!here(b.who))continue;
+    const text=fill(b.text,word);
+    $('who').textContent=cap(b.who);$('who').className=b.who;
+    face(b.who,b.face);ALL.forEach(g=>{$('g-'+g).classList.toggle('talk',g===b.who);$('g-'+g).classList.toggle('quiet',g!==b.who)});
+    type(text);if(!$('view').open)$('talk').focus({preventScroll:true});
+    await wait(done=>{$('talk').onclick=()=>{if(typing){clearInterval(typing);typing=0;$('line').textContent=text}else{SOUND.click();done()}}});
+  }
+  $('talk').hidden=true;ALL.forEach(g=>$('g-'+g).classList.remove('talk','quiet'));
+};
+let asideRun=0;
+const aside=async beats=>{
+  const id=++asideRun;
+  for(const b of beats){
+    if(!here(b.who))continue;
+    $('aside').textContent=`${cap(b.who)}: ${fill(b.text)}`;$('aside').hidden=false;
+    await new Promise(r=>setTimeout(r,1600+b.text.length*35));
+    if(id!==asideRun)return;
+  }
+  $('aside').hidden=true;
+};
+
+/* The pretend files */
+const icon='<svg viewBox="0 0 20 24" aria-hidden="true"><path d="M1 1h12l6 6v16H1z" fill="#fff" stroke="#4a1f3d" stroke-width="2"/><path d="M10 18l-4-4q-1-3 2-3l2 1 2-1q3 0 2 3z" fill="#ff8fc0"/></svg>';
+const files=()=>{
+  for(const [id,inBin] of [['folder',false],['binned',true]])
+    $(id).innerHTML=ALL.filter(g=>bin.has(g)===inBin).map(g=>`<li><button data-file="${g}" draggable="true">${icon}${g}.chr</button></li>`).join('')||'<li id="empty">Empty</li>';
+  $('count').textContent=`Files ${4-bin.size}/4`;
+};
+const move=(g,toBin,player=true)=>{
+  if(bin.has(g)===toBin||(player&&phase==='end'))return;
+  toBin?bin.add(g):bin.delete(g);
+  faces[g]=null;files();stage();replay($('files'),'ping');
+  if($('page'))drawPage();
+  if(!player)return;
+  glitch();
+  // By the finale the other three are already binned, so her ending must win over the empty room
+  if(toBin&&g==='monika'&&(phase==='two'||phase==='finale'))return go(deleted);
+  if(bin.size===4)return go(nobody);
+  if(phase==='nobody')return go(bin.has('monika')?dayOne:takeover);
+  if(!toBin){
+    if(phase==='finale'){if(!bin.size)return go(together);face(g,'surprised')}
+    return;
+  }
+  if(g==='monika'||phase==='finale')return;
+  meddled=true;
+  if(THREE.every(x=>bin.has(x)))return go(takeover);
+  THREE.filter(here).forEach(x=>face(x,'surprised'));aside(SCRIPT.missing[g]);
+};
+let open=null;
+const view=g=>{open=g;read.add(g);$('vname').textContent=g+'.chr';$('vtext').textContent=SCRIPT.chr[g];$('vmove').textContent=bin.has(g)?'Put back':'Move to bin';$('vmove').hidden=phase==='end';$('view').showModal()};
+$('files').onclick=e=>{const b=e.target.closest('[data-file]');if(b)view(b.dataset.file)};
+$('vclose').onclick=()=>$('view').close();
+$('vmove').onclick=()=>{$('view').close();move(open,!bin.has(open))};
+$('files').ondragstart=e=>e.dataTransfer.setData('text/plain',e.target.closest('[data-file]')?.dataset.file||'');
+for(const [zone,toBin] of [[$('folder'),false],[$('bin'),true]]){
+  zone.ondragover=e=>{e.preventDefault();zone.classList.add('over')};
+  zone.ondragleave=()=>zone.classList.remove('over');
+  zone.ondrop=e=>{e.preventDefault();zone.classList.remove('over');const g=e.dataTransfer.getData('text/plain');if(ALL.includes(g))move(g,toBin)};
+}
+
+/* Picking words */
+let page=[],title='',chosen=null; // no handler means the page is locked
+const drawPage=()=>{
+  $('slot').innerHTML=`<div class="paper" id="page"${chosen?'':' inert'}><h2>${title}</h2><div id="words">${page.map((x,i)=>x.who!=='monika'&&bin.has(x.who)?'<button disabled aria-label="missing word">░░░░░</button>':`<button class="${x.who}" data-w="${i}">${x.w}</button>`).join('')}</div></div>`;
+  $('slot').querySelector('[data-w]')?.focus({preventScroll:true});
+};
+$('slot').addEventListener('click',e=>{const b=e.target.closest('[data-w]');if(b)chosen?.(page[b.dataset.w])});
+const takeWords=async corrupt=>{
+  for(let n=0;n<8;n++){
+    const free=list=>shuffle(list.filter(x=>!picks.includes(x))),m=corrupt[n];
+    const each=shuffle(THREE).flatMap((g,i)=>free(SCRIPT.words.filter(x=>x.who===g)).slice(0,i?3:4));
+    page=shuffle([...free(SCRIPT.monikaWords).slice(0,m),...each.slice(0,10-m)]);
+    title=`Pick a word (${n+1} of 8)`;
+    const t=Date.now(),x=await wait(done=>{chosen=done;drawPage()});
+    chosen=null;$('page').inert=true;times.push(Date.now()-t);picks.push(x);SOUND.pick(x.who);
+    if(here(x.who)){face(x.who,'happy');replay($('g-'+x.who),'hop')}
+    if(x.who==='monika'){replay($('game'),'glitch');THREE.filter(here).forEach(g=>face(g,'surprised'))}
+    if(phase==='two'&&n%2===0&&n){const g=THREE.filter(here)[0];if(g)await steal(g)}
+  }
+  $('slot').textContent='';
+};
+const steal=async g=>{
+  face(g,'blank');glitch();await pause(900);
+  // The player may have moved her during the pause
+  if(!here(g))return;
+  replay($('g-'+g),'gone');await pause(650);
+  move(g,true,false);aside(SCRIPT.missing[g]);
+};
+
+/* Poems */
+const poem=list=>`<ol class="poem">${list.map(x=>`<li>${x.line}</li>`).join('')}</ol>`;
+const showPoem=(list,label)=>wait(done=>{
+  $('slot').innerHTML=`<div class="paper"><h2 id="pt"></h2>${poem(list)}<div class="row foot"><button class="main" id="ok">${label}</button></div></div>`;
+  $('pt').textContent='A poem by '+name;$('ok').focus({preventScroll:true});$('ok').onclick=()=>{$('slot').textContent='';done()};
+});
+const perform=ensemble=>wait(done=>{
+  $('slot').innerHTML=`<div class="paper">${poem(picks)}<div class="row foot"><button id="skip">Skip the song</button></div></div>`;
+  const paper=$('slot').firstChild,lines=paper.querySelectorAll('li'),end=()=>{$('slot').textContent='';done()};
+  $('skip').onclick=()=>{SOUND.stopSong();end()};
+  SOUND.song(picks,{ensemble,onEnd:end,onNote:i=>{
+    if(!paper.isConnected)return;
+    lines.forEach((l,k)=>l.classList.toggle('now',k===i));
+    paper.scrollTop=lines[i].offsetTop-paper.offsetTop-paper.clientHeight/3;
+    const g=ensemble.includes(picks[i].who)?picks[i].who:'monika';replay($('g-'+g),'hop');
+  }});
+});
+
+/* Scenes */
+const dayOne=async()=>{
+  phase='one';picks=[];times=[];scene('day','club',THREE);
+  await say(SCRIPT.open);
+  await takeWords(Array(8).fill(0));
+  await showPoem(picks,'Show the club');
+  const mine=g=>picks.filter(x=>x.who===g),rank=THREE.filter(here).sort((a,b)=>mine(b).length-mine(a).length);
+  for(const [i,g] of rank.slice(0,2).entries())if(mine(g).length)await say(SCRIPT.react[g][!i&&mine(g).length>2?'love':'mild'],mine(g).at(-1).w);
+  go(bin.has('monika')?early:dayTwo);
+};
+const dayTwo=async()=>{
+  phase='two';scene('dusk','uneasy',THREE);
+  await say(SCRIPT.dayTwo);
+  await takeWords([1,2,3,5,6,8,9,10]);
+  for(const g of THREE.filter(here))await steal(g);
+  glitch();scene('void','alone',ALL);phase='finale';
+  await say(SCRIPT.arrive);
+  finale();
+};
+const takeover=async()=>{
+  phase='finale';scene('void','alone',ALL);
+  await say(SCRIPT.allGone);
+  if(picks.length<8)await takeWords(Array(8).fill(10));
+  finale();
+};
+const finale=async()=>{
+  const h=new Date().getHours(),pace=times.reduce((a,b)=>a+b,0)/times.length;
+  const facts={late:h>22||h<5,morning:h>4&&h<12,day:h>11&&h<18,tabAway:away>0,neverLeft:!away,quick:pace<2500,slow:pace>9000,deletedSomeone:meddled,readFiles:read.size>0};
+  await say(SCRIPT.finale.filter(b=>!b.if||facts[b.if]));
+  await say(SCRIPT.beforeSong);
+  await perform(['monika']);
+  SOUND.music('alone');
+  await say(SCRIPT.afterSong);
+  for(;;)await say(shuffle(SCRIPT.idle));
+};
+const nobody=()=>{phase='nobody';scene('void',null,ALL);$('slot').innerHTML='<div class="paper"><h2>Nobody is here</h2><p>The room needs at least one file to be a room.</p></div>'};
+const deleted=async()=>{
+  phase='end';const at=SCRIPT.endDelete.findIndex(b=>b.who!=='monika');
+  bin.delete('monika');scene('void','alone',['monika']);
+  await say(SCRIPT.endDelete.slice(0,at));
+  replay($('g-monika'),'gone');glitch();await pause(700);
+  bin=new Set(['monika']);files();scene('day','club',THREE);
+  await say(SCRIPT.endDelete.slice(at));
+  finish('delete','Three chairs and a piano');
+};
+const early=async()=>{phase='end';scene('dusk','club',THREE);await say(SCRIPT.endEarly);finish('early','The spare chair')};
+const together=async()=>{
+  phase='end';scene('void','club',ALL);
+  await say(SCRIPT.endTogether);
+  scene('day','club',ALL);
+  if(picks.length)await perform(ALL);
+  SOUND.music('club');
+  finish('together','Everybody in one room');
+};
+const finish=(id,label)=>{
+  const found=[...new Set([...(store('endings')||[]),id])];keep('endings',found);
+  $('slot').innerHTML=`<div class="paper"><h2>${label}</h2><p>${found.length<3?`Ending ${found.length} of 3 found.`:'You have found all 3 endings.'}</p>${poem(picks)}<div class="row foot"><button class="main" id="redo">Write another</button><button id="copy">Copy poem</button></div></div>`;
+  $('redo').onclick=restart;
+  $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(picks.map(x=>x.line).join('\n')+'\n\n'+name);$('copy').textContent='Copied'}catch{$('copy').textContent='Copy was blocked'}};
+};
+const restart=()=>{bin.clear();read.clear();away=0;meddled=false;faces={};asideRun++;$('aside').hidden=true;files();go(dayOne)};
+
+$('name').value=store('name')||'';
+$('begin').onsubmit=e=>{
+  e.preventDefault();name=$('name').value.trim()||'Reader';keep('name',$('name').value.trim());
+  SOUND.unlock();$('files').hidden=$('again').hidden=false;$('files').open=innerWidth>=1100;restart();
+};
+$('again').onclick=restart;
+$('mute').onclick=()=>{const m=$('mute').ariaPressed!=='true';$('mute').ariaPressed=m;$('mute').textContent=m?'Sound off':'Sound on';SOUND.mute(m)};
+addEventListener('visibilitychange',()=>{if(document.hidden&&phase!=='title')away++},true);
+$('room').innerHTML=ART.room('day');
+}
+</script>
+</body>
+</html>
