@@ -80,6 +80,9 @@ def mesh(parent, bm, loc=(0, 0, 0), mat='wood_dark', rot=(0, 0, 0), smooth=False
     if bevel:
         edges = [e for e in bm.edges if len(e.link_faces) == 2 and e.calc_face_angle(0) > .6]
         bmesh.ops.bevel(bm, geom=edges, offset=bevel, segments=seg, affect='EDGES', profile=.6, clamp_overlap=True)
+    if smooth:                                                    # caps and right angles keep their edge
+        for e in bm.edges:
+            e.smooth = e.smooth and e.calc_face_angle(0) < 1.3
     me = bpy.data.meshes.new('m')
     bm.to_mesh(me); bm.free()
     for p in me.polygons:
@@ -173,9 +176,10 @@ def _ao(objs, rays=48, dist=.7):
         b = len(vs)
         vs += [o.matrix_world @ v.co for v in o.data.vertices]
         fs += [[b + i for i in p.vertices] for p in o.data.polygons]
-    b = len(vs)                                                   # the floor occludes too
-    vs += [Vector((x, y, -.002)) for x, y in ((-9, -9), (9, -9), (9, 9), (-9, 9))]
-    fs.append([b, b + 1, b + 2, b + 3])
+    b = len(vs)
+    if min(v.z for v in vs) > -.02:                               # the floor occludes too, unless this hangs on a wall or ceiling
+        vs += [Vector((x, y, -.002)) for x, y in ((-9, -9), (9, -9), (9, 9), (-9, 9))]
+        fs.append([b, b + 1, b + 2, b + 3])
     tree = BVHTree.FromPolygons(vs, fs)
     rnd = random.Random(7)
     dirs = [Vector((rnd.gauss(0, 1), rnd.gauss(0, 1), rnd.gauss(0, 1))).normalized() for _ in range(rays)]

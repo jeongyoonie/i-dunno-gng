@@ -9,6 +9,8 @@
     "test": "node build.mjs && node test/play.mjs"
   },
   "devDependencies": {
+    "@fontsource/barlow-semi-condensed": "^6.0.0",
+    "@fontsource/ibm-plex-mono": "^6.0.0",
     "esbuild": "0.28.2",
     "three": "0.188.0"
   }
