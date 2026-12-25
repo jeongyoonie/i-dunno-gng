@@ -1,0 +1,15 @@
+{
+  "name": "stay-on-the-line",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "First-person story horror. One HTML file.",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node build.mjs && node test/play.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "three": "0.188.0"
+  }
+}
