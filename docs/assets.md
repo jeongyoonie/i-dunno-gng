@@ -67,6 +67,7 @@ on y = 0, facing +Z, linear 30 fps clips, loops seamless, no root motion. Weight
 | `neighbour_a` `_b` `_c` | §4. Smooth featureless face. a: older woman, dressing gown, hands over ears. b: heavy man, vest, pyjama trousers, hands over eyes. c: thin, T-shirt, joggers, hands over mouth. Morph `scream` tears a mouth open where there was none | `cover` (almost still) `reveal` (hands come away, head back, scream) `stand` (arms down) |
 | `unit_para` `unit_pc` | Ordinary, kind faces. Green overalls + hi-vis vest / dark uniform + vest, flat cap. Torch in right hand. | `radio` `walk` `look` `startle` `choke` (hands at neck, pulled back, sinks to knees) `dead` |
 | `hands` | First-person arms in a dark hoodie, plain adult hands. Three static meshes, origin at the camera, −Z forward (camera space): `hand_phone` left hand holding a phone, its screen a quad with material `screen` UV 0–1; `hand_hammer` right fist on the hammer, handle through the grip; `hands_cord` both fists, a cord taut between | – |
+| `you` | The player from outside: on a security camera, as a shadow, at the end. Dark hoodie, hood down, jeans. No face worth looking at. | `stand` (phone in the left hand, head bent to it) `sit` |
 | `ear` | Static. An ear and the side of a wet head, filling 0.18 m, for the spyhole. The best 3k tris in the game. | – |
 
 ## Sound — `tools/audio_fx.py`, `tools/audio_music.py` → `assets/audio/<name>.mp3`

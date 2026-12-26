@@ -19,5 +19,5 @@ veteran players. Read `docs/design.md`, `docs/building.md`, `docs/assets.md`, th
 - Seven subagents at once used up the 5-hour usage limit. All seven stopped unfinished.
 - Agents' scripts were scanned for network and process calls: only ffmpeg, the offline speech engines and Node.
 - Hugging Face is blocked by the network settings, so voices use offline engines. Adding the `thewh1teagle/kokoro-onnx` repository was denied.
-- Asset tools lived in a scratch folder that does not travel: Python environments with `bpy` 5.3.1 (Blender), and numpy, scipy, numba,
-  soundfile, pyworld and `setuptools<81` (audio), plus the CC0 body data from the `anny` wheel (`MPFB_DATA` points to it).
+- Asset tools need Python environments that do not travel: `sh tools/setup.sh DIR` rebuilds them in a minute (Blender 5.3.1 as `bpy`, the audio libraries, the CC0 body data).
+- What is left, and who does it: `docs/plan.md`.
