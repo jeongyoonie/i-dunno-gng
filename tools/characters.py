@@ -95,7 +95,7 @@ def officer_head(p):
 
 def officer_coat(p):
     """Traffic coat. Cut around the body with its arms out, then the arms come down and gravity does the folds.
-    'P' remembers where each point was on the pattern: seams and tape are drawn there and hang with the cloth."""
+    'pat' remembers where each point was on the pattern: seams and tape are drawn there and hang with the cloth."""
     i = p.rig.i
     arms = (('upperarm_l', (0, -38, 0)), ('upperarm_r', (0, 38, 0)), ('lowerarm_l', (-14, 0, 0)), ('lowerarm_r', (-14, 0, 0)))
     up = lambda k: p.rig.fk({b: rot(*[k * a for a in e]) for b, e in arms})
@@ -127,7 +127,7 @@ def officer_coat(p):
     way = np.array([(to_path(g.v, P[[i(b + s) for b in ('upperarm_', 'lowerarm_', 'hand_')]])) for s in 'lr'])
     L = [np.linalg.norm(np.diff(P[[i(b + s) for b in ('upperarm_', 'lowerarm_', 'hand_')]], axis=0), axis=1).sum() for s in 'lr']
     left = g.v[:, 0] > 0
-    g.pt = {'P': g.v.copy(), 'w': carry(t.v, t.pt['w'], g.v), 'arm': carry(t.v, a, g.v)[:, None], 'along': np.where(left, way[0, 1] * L[0], way[1, 1] * L[1])[:, None]}
+    g.pt = {'pat': g.v.copy(), 'w': carry(t.v, t.pt['w'], g.v), 'arm': carry(t.v, a, g.v)[:, None], 'along': np.where(left, way[0, 1] * L[0], way[1, 1] * L[1])[:, None]}
     low = body.decimate(9000)
     col = low.copy(); col.v = p.rig.skin(low.v, low.pt['w'], *up(1))
     moves = [(int(8 + 7 * j), p.rig.skin(low.v, low.pt['w'], *up(1 - j / 5))) for j in range(1, 6)]
@@ -168,9 +168,13 @@ def trouser(p, s):
     """Hangs straight from the thigh, too short, over the boot."""
     m = 1 if s == 'l' else -1
     pts = leg_part(p, s, 'thigh', 'calf'); pts = pts[(pts[:, 2] < 1.02) & (pts[:, 0] * m > .025)]
-    g = hang(pts, np.linspace(1.0, .20, 60), lambda z: .012 + .012 * smooth(z, .7, .3), n=48)
+    zs, th, rings = np.linspace(1.0, .20, 60), np.linspace(0, 2 * np.pi, 48, endpoint=False), []
+    for z in zs:                                                  # loose below the knee, tight where the coat covers it
+        q = pts[np.abs(pts[:, 2] - z) < .06][:, :2]; c = q.mean(0); d = np.stack([np.cos(th), np.sin(th)], 1)
+        rings.append(np.c_[c + d * np.maximum(((q - c) @ d.T).max(0) + .008 + .010 * smooth(z, .85, .6), .062 * smooth(z, .8, .6))[:, None], np.full(48, z)])
+    g = tube(rings)
     n = g.normals()
-    fold = noise(g.v, .16, 3 if m > 0 else 9, 2, stretch=(1, 1, 2.6)) * (.004 + .012 * smooth(np.abs(g.v[:, 2] - .70), .22, .0) + .014 * smooth(g.v[:, 2], .42, .2))
+    fold = noise(g.v, .16, 3 if m > 0 else 9, 2, stretch=(1, 1, 2.6)) * (.003 + .010 * smooth(np.abs(g.v[:, 2] - .66), .16, .0) + .014 * smooth(g.v[:, 2], .42, .2))
     g.v += n * fold[:, None]
     b = p.geo('body')
     g.pt = {'w': carry(b.v, b.pt['w'], g.v)}
@@ -179,30 +183,30 @@ def trouser(p, s):
 
 VENT = .98
 TAPE = [('z', 1.30, 1.365), ('z', 1.07, 1.135), ('z', .70, .765), ('along', .23, .29), ('along', .49, .55)]
-BRACE, PATCH = (.066, .124), (.17, 1.50, 1.63)
+PATCH = (.17, 1.50, 1.63)
 
 
 def officer_coat_low(p, high):
     """Cuts the tape, the blank patch and the front vent into a light copy of the coat. Material 1 = tape."""
-    g = high.decimate(1500)
+    g = high.decimate(1900)
     g.pt['lock'] = g.border()[:, None] * 1.
     ahead = lambda q, s: np.maximum(s, (q[:, 1] + .02) * 4)                                        # this line runs down the front only
     behind = lambda q, s: np.maximum(s, (.02 - q[:, 1]) * 4)
     lines = [lambda q, a, v=v, k=k: (q[:, 2] if k == 'z' else a) - v for k, *ab in TAPE for v in ab]
-    lines += [lambda q, a, v=v: ahead(q, np.abs(q[:, 0]) - v) for v in BRACE] + [lambda q, a: ahead(q, q[:, 0])]
+    lines += [lambda q, a: ahead(q, q[:, 0])]
     lines += [lambda q, a: behind(q, np.abs(q[:, 0]) - PATCH[0])] + [lambda q, a, v=v: behind(q, q[:, 2] - v) for v in PATCH[1:]]
     for f in lines:
-        g, _ = split(g, f(g.pt['P'], g.pt['along'][:, 0]))
+        g, _ = split(g, f(g.pt['pat'], g.pt['along'][:, 0]))
     m = lambda a: a[g.f].mean(1)
-    P, arm, along = m(g.pt['P']), m(g.pt['arm'][:, 0]) > .5, m(g.pt['along'][:, 0])
+    P, arm, along = m(g.pt['pat']), m(g.pt['arm'][:, 0]) > .5, m(g.pt['along'][:, 0])
     ax, back = np.abs(P[:, 0]), P[:, 1] > -.02
-    tape = ~arm & ~back & (ax > BRACE[0]) & (ax < BRACE[1]) & (P[:, 2] > TAPE[0][2]) | ~arm & back & (ax < PATCH[0]) & (P[:, 2] > PATCH[1]) & (P[:, 2] < PATCH[2])
+    tape = ~arm & back & (ax < PATCH[0]) & (P[:, 2] > PATCH[1]) & (P[:, 2] < PATCH[2])
     for k, a, b in TAPE:
         tape |= (~arm & (P[:, 2] > a) & (P[:, 2] < b)) if k == 'z' else (arm & (along > a) & (along < b))
     g.mat = tape.astype(int)
     left = P[:, 0] > 0
     chart = np.where(arm, 3 + left * 2 + (P[:, 1] > np.interp(along, [0, .3, .7], [0, .0, -.12])), np.where(back, 2, left * 1))
-    q, n = g.pt['P'], len(g.v)                                    # the vent: the right front edge gets its own points
+    q, n = g.pt['pat'], len(g.v)                                    # the vent: the right front edge gets its own points
     line = np.nonzero((np.abs(q[:, 0]) < 1e-5) & (q[:, 1] < -.05) & (q[:, 2] < VENT - .01))[0]
     new = np.arange(n); new[line] = n + np.arange(len(line))
     g.v, g.pt = np.r_[g.v, g.v[line]], {k: np.r_[a, a[line]] for k, a in g.pt.items()}
@@ -237,7 +241,7 @@ def officer_collar(p, coat):
         rows.append(np.c_[x, y, z])
     v = np.concatenate(rows); n = len(f)
     q = [[k * n + j, k * n + j + 1, (k + 1) * n + j + 1, (k + 1) * n + j] for k in range(4) for j in range(n - 1)]
-    g = Geo(v, np.array(q)[:, ::-1])
+    g = Geo(v, np.array(q))
     g.pt = {'w': carry(coat.v, coat.pt['w'], v)}
     return g
 
@@ -284,18 +288,17 @@ def base_uv(g, density=1.):
     return g
 
 
-def officer():
+def officer_model():
     p = officer_body(); wear_away(p)
     r = p.rig
-    coat = cached('coat1', lambda: officer_coat(p))
+    coat = cached('officer_coat', lambda: officer_coat(p))
     P, S = {}, 1024                                               # name: (light, heavy)
-    head = cached('head1', lambda: officer_head(p))
+    head = officer_head(p)
     b = head.pt['b']
-    face = np.clip(smooth(-b[:, 1], .02, .10) * smooth(b[:, 2], .60, .66) + .5 * np.clip(touched('l-ear-scale-decr')[:1], 0, 0), 0, 1)
-    P['head'] = head.decimate(2700, dense=face), head
+    P['head'] = head.decimate(2800, dense=smooth(-b[:, 1], .02, .10) * smooth(b[:, 2], .60, .66)), head
     for s in 'lr':
         h = hand(p, s)
-        P['hand_' + s] = h.decimate(640), h
+        P['hand_' + s] = h.decimate(660), h
         e = p.geo(f'helper-{s}-eye'); P['eye_' + s] = e, e.subdivide(1)
     t = p.geo('helper-upper-teeth', 'helper-lower-teeth'); P['teeth'] = t, t.subdivide(1)
     low, chart = officer_coat_low(p, coat)
@@ -305,36 +308,44 @@ def officer():
         h = trouser(p, s); P['trouser_' + s] = h.decimate(360), h
         h = boot(p, s); P['boot_' + s] = h.decimate(260), h
     skirt(r, low, 1.16, .56, VENT)
+    face = ('head', 'eye_l', 'eye_r', 'teeth')
     for k, (lo, hi) in P.items():
         if k == 'coat':
             lo = unwrap(lo, chart)
-        elif k in ('head', 'hand_l', 'hand_r', 'eye_l', 'eye_r', 'teeth'):
-            lo = base_uv(lo, {'head': 1.7, 'eye_l': 2.2, 'eye_r': 2.2, 'teeth': .8}.get(k, 1.3))
+        elif k in face or 'hand' in k:
+            lo = base_uv(lo, {'head': 2., 'eye_l': 2.4, 'eye_r': 2.4, 'teeth': .8}.get(k, 1.4))
         else:                                                     # tubes: cut down the inside and the outside
-            f = lo.v[lo.f].mean(1); m = f.mean(0)
-            q = lo.normals()[lo.f].mean(1)
-            lab = (f[:, 1] > m[1]) if k != 'collar' else np.zeros(len(f), int)
-            if 'boot' in k:
-                lab = np.where(q[:, 2] < -.8, 2, lab)
-            lo = unwrap(lo, lab)
-            if 'trouser' in k or 'boot' in k:
-                lo.uv['uv'] *= .7
+            f = lo.v[lo.f].mean(1)
+            lab = (f[:, 1] > f[:, 1].mean()) * (k != 'collar')
+            lo = unwrap(lo, np.where((lo.normals()[lo.f].mean(1)[:, 2] < -.8) & ('boot' in k), 2, lab))
+            lo.uv['uv'] *= .7
         P[k] = lo, hi
-    print('uv used', round(pack([lo for lo, _ in P.values()], .003), 2), {k: lo.ntris() for k, (lo, _) in P.items()}, sum(lo.ntris() for lo, _ in P.values()))
+    used = pack([lo for lo, _ in P.values()], .003)
+    print(f'officer: {used:.2f} of the sheet used', {k: lo.ntris() for k, (lo, _) in P.items()})
     for (_, hi), a in zip(P.values(), occlusion([hi for _, hi in P.values()])):
         hi.pt['ao'] = a[:, None]
     im = officer_paint(P, S).images()
-    from PIL import Image
-    if os.environ.get('CHAR_CACHE'):
-        for k, a in im.items():
-            Image.fromarray(a).save(f'{os.environ["CHAR_CACHE"]}/officer_{k}.png')
-    face_, rest = join(*[P[k][0] for k in ('head', 'eye_l', 'eye_r', 'teeth')]), [P[k][0] for k in P if k not in ('head', 'eye_l', 'eye_r', 'teeth')]
-    for g in rest:
-        w = g.pt['w']; g.pt = {'w': np.c_[w, np.zeros((len(w), len(r.names) - w.shape[1]))]}
-    face_.pt = {k: a for k, a in face_.pt.items() if k == 'w' or k.startswith('m_')}
-    for k in 'mouth', 'eyes_open', 'scream':
-        face_.pt['m_' + k] = face_.pt['m_' + k]
-    export('officer', {'officer_face': face_, 'officer_body': join(*rest)}, [('officer', im), ('reflective', im)], r, officer_clips(r))
+    keep = lambda g, m: Geo(g.v, g.f, {k: a for k, a in g.pt.items() if k in m}, {'uv': g.uv['uv']}, g.mat)
+    w = lambda g: Geo(g.v, g.f, {**g.pt, 'w': np.c_[g.pt['w'], np.zeros((len(g.v), len(r.names) - g.pt['w'].shape[1]))]}, g.uv, g.mat)
+    f = join(*[keep(P[k][0], ('w', 'm_mouth', 'm_eyes_open', 'm_scream')) for k in face])
+    return f, join(*[w(keep(P[k][0], ('w',))) for k in P if k not in face]), im, r
+
+
+def officer():
+    face, body, im, r = cached('officer', officer_model)
+    export('officer', {'officer_face': face, 'officer_body': body}, [('officer', im), ('reflective', im)], r, officer_clips(r))
+
+
+def skin(t, b, base='7d7263'):
+    """Old, drowned, badly lit skin."""
+    q = b['P']
+    t.mix(base, 1, .52)
+    t.mix('5f5750', smooth(noise(q, .10, 1), -.2, .9) * .7)
+    t.mix('6a4a44', smooth(noise(q, .045, 2), .05, .9) * .55)                                       # blood under it
+    t.mix('4a4a45', smooth(noise(q, .03, 3, stretch=(1, 1, .5)), .25, .9) * .5)
+    v = np.abs(noise(q, .06, 11, 2)); t.mix('4b4a55', smooth(v, .05, 0) * .45)                      # veins
+    t.mix('3d2c22', smooth(noise(q, .012, 12, 2), .75, 1.1) * .6)                                   # spots
+    t.rough += noise(q, .02, 13) * .10
 
 
 def officer_paint(P, S):
@@ -342,40 +353,75 @@ def officer_paint(P, S):
     for k, (lo, hi) in P.items():
         b = bake(lo, hi, S)
         b['mat'] = lo.mat[np.r_[np.arange(len(lo.f)), np.nonzero(lo.f[:, 3] != lo.f[:, 2])[0]]][b['tri']]
-        t = Paint(b, S)
-        ao = b['ao'][:, 0] if 'ao' in b else np.ones(len(b['P']))
-        q = b['P']
-        if k in ('head', 'hand_l', 'hand_r'):
-            t.mix('a99c86', 1, .5)
-            t.mix('8d7f74', smooth(noise(q, .09, 1), -.2, .8) * .6)
-            t.mix('b9a68e', smooth(noise(q, .03, 2), .1, .9) * .4)
-            t.mix('6d5a58', smooth(noise(q, .05, 3), .35, .9) * .45)
-            if k == 'head':
-                m = b['mask']
-                t.mix('6b4f4d', m[:, 0] * .7, .35); t.mix('5d4742', m[:, 1] * .55); t.mix('120a0a', m[:, 5] * 1.2, .3)
-                t.mix('c7b59f', b['worn'][:, 0] * .5, .22)
-            else:
-                t.mix('4a2320', smooth(b['worn'][:, 0], .1, .4) * .9, .35); t.mix('d8ccb0', smooth(b['worn'][:, 0], .45, .7), .3)
+        t, q, ao = Paint(b, S), b['P'], b['ao'][:, 0]
+        if k == 'head':
+            skin(t, b)
+            m, w = b['mask'], b['worn'][:, 0]; c = b['b']; x = np.abs(c[:, 0])
+            t.mix('3c2b2c', np.exp(-(((x - .031) / .021) ** 2 + ((c[:, 2] - .738) / .017) ** 2)) * smooth(-c[:, 1], .08, .11) * .85, .40)   # sockets
+            t.mix('4a3230', m[:, 0] * .8, .34)
+            t.mix('3a4040', smooth(noise(c, .008, 14, 2), -.2, .5) * np.exp(-((c[:, 2] - .655) / .028) ** 2) * smooth(-c[:, 1], .05, .10) * .45)    # beard under the skin
+            t.mix('8f806a', w * .75, .24)                                                          # rubbed: waxy, no pores
+            t.mix('3a201b', smooth(np.abs(w - .32 + .10 * noise(q, .02, 15)), .16, .0) * .75, .3)
+            e = np.array([0, -.02, .86]); d = unit(c - e); a = np.arctan2(d[:, 0], -d[:, 1])         # hair, what there is, stuck down
+            cap_ = smooth(c[:, 2] - .035 * smooth(-c[:, 1], .0, .13), .755, .80) * smooth(c[:, 1] + .9 * (c[:, 2] - .80), -.125, -.07)
+            back = smooth(c[:, 1], -.02, .05) * smooth(c[:, 2], .66, .70)
+            lock_ = noise(np.c_[a * .30 + .02 * noise(c, .05, 17), c[:, 2] * .10, 0 * a], .035, 16, 3)
+            h = np.clip(np.maximum(cap_ * smooth(lock_, .02, .35), back * smooth(lock_, -.35, .1)), 0, 1)
+            t.mix('17130f', h * .93, .30); t.h += h * .0012
+            t.mix('0a0606', smooth(m[:, 5], .2, .7), .25)
+        elif 'hand' in k:
+            skin(t, b, '776b5c')
+            w = b['worn'][:, 0]
+            t.mix('221a14', smooth(b['mask'][:, 3], .3, .7) * .8, .35)
+            t.mix('3b1511', smooth(w, .06, .32) * .95, .30); t.mix('b9ab8a', smooth(w + .10 * noise(q, .008, 18), .42, .58), .26)
         elif k.startswith('eye'):
-            t.mix('c9c2b2', 1, .12); d = np.hypot(b['b'][:, 0] - np.sign(b['b'][:, 0]) * .0315, b['b'][:, 2] - b['b'][:, 2].mean())
-            t.mix('1a1512', smooth(d, .0065, .0045), .08)
+            c = b['b']; d = np.hypot(np.abs(c[:, 0]) - .0315, c[:, 2] - .7385) + 9 * (c[:, 1] > -.115)
+            t.mix('8c8472', 1, .10); t.mix('5a2f28', smooth(noise(q, .006, 19), .2, .8) * .5)
+            t.mix('20201c', smooth(d, .0068, .0056), .06); t.mix('050505', smooth(d, .0030, .0022), .05)
         elif k == 'teeth':
-            t.mix('8a7a58', 1, .3)
-        elif k in ('coat', 'collar'):
-            t.mix('a9b10a', 1, .38)
-            t.mix('6f7408', smooth(noise(q, .35, 4), -.3, .7) * .5); t.mix('30300c', smooth(noise(q, .12, 5, stretch=(1, 1, .3)), .1, .9) * .35)
-            t.mix('23200f', smooth(q[:, 2] + .06 * noise(q, .1, 6), .80, .56) * .75, .5)
-            t.mix('b8b8b0', b['mat'], .3)
-        elif k.startswith('trouser'):
-            t.mix('1b1c22', 1, .55)
+            t.mix('5e5138', 1, .3); t.mix('1f1509', smooth(noise(q, .01, 20), 0, .8) * .8)
+        elif k == 'coat':
+            coat_paint(t, b)
+        elif k == 'collar':
+            t.mix('14161c', 1, .62); t.mix('2b2d33', smooth(noise(q, .03, 21), .1, .9) * .6); t.h += noise(q, .012, 22, 2) * .0006
+        elif 'trouser' in k:
+            t.mix('17181d', 1, .60); t.mix('2a2a2e', smooth(noise(q, .08, 23, stretch=(1, 1, .3)), .1, .9) * .6, .42)
+            t.mix('2b2218', smooth(q[:, 2] + .10 * noise(q, .06, 24), .42, .18) * .8, .7)
         else:
-            t.mix('100f0e', 1, .35)
-        t.mul(.35 + .65 * ao)
+            t.mix('0d0c0b', 1, .42); t.mix('2e261c', smooth(noise(q, .05, 25) - 3 * (q[:, 2] - .05), -.2, .8) * .7, .75); t.mix('3a3834', smooth(noise(q, .02, 26), .6, 1) * .5)
+        t.mul(.18 + .82 * ao ** (1.5 if k == 'head' else 1.2))
         out.append((b, t))
     keys = ('px', 'P', 'N', 'gu', 'gv', 'hN')
     m = Paint({k: np.concatenate([b[k] for b, _ in out]) for k in keys}, S)
     m.col, m.rough, m.h = (np.concatenate([getattr(t, k) for _, t in out]) for k in ('col', 'rough', 'h'))
     return m
+
+
+def coat_paint(t, b):
+    """Hi-vis, soaked, years out of date. Drawn on the pattern (o), stained where it hangs (q)."""
+    q, o, arm, along = b['P'], b['pat'], b['arm'][:, 0] > .5, b['along'][:, 0]
+    t.mix('8a8f0c', 1, .56)
+    t.mix('5d620a', smooth(noise(q, .40, 4), -.4, .8) * .75, .46)                                     # wetter here than there
+    run = noise(q, .055, 5, stretch=(1, 1, .10))
+    t.mix('33340d', smooth(run, .15, .95) * smooth(q[:, 2], 1.95, 1.2) * .7, .32)                     # what has run down it
+    t.mix('a8a634', smooth(noise(q, .025, 27, 2), .7, 1.1) * .35, .7)                                 # rubbed through
+    t.mix('1d1a10', smooth(q[:, 2] + .09 * noise(q, .09, 6), .86, .56) * .88, .62)                    # floors
+    t.mix('1d1a10', smooth(along + .03 * noise(q, .05, 28), .50, .63) * arm * .8, .55)
+    t.mix('2b2110', np.exp(-(np.linalg.norm((q - [-.20, -.04, 1.83]) * [1, 1, .8], axis=1) / .10) ** 2) * .9, .28)    # where the cheek lies
+    line = lambda d, w=.0035: np.exp(-(d / w) ** 2)
+    front = o[:, 1] < -.05
+    seam = np.where(~arm, np.maximum(line(o[:, 0] - .030) * front, line(o[:, 0] + .004, .005) * front * (o[:, 2] < 1.62)), 0)      # storm flap
+    seam = np.maximum(seam, line(q[:, 2] - .585) * .6)
+    pk = np.maximum(np.abs(np.abs(o[:, 0]) - .125) - .062, np.abs(o[:, 2] - 1.215) - .034)                                     # pocket flaps
+    seam = np.maximum(seam, line(np.where(~arm & front, pk, 9), .003))
+    seam = np.maximum(seam, line(np.where(arm, along - .02, 9), .004) * .7)
+    t.mix('15150a', seam * .85, .6); t.h -= seam * .0012
+    for z in (1.50, 1.25, 1.0):
+        t.mix('2a2a28', smooth(np.hypot(o[:, 0] - .014, o[:, 2] - z), .010, .007) * front * ~arm, .3)
+    t.h += noise(q, .05, 29, 3, stretch=(1, 1, .45)) * .0016 + noise(q, .018, 30, 2) * .0005          # wet cloth
+    m = b['mat'].astype(float)
+    t.mix('70716e', m, .42); t.mix('2c2b26', m * smooth(noise(q, .04, 31), .1, .8) * .8, .6)
+    t.h += m * .0010
 
 
 # ── Clips ────────────────────────────────────────────────────────────────────
