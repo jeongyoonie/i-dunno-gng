@@ -27,6 +27,9 @@ PIECES = {
     'amb_carpark': (45, -30, '-q:a 7'),
     'amb_office': (40, -30, '-q:a 7'),
     'amb_dawn': (48, -30, '-q:a 7'),
+    'amb_other': (40, -29, '-b:a 56k'),
+    'mus_dread': (40, -28, '-b:a 48k'),
+    'mus_chase': (44, -17, '-b:a 64k'),
 }
 
 
@@ -168,16 +171,17 @@ def master(name, x):
     f = np.maximum(fft.rfftfreq(n, 1 / SR), .01)
     x = fft.irfft(fft.rfft(x) / (1 + (28 / f) ** 8) ** .5, n)
     raw = f'-f f32le -ar {SR} -ac {len(x)} -i -'
-    x, path, gain = x / x.std() * db(lufs), f'{OUT}/{name}.mp3', 0
+    x, path, gain, top = x / x.std() * db(lufs), f'{OUT}/{name}.mp3', 0, -3.5
     os.makedirs(OUT, exist_ok=True)
     for _ in range(3):   # level the encoded file, not the mix: LAME has its own ideas about gain
         y = x * db(gain)
-        need = np.minimum(1, db(-3.5) / np.maximum(abs(y).max(0), 1e-9))
+        need = np.minimum(1, db(top) / np.maximum(abs(y).max(0), 1e-9))
         y = y * ndimage.uniform_filter1d(ndimage.minimum_filter1d(need, 265, mode='wrap'), 265, mode='wrap')
         if name != 'mus_end':
             y = np.concatenate([y, y[:, :int(LAP * SR)]], 1)
         ffmpeg(f'{raw} -c:a libmp3lame {enc} -map_metadata -1 -id3v2_version 0 {path}', y.T.astype('<f4').tobytes())
-        gain += lufs - loudness(f'-i {path}')[0]
+        level, peak = loudness(f'-i {path}')
+        gain += lufs - level; top -= max(0, peak + 3)
 
 
 # ── Instruments ─────────────────────────────────────────────────────────────
@@ -711,6 +715,125 @@ def amb_dawn(n, rng):
     town = noise(n, rng, (30, -12), (80, -2), (160, 0), (400, -7), (900, -15), (1800, -30), (4000, -52), (10000, -74)) * drift(n, rng, .08, .8, 1)
     leaves = noise(n, rng, (400, -30), (1500, -6), (3500, 0), (7000, -5), (14000, -20), corr=.1) * drift(n, rng, .2, .1, 1) ** 2
     return sit(birds + .7 * wet(birds, open_air), -23, top=True) + sit(town, -36) + sit(leaves, -52)
+
+
+def plate(rng, base, t60, k=16, bright=.5):
+    """One blow to a sheet of steel. Never the same sheet, nor the same place on it, so never the same note."""
+    f = base * np.sort(rng.uniform(1, 15, k)) ** 1.15
+    return ring(f, rng.uniform(.2, 1, k) * (base / f) ** (1 - bright), t60 * (base / f) ** .35 * rng.uniform(.4, 1.1, k), t60 * 1.1, rng)
+
+
+def amb_other(n, rng):
+    """Behind the wall: a telephone exchange, still switching, and also the inside of a throat. It breathes every ten
+    seconds. The selectors climb and hunt; what they are bolted to is wet."""
+    import audio_fx as fx
+    r, secs = rng, n / SR
+    gullet = room(rng, (60, 3.6), (250, 3.), (1000, 1.8), (4000, .8), (10000, .3), pre=.004, spread=.05, early=30)
+    # Breath: in for four seconds, a pause that is slightly too long, out.
+    lungs, turns = np.zeros(n), np.arange(4) * secs / 4 + np.array([0, .9, -.4, .5])
+    for at in turns:
+        lungs += np.exp(-((np.arange(n) / SR - at - 2.1 + secs / 2) % secs - secs / 2) ** 2 / 2.4) + .8 * np.exp(-((np.arange(n) / SR - at - 6.6 + secs / 2) % secs - secs / 2) ** 2 / 3.4)
+    air = 0
+    for k, f in enumerate((52, 143, 251, 338, 447, 612, 905)):          # a tube two metres long that keeps changing its mind
+        air = air + np.stack([whistle(n, rng, f * drift(n, rng, .16, .8, 1.25), f / 4.5) for _ in 'lr']) * drift(n, rng, .3, .25, 1) / (1 + k) ** .75
+    air *= (.1 + lungs) * (1 + .25 * whistle(n, rng, 9, 6))
+    # The dial tone of an old exchange was a purr, thirty-three to the second.
+    purr = np.zeros(n); beat = phase(33.3 * drift(n, rng, .25, .93, 1.05), n)
+    purr[np.flatnonzero(np.diff(np.floor(beat / TAU), prepend=0) > 0)] = 1
+    purr *= rng.normal(1, .16, n) * drift(n, rng, .13, 0, 1) ** 1.6
+    purr = eq(purr, (30, -10), (70, 0), (130, -4), (180, -12), (240, -3), (420, -16), (900, -30), (3000, -54), (6000, -90))
+    racks, wetness = np.zeros((2, 2, n))
+    frame = np.array([410, 655, 1130, 1720, 2610, 3900])
+    def tock(g, hard):
+        return g * ring(frame * rng.normal(1, .03, 6), [.8, 1, .9, .7, .4 * hard, .25 * hard] * rng.uniform(.4, 1, 6), [.05, .045, .03, .02, .012, .008], .06, rng)
+    for at in scatter(n, rng, 19):                                      # a selector: up by the number dialled, round until it finds a free line
+        pan, near, t = rng.uniform(-.95, .95), rng.uniform(.3, 1) ** 1.5, 0.
+        for _ in range(rng.integers(2, 10)):
+            put(racks, tock(1, 1), at + t, near * rng.uniform(.7, 1), pan); t += .1 * rng.normal(1, .045)
+        t += rng.uniform(.12, .3)
+        for _ in range(rng.integers(3, 11)):
+            put(racks, tock(.55, .6), at + t, near * rng.uniform(.6, 1), pan); t += .031 * rng.normal(1, .06)
+        put(racks, tock(1.3, 1) + np.pad(ring([92, 171], [1, .6], [.05, .04], .05, rng), (0, 441)), at + t + .05, near, pan)
+        if rng.random() < .6:                                           # and some of it is not a selector
+            put(wetness, fx.squelch(r, rng.uniform(.18, .4), 220, 900, 18, (2, 9), 4.5), at + t + rng.uniform(.1, .6), .5 * near, pan)
+    for at, g in zip(turns + 4.3, (1, .5, .9, .4)):                     # it swallows
+        u = np.arange(int(.62 * SR)) / SR
+        gulp = np.sin(TAU * np.cumsum(70 + 210 * np.exp(-u / .13)) / SR) * shape(.62, (0, 0), (.05, 1), (.2, .5), (.62, 0))
+        put(wetness, gulp, at, .9 * g, rng.uniform(-.3, .3)); put(wetness, fx.bubbles(r, .55, 34, (3, 12), None, 4.), at + .04, .8 * g, rng.uniform(-.4, .4))
+    # Crosstalk: people who are still holding, along forty years of copper.
+    lines = 0
+    for pitch, pan in ((196, -.8), (112, .65), (224, .2)):
+        lines = lines + eq(murmur(n, rng, pitch, 3.2), *LINE) * drift(n, rng, .12, -.6, 1).clip(0) * np.array([[np.cos((pan + 1) * np.pi / 4)], [np.sin((pan + 1) * np.pi / 4)]])
+    wires = sum(whistle(n, rng, f * drift(n, rng, .2, .9, 1.1), 90) * drift(n, rng, .2) ** 3 for f in (1870, 2440, 3130))
+    racks = eq(racks, (100, 0), (900, 0), (2500, -9), (7000, -26)); wetness = eq(wetness, (60, 0), (800, 0), (3000, -12))
+    return sit(air + .3 * wet(air, gullet), -32) + sit(purr + .3 * wet(purr, gullet), -38) + sit(racks + .5 * wet(racks, gullet), -23, top=True) \
+        + sit(wetness + .5 * wet(wetness, gullet), -21, top=True) + sit(.2 * lines + wet(lines + .1 * wires, gullet), -40) + sit(mains(n, rng, 0, -4, -9, -16, -15, -26, base=50), -46)
+
+
+def mus_dread(n, rng):
+    """Not music. The air in a stairwell when somebody has opened a door at the bottom of it: five notes of the hold tune,
+    the wrong ones, each as wide as a draught and none of them ever quite there."""
+    deep = room(rng, (60, 6), (250, 5), (1000, 2.5), (4000, .8), pre=.03, spread=.15, early=12)
+    air = 0
+    for note, g, slow in (('F1', 1, .07), ('F2', .8, .1), ('C3', .5, .12), ('Db3', .46, .09), ('F3', .16, .14), ('Gb3', .13, .11)):
+        for side in (-.55, .55):                                        # C against D flat: the leap that falls a semitone short
+            f = hz(note) * drift(n, rng, .15, .988, 1.012)
+            bow = 1 + .55 * whistle(n, rng, 5, 4)                       # friction, not a tone generator
+            air = air + g * whistle(n, rng, f, hz(note) / 85) * bow * drift(n, rng, slow, 0, 1) ** 1.4 * np.array([[np.cos((side + 1) * np.pi / 4)], [np.sin((side + 1) * np.pi / 4)]])
+    press = noise(n, rng, (28, -4), (41, 0), (70, -7), (150, -24), (500, -52), (1500, -90), corr=.15) * drift(n, rng, .08, .3, 1)
+    creep = np.zeros((2, n))                                            # a long steel something, taking up load
+    for at in scatter(n, rng, 5):
+        secs = rng.uniform(2.5, 4.5)
+        put(creep, creak(rng, secs, 3.5, rng.uniform(9, 17), 61 * np.array([1, 1.71, 2.63, 4.2, 6.6]) * rng.uniform(.8, 1.25), .32), at, rng.uniform(.4, 1), rng.uniform(-.7, .7))
+    creep = eq(creep, (50, 0), (200, -3), (600, -14), (2000, -34), (6000, -80))
+    ear = whistle(n, rng, 6480 * drift(n, rng, .3, .93, 1.07), 700) * (1 - drift(n, rng, .09)) ** 2      # what is left when a room goes quiet
+    return sit(air + .7 * wet(air, deep), -29) + sit(press, -33) + sit(.2 * creep + wet(creep, deep), -31, top=True) + sit(ear, -56)
+
+
+def mus_chase(n, rng):
+    """Running. Somebody is beating on the building from inside, in no metre that can be counted, and breathing.
+    No two blows share a pitch and no bar comes round again, so there is nothing to hum."""
+    import audio_fx as fx
+    r, secs = rng, n / SR
+    steps = 126; tick = secs / steps                                    # a hard run is about a hundred and seventy strides a minute
+    at = np.arange(2 * steps) * tick / 2
+    at = at + rng.normal(0, .006, len(at))
+    hall = room(rng, (60, 1.6), (250, 1.3), (1000, .9), (4000, .5), pre=.005, spread=.04, early=18)
+    hull, sheets, small, drone = np.zeros((4, 2, n))
+    k, groups = 0, []
+    while k < 2 * steps:                                                # fives, sevens and threes: never the same three in a row
+        size = rng.choice([3, 4, 5, 7], p=[.3, .15, .33, .22])
+        if len(groups) > 1 and groups[-1] == size == groups[-2]: continue
+        groups.append(size)
+        lean = .72 + .28 * np.sin(TAU * 3 * k / (2 * steps) + 1)        # it surges, three times round the loop
+        t = at[min(k, len(at) - 1)]
+        put(hull, plate(rng, rng.uniform(38, 58), .5, 12, .25) * shape(.55, (0, 0), (.002, 1), (.55, 1)), t, rng.uniform(.8, 1.1) * lean, rng.uniform(-.25, .25))
+        put(hull, ring([rng.uniform(44, 53), rng.uniform(80, 97)], [1, .5], [.3, .18], .32, rng), t, 1.5 * lean)
+        if rng.random() < .62:
+            put(sheets, plate(rng, rng.uniform(120, 420), rng.uniform(.25, .9), 22, .75), t + rng.uniform(-.004, .012), rng.uniform(.3, 1) * lean, rng.uniform(-.9, .9))
+        for j in range(1, size):
+            if k + j < len(at):
+                put(small, plate(rng, rng.uniform(210, 900), rng.uniform(.04, .16), 9, .8), at[k + j], rng.uniform(.15, .7) * (.7 + .5 * (j % 2 == size % 2)), rng.uniform(-.8, .8))
+                if rng.random() < .5: put(hull, ring([rng.uniform(56, 72)], [1], [.13], .14, rng), at[k + j], .5 * lean)
+        k += size
+    # The breath behind it: a chest twice the size of yours, two strides in, two out, and it never settles.
+    moves, t = [], 0.
+    while t < secs - .5:
+        a, b = rng.uniform(.5, .68), rng.uniform(.52, .74)
+        if t + a + b > secs - .3: b = max(.3, secs - t - a - .05)
+        moves += [(t, a * .95, 'in', rng.uniform(.8, 1.05), 0), (t + a, b * .96, 'out', rng.uniform(.85, 1.1), rng.choice([0, 0, 88, 74]))]; t += a + b
+    chest = fx.breath(r, secs, moves, 1.3, (560, 980, 2100), (.62, .5), wet=.8, near=.5, dark=-.5)[:n]
+    # Steel dragged along a wall all the way: rough at the rate that alarms people.
+    for f, pan in ((640, -.7), (910, .6), (1520, .1)):
+        glide = f * drift(n, rng, .22, .7, 1.5)
+        put(drone, whistle(n, rng, glide, f / 7) * (1 + .8 * np.sin(phase(drift(n, rng, .5, 46, 84), n) + 1.5 * whistle(n, rng, 11, 8))) * drift(n, rng, .45, .05, 1) ** 1.5, 0, (640 / f) ** .7, pan)
+    for u in scatter(n, rng, 6):                                        # and now and then it digs in
+        d = rng.uniform(.7, 1.5)
+        x = creak(rng, d, 60, rng.uniform(150, 260), rng.uniform(520, 900) * np.array([1, 1.63, 2.41, 3.7, 5.3]), .05)
+        put(drone, x / abs(x).max(), u, 3.2 * rng.uniform(.5, 1), rng.uniform(-.8, .8))
+    sheets, small = (eq(x, (100, -8), (500, 0), (2500, -3), (6000, -12), (12000, -30)) for x in (sheets, small))
+    beat = sit(hull + .2 * wet(hull, hall), -20) + sit(sheets + .7 * wet(sheets, hall), -22) + sit(small + .4 * wet(small, hall), -24)
+    return np.tanh((beat + sit(chest, -25) + sit(drone + .5 * wet(drone, hall), -29) + sit(noise(n, rng, (30, 0), (60, -2), (140, -16), (400, -40), (1000, -90)), -36)) / db(-5))
 
 
 # ── Render and check ────────────────────────────────────────────────────────
