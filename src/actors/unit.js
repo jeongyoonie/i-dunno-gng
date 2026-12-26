@@ -98,19 +98,18 @@ export class Unit extends Actor {
     yield* this.patrol();
   }
 
-  /** Kindly. That is the worst of it. */
+  /** Kindly. That is the worst of it. They go to where they last saw or heard you: get behind something, and be quiet. */
   *found() {
     this.sure = this.busy = true;
-    const { g } = this, { player: p } = g;
-    this.stare = p.eye;
+    const { g } = this, { player: p } = g, last = p.pos.clone(), eye = this.stare = p.eye.clone(), chase = () => this.go(last, { speed: 3.1, near: 0.3, clip: 'run' });
+    this.halt(); this.turn(last);
     this.says('u_there');
-    let lost = 0;
-    const got = this.go(p.pos, { speed: 3.1, near: 0.95, clip: 'run' });
-    for (;;) {
+    yield 0.9;
+    for (let lost = 0, there = chase(); lost < 3;) {
       yield;
-      lost = this.L.sees(this.headAt, p.eye) && !p.hidden ? 0 : lost + g.dt;
-      if (got() || flat(this.pos, p.pos) < 1.05) { g.level.caught?.(this); return; }
-      if (lost > 4.5) break;
+      if (flat(this.pos, p.pos) < 1.05) { g.level.caught?.(this); return; }
+      if ((this.L.sees(this.headAt, p.eye) && !p.hidden) || this.hears(0.6) >= 1) { lost = 0; last.copy(p.pos); eye.copy(p.eye); if (there()) there = chase(); }
+      else if ((lost += g.dt) && there() && this.clip === 'run') this.play('look');
     }
     this.halt();
     this.stare = null;
