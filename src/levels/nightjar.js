@@ -5,10 +5,8 @@ export const DOOR94 = { x: 0.6, z: -0.08 };
 
 /** Any clock in the building. They all say the same. */
 export function clock(L, x, y, z, face, h = 3, m = 17) {
-  const c = L.prop('clock', x, z, { y, face, solid: false, live: true }), a = Math.PI * 2;
-  if (c.parts.hour) c.parts.hour.rotation.z = -a * (h % 12 + m / 60) / 12;
-  if (c.parts.minute) c.parts.minute.rotation.z = -a * m / 60;
-  return c;
+  const a = Math.PI * 2;
+  return L.prop('clock', x, z, { y, face, solid: false, pose: ({ hour, minute }) => { if (hour) hour.rotation.z = -a * (h % 12 + m / 60) / 12; if (minute) minute.rotation.z = -a * m / 60; } });
 }
 
 /** A ceiling strip light and the lamp in it. */
@@ -27,6 +25,7 @@ export function corridor9(L, { live = true } = {}) {
     const face = x === x0 ? 'e' : 'w', out = x === x0 ? -0.08 : 0.08;
     doors[n] = L.door({ x: x + out, z, face, prop: 'front_door', w: 0.84, h: 2.03, num: n, locked: 'never', hinge: 'r' });
   }
+  doors.stairs = L.door({ x: 0.6, z: z0 - 0.08, face: 's', prop: 'fire_door', w: 0.92, h: 2.05, locked: 'never' });
   L.decal('exit_sign', 0.6, 2.28, z0 + 0.01, 's', { w: 0.34, h: 0.14 });
   L.decal('notice_lift', x1 - 0.005, 1.5, -20.3, 'w');
   L.decal('stain_drip_1', x0 + 0.004, 1.7, -6.9, 'e'); L.decal('stain_damp', x1 - 0.004, 2, -13.2, 'w'); L.decal('crack_1', x0 + 0.004, 1.6, -12.4, 'e');

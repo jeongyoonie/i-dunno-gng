@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { has, bytes } from './pack.js';
 import { mat, reflective, inHand } from './materials.js';
 
@@ -18,14 +19,35 @@ export async function loadProps() {
     for (const n of [...g.scene.children]) {
       n.traverse(m => {
         if (!m.isMesh) return;
-        const name = m.material.name;
-        m.material = mat(name);
+        const { name } = m.material, [, kind, hex] = /^(flat|gloss|metal)_([0-9a-f]{6})$/i.exec(name) ?? [];
+        m.material = mat(kind ? kind + '_ffffff' : name);
+        if (kind) paint(m, hex);
         // lamps and screens are switched one by one, so each prop instance needs its own
         m.userData.own = name.startsWith('emit_');
-        m.castShadow = m.receiveShadow = true;
+        m.receiveShadow = true; m.castShadow = !m.material.transparent;      // not glass
       });
+      n.traverse(join);
       props[n.name] = n;
     }
+  }
+}
+
+// Plain colours go into the vertices, so that everything plain is one material, and one draw.
+function paint(m, hex) {
+  const { position, normal, uv, color } = m.geometry.attributes, k = new THREE.Color('#' + hex), a = new Float32Array(position.count * 3);
+  for (let i = 0; i < position.count; i++) { a[i * 3] = k.r * (color?.getX(i) ?? 1); a[i * 3 + 1] = k.g * (color?.getY(i) ?? 1); a[i * 3 + 2] = k.b * (color?.getZ(i) ?? 1); }
+  const g = new THREE.BufferGeometry().setIndex(m.geometry.index);
+  for (const [name, x] of Object.entries({ position, normal, uv: uv ?? new THREE.BufferAttribute(new Float32Array(position.count * 2), 2), color: new THREE.BufferAttribute(a, 3) })) g.setAttribute(name, x);
+  m.geometry = g;
+}
+
+function join(o) {
+  const plain = o.children.filter(m => m.isMesh && /^(flat|gloss|metal)_/.test(m.material.userData.name));
+  for (const m of new Set(plain.map(q => q.material))) {
+    const [first, ...rest] = plain.filter(q => q.material === m);
+    if (!rest.length) continue;
+    first.geometry = mergeGeometries([first, ...rest].map(q => q.geometry));
+    rest.forEach(q => q.removeFromParent());
   }
 }
 

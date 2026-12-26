@@ -73,7 +73,7 @@ function plain(name) {
   }
   const color = parseInt(hex, 16);
   if (kind === 'emit') return new THREE.MeshStandardMaterial({ color: 0x222222, emissive: color, emissiveIntensity: 0, roughness: 0.6, vertexColors: true });
-  return new THREE.MeshStandardMaterial({ color, roughness: { flat: 0.75, gloss: 0.22, metal: 0.42 }[kind], metalness: kind === 'metal' ? 0.85 : 0, vertexColors: true });
+  return new THREE.MeshStandardMaterial({ color, roughness: { flat: 0.75, gloss: 0.22, metal: 0.42 }[kind], metalness: kind === 'metal' ? 0.85 : 0, vertexColors: true, userData: { name } });
 }
 
 // Hi-vis tape sends light back where it came from, and the phone is where you are: so it glows at any distance.

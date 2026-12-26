@@ -17,14 +17,30 @@ const lines = (a, b, c = a, d = b) => [...new Set([a, b, ...[c + 0.12, c + 0.4, 
 export class Level {
   /** peels: the walls can come off. */
   constructor(g, { peels = false } = {}) {
-    Object.assign(this, { g, peels, group: new THREE.Group(), geo: new Map(), solids: [], floors: [], holes: [], rooms: [], lights: [], usables: [], zones: [], doors: [], actors: [], tasks: [], navs: new Map(), hides: [] });
+    Object.assign(this, { g, peels, group: new THREE.Group(), into: null, geo: new Map(), solids: [], floors: [], holes: [], rooms: [], lights: [], usables: [], zones: [], doors: [], actors: [], tasks: [], navs: new Map(), hides: [] });
+    this.into = this.group;
     g.view.scene.add(this.group);
+  }
+
+  /** Everything placed inside fn goes into one group. Set its .visible to false while nobody can see in: it costs nothing then. */
+  part(fn) {
+    const was = this.into, o = this.into = new THREE.Group();
+    was.add(o);
+    fn();
+    this.into = was;
+    return o;
   }
 
   // ── Surfaces ───────────────────────────────────────────────────────────────
   add(name, geo, opt) {
-    const m = mat(name, opt), c = geo.boundingSphere ?? (geo.computeBoundingSphere(), geo.boundingSphere), key = m.uuid + Math.floor(c.center.x / 12) + ',' + Math.floor(c.center.z / 12);
-    if (!this.geo.has(key)) this.geo.set(key, { m, list: [] });
+    this.weld(mat(name, opt), geo);
+  }
+
+  /** One mesh for each material, part and 12 m square. */
+  weld(m, geo) {
+    geo.computeBoundingSphere();
+    const { x, z } = geo.boundingSphere.center, key = [m.uuid, this.into.id, Math.floor(x / 12), Math.floor(z / 12)].join();
+    if (!this.geo.has(key)) this.geo.set(key, { m, into: this.into, list: [] });
     this.geo.get(key).list.push(geo);
   }
 
@@ -51,10 +67,10 @@ export class Level {
   /** A hole through whatever walls stand at (x, z). face: a wall seen from 'n'/'s' spans x; from 'e'/'w' spans z. */
   hole({ x, z, y, face, w = 0.86, h = 2.05, sill = 0 }) { this.holes.push({ x, z, y, x_: face === 'n' || face === 's', w, h, sill }); }
 
-  /** A box you stand in. Put neighbouring rooms WALL apart; doors and holes cut both. sides: which walls to build. */
+  /** A box you stand in. Put neighbouring rooms WALL apart; doors and holes cut both. sides: which walls to build. floor: null for a shaft. */
   room({ x0, z0, x1, z1, y = 0, h = 2.45, wall = 'woodchip', floor = 'carpet', ceil = 'ceiling', skirt = 'wood_door', sides = 'nsew', surf, skin }) {
-    this.rooms.push({ x0, z0, x1, z1, y, h, wall, floor, ceil, skirt, sides, skin });
-    this.floors.push({ x0: x0 - WALL / 2, z0: z0 - WALL / 2, x1: x1 + WALL / 2, z1: z1 + WALL / 2, y, surf: surf ?? ({ carpet: 'carpet', carpet_tile: 'carpet', lino: 'lino', tile_white: 'lino', grass: 'grass', asphalt: 'wet', paving: 'wet' }[floor] ?? 'concrete') });
+    this.rooms.push({ x0, z0, x1, z1, y, h, wall, floor, ceil, skirt, sides, skin, into: this.into });
+    if (floor) this.floors.push({ x0: x0 - WALL / 2, z0: z0 - WALL / 2, x1: x1 + WALL / 2, z1: z1 + WALL / 2, y, surf: surf ?? ({ carpet: 'carpet', carpet_tile: 'carpet', lino: 'lino', tile_white: 'lino', grass: 'grass', asphalt: 'wet', paving: 'wet' }[floor] ?? 'concrete') });
   }
 
   buildRoom({ x0, z0, x1, z1, y, h, wall, floor, ceil, skirt, sides, skin }) {
@@ -105,8 +121,8 @@ export class Level {
     }
   }
 
-  /** A solid block: pillars, kerbs, steps, lintels. tex may be {side, top}. */
-  box(tex, x0, y0, z0, x1, y1, z1, { solid = true, other, floor = false, wall = false, ...opt } = {}) {
+  /** A solid block: pillars, kerbs, steps, lintels. tex may be {side, top}. under: can its underside be seen? */
+  box(tex, x0, y0, z0, x1, y1, z1, { solid = true, other, floor = false, wall = false, under = y0 > 0.3, ...opt } = {}) {
     const t = typeof tex === 'string' ? { side: tex, top: tex } : tex, o = this.peels ? { other: other ?? 'wall', ...opt } : opt;
     const ao = (_, b) => dark(b - y0, 0.5, 0.3), up = V(0, 1, 0), ys = lines(y0, y1), one = () => 1;
     this.sheet(t.side, V(0, 0, z1), V(1, 0, 0), up, lines(x0, x1), ys, ao, o);
@@ -114,7 +130,7 @@ export class Level {
     this.sheet(t.side, V(x1, 0, 0), V(0, 0, -1), up, lines(-z1, -z0), ys, ao, o);
     this.sheet(t.side, V(x0, 0, 0), V(0, 0, 1), up, lines(z0, z1), ys, ao, o);
     this.sheet(t.top, V(0, y1, 0), V(0, 0, 1), V(1, 0, 0), lines(z0, z1), lines(x0, x1), one, o, (a, b) => [b, -a]);
-    if (y0 > 0.3) this.sheet(t.top, V(0, y0, 0), V(1, 0, 0), V(0, 0, 1), lines(x0, x1), lines(z0, z1), () => 0.6, o);
+    if (under) this.sheet(t.top, V(0, y0, 0), V(1, 0, 0), V(0, 0, 1), lines(x0, x1), lines(z0, z1), () => 0.6, o);
     if (solid) this.solid(x0, y0, z0, x1, y1, z1, { wall });
     if (floor) this.floors.push({ x0, z0, x1, z1, y: y1, surf: 'concrete' });
   }
@@ -125,20 +141,32 @@ export class Level {
     this.floors.push({ x0, z0, x1, z1, y, surf });
   }
 
-  /** Steps along x or z from (y0 at the low coordinate) to y1. You walk on the ramp; you see the steps. */
+  /** Steps along x or z from y0 (at the low coordinate) to y1, between two strings, on a sloping slab. You walk on the ramp; you see the steps. */
   stairs({ x0, z0, x1, z1, y0, y1, axis = 'z', tex = 'concrete_floor', side = 'concrete', surf = 'concrete' }) {
-    const n = Math.max(2, Math.round(Math.abs(y1 - y0) / 0.175)), L = axis === 'z' ? z1 - z0 : x1 - x0, bottom = Math.min(y0, y1);
+    const z = axis === 'z', len = z ? z1 - z0 : x1 - x0, W = z ? x1 - x0 : z1 - z0, rise = y1 - y0, n = Math.max(2, Math.round(Math.abs(rise) / 0.175)), h = Math.abs(rise) / n, up = V(0, 1, 0), o = this.peels ? { other: 'floor' } : {};
+    const u = z ? V(0, 0, 1) : V(1, 0, 0), w = z ? V(1, 0, 0) : V(0, 0, -1), at = (l, k, y) => V(x0, y, z ? z0 : z1).addScaledVector(u, l).addScaledVector(w, k), minus = v => v.clone().negate();
+    const slope = u.clone().multiplyScalar(len).setY(rise), S = [0, slope.length()], T = 0.05;
+    slope.normalize();
     for (let i = 0; i < n; i++) {
-      const a = i / n * L, b = (i + 1) / n * L, y = y0 + (y1 - y0) * (i + (y1 > y0 ? 1 : 0)) / n, lo = Math.max(bottom, y - 0.34);
-      const c = axis === 'z' ? [x0, lo, z0 + a, x1, y, z0 + b] : [x0 + a, lo, z0, x0 + b, y, z1];
-      this.box({ side, top: tex }, ...c, { solid: false });
+      const a = i / n * len, b = (i + 1) / n * len, y = y0 + rise * (i + (rise > 0 ? 1 : 0)) / n, inner = rise > 0 ? b : a;
+      this.sheet(tex, at(0, 0, y), u, w, [a, b], [0, 0.14, W - 0.14, W], (p, q) => (p === inner ? 0.5 : 1) * (q && q < W ? 1 : 0.6), o, (p, q) => [q, -p]);
+      this.sheet(tex, rise > 0 ? at(a, W, y - h) : at(b, 0, y - h), rise > 0 ? minus(w) : w, up, [0, W], [0, h], (_, q) => (q ? 0.9 : 0.5), o);
     }
+    for (const [k, out] of [[0, -1], [W, 1]]) {
+      const face = (d, y, to, dir) => this.sheet(side, dir > 0 ? at(0, k + d, y0 + y) : at(len, k + d, y1 + y), dir > 0 ? slope : minus(slope), up, S, [0, to - y], (_, q) => (q ? 0.95 : 0.6), o);
+      face(0, -0.3, 0.24, -out); face(-out * T, 0, 0.24, out);
+      const k0 = out > 0 ? k - T : k;
+      this.sheet(side, at(0, k0, y0 + 0.24), slope, w, S, [0, T], () => 1, o);
+      this.sheet(side, at(0, k0 + T, y0 - 0.3), minus(w), up, [0, T], [0, 0.54], () => 0.8, o);
+      this.sheet(side, at(len, k0, y1 - 0.3), w, up, [0, T], [0, 0.54], () => 0.8, o);
+    }
+    this.sheet(side, at(0, W, y0 - 0.3), slope, minus(w), S, [0, W], () => 0.6, o);
     this.floors.push({ x0, z0, x1, z1, ramp: axis, y: y0, y1, surf });
   }
 
   // ── Things ─────────────────────────────────────────────────────────────────
-  /** Static props are welded into the level. live: keep it as an object you can move. Parts named x__y always stay live. */
-  prop(name, x, z, { y = 0, yaw = 0, face, solid = true, live = false, scale = 1, tilt = 0 } = {}) {
+  /** Static props are welded into the level. live: keep it as an object you can move. Parts named x__y stay live, unless pose(parts) sets them for good. */
+  prop(name, x, z, { y = 0, yaw = 0, face, solid = true, live = false, scale = 1, tilt = 0, pose } = {}) {
     const o = prop(name), parts = {};
     o.position.set(x, y, z);
     o.rotation.set(0, face ? YAW[face] : yaw, tilt, 'YXZ');
@@ -146,7 +174,8 @@ export class Level {
     o.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(o);
     o.traverse(n => { const k = n.name.indexOf('__'); if (k > 0 && !n.isMesh) parts[n.name.slice(k + 2)] = n; });
-    const held = new Set(Object.values(parts));
+    if (pose) { pose(parts); o.updateMatrixWorld(true); }
+    const held = new Set(pose ? [] : Object.values(parts));
     if (!live) {
       const gone = [];
       o.traverse(m => {
@@ -158,15 +187,12 @@ export class Level {
         if (c) for (let i = 0; i < c.count; i++) { a[i * 3] = c.getX(i); a[i * 3 + 1] = c.getY(i); a[i * 3 + 2] = c.getZ(i); }
         g.setAttribute('color', new THREE.BufferAttribute(a, 3));
         if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
-        g.computeBoundingSphere();
-        const key = m.material.uuid + Math.floor(g.boundingSphere.center.x / 12) + ',' + Math.floor(g.boundingSphere.center.z / 12);
-        if (!this.geo.has(key)) this.geo.set(key, { m: m.material, list: [] });
-        this.geo.get(key).list.push(g);
+        this.weld(m.material, g);
         gone.push(m);
       });
       gone.forEach(m => m.removeFromParent());
     }
-    this.group.add(o);
+    this.into.add(o);
     const it = { name, obj: o, parts, box };
     if (solid) it.solid = this.solid(box.min.x, box.min.y, box.min.z, box.max.x, box.max.y, box.max.z);
     return it;
@@ -176,7 +202,7 @@ export class Level {
     const d = DIR[face];
     o.position.set(x + d[0] * 0.006, y + d[1] * 0.006, z + d[2] * 0.006);
     if (face === 'u') o.rotation.set(-Math.PI / 2, 0, rot); else if (face === 'd') o.rotation.set(Math.PI / 2, 0, rot); else o.rotation.set(0, YAW[face], rot, 'YXZ');
-    this.group.add(o);
+    this.into.add(o);
     return o;
   }
   /** face: the way it looks. 'u' lies on the floor. */
@@ -195,7 +221,7 @@ export class Level {
     leaf.scale.x = s;                          // hinge on the right: the same leaf, mirrored, so the handle stays on the far side
     leaf.updateMatrixWorld(true);
     piv.add(leaf);
-    this.group.add(piv);
+    this.into.add(piv);
     const parts = {};
     leaf.traverse(n => { const k = n.name.indexOf('__'); if (k > 0 && !n.isMesh) parts[n.name.slice(k + 2)] = n; });
     if (num) { const p = sign(num, { w: 0.1 * num.length, h: 0.09, fg: '#c9b988', px: 160 }); p.position.set(s * w / 2, 1.68, 0.03); piv.add(p); }
@@ -301,7 +327,8 @@ export class Level {
     for (const s of this.solids) if (s.on && test(s)) { const t = slab(s, a, dx, dy, dz); if (t < best) best = t; }
     return best * Math.hypot(dx, dy, dz);
   }
-  sees(a, b) { return this.ray(a, b, s => !s.body && (s.wall || s.y1 - s.y0 > 1.5)) === Infinity; }
+  /** Solids marked body (people) or clear (bars, rails) do not hide anything. */
+  sees(a, b) { return this.ray(a, b, s => !s.body && !s.clear && (s.wall || s.y1 - s.y0 > 1.5)) === Infinity; }
   wallsBetween(a, b) {
     const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z;
     let n = 0;
@@ -379,12 +406,12 @@ export class Level {
   // ── Life ───────────────────────────────────────────────────────────────────
   /** Call once, after everything static has been placed. */
   build() {
-    this.rooms.forEach(r => this.buildRoom(r));
-    for (const { m, list } of this.geo.values()) {
+    this.rooms.forEach(r => { this.into = r.into; this.buildRoom(r); });
+    for (const { m, into, list } of this.geo.values()) {
       const o = new THREE.Mesh(list.length > 1 ? mergeGeometries(list) : list[0], m);
       o.castShadow = !m.transparent; o.receiveShadow = true;
       o.matrixAutoUpdate = false;
-      this.group.add(o);
+      into.add(o);
     }
     this.geo.clear();
     return this;

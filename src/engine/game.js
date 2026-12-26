@@ -167,7 +167,7 @@ export class Game {
     v.heroes.forEach(h => { h.intensity = 0; });
     v.scene.fog.color.set(0); v.scene.fog.density = 0.02; v.scene.background.set(0); v.sky.intensity = 0.05; v.sky.color.set(0x8090a0);
     Object.assign(this.phone, { dead: false, eta: null, signal: 4, task: '' });
-    U.shift.value = 0;
+    U.shift.value = U.drift.value = 0;
     this.audio.muffle(20000, 0.01);
     this.player.reset();
     this.player.hammer = !!this.flags.hammer;
@@ -250,6 +250,7 @@ export class Game {
   die(scene) {
     if (this.over || this.dying) return;
     this.dying = true;
+    this.tasks.forEach(t => t.stop());           // whatever was going on is over
     this.player.frozen = true;
     this.hush();
     this.ui.ask(null); this.asking = null;

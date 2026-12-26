@@ -4,6 +4,7 @@ import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 // Uniforms every patched material shares.
 export const U = {
   time: { value: 0 }, shift: { value: 0 }, shiftAt: { value: new THREE.Vector3() },
+  drift: { value: 0 },             // how far the world has been moved under the player: what hangs in the air has to come along
   flPos: { value: new THREE.Vector3() }, flDir: { value: new THREE.Vector3(0, 0, -1) }, flCos: { value: 0.8 }, flOn: { value: 0 },
 };
 
@@ -180,6 +181,7 @@ export class View {
     r.info.reset();
     cam.fov = fx.fov;
     cam.updateProjectionMatrix();
+    for (const { intensity, shadow: s } of [this.fl, ...this.heroes]) s.autoUpdate = intensity > 0 || !s.map;     // a lamp that is off casts nothing
     r.setRenderTarget(rt);
     r.render(this.scene, cam);
     if (this.sleeping) return;
@@ -193,7 +195,7 @@ export class View {
     }
     m = this.grade.material.uniforms;
     m.tCol.value = rt.texture; m.tDep.value = rt.depthTexture; m.tBloom.value = b0.texture;
-    m.iproj.value.copy(cam.projectionMatrixInverse); m.camW.value.copy(cam.matrixWorld);
+    m.iproj.value.copy(cam.projectionMatrixInverse); m.camW.value.copy(cam.matrixWorld).elements[13] -= U.drift.value;
     m.pscale.value.set(cam.projectionMatrix.elements[0] / 2, cam.projectionMatrix.elements[5] / 2);
     m.lp.value.copy(U.flPos.value).applyMatrix4(cam.matrixWorldInverse);
     m.ld.value.copy(U.flDir.value).transformDirection(cam.matrixWorldInverse);
@@ -240,9 +242,9 @@ function dust() {
   const g = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(p, 3));
   const m = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    uniforms: { time: U.time, flPos: U.flPos, flDir: U.flDir, flCos: U.flCos, flOn: U.flOn, amount: v(1) },
-    vertexShader: `uniform float time,flCos,flOn,amount;uniform vec3 flPos,flDir;varying float a;void main(){
-      vec3 q=position+vec3(sin(time*.21+position.y),-time*.045+sin(time*.3+position.x)*.12,cos(time*.17+position.z))*.4;
+    uniforms: { time: U.time, drift: U.drift, flPos: U.flPos, flDir: U.flDir, flCos: U.flCos, flOn: U.flOn, amount: v(1) },
+    vertexShader: `uniform float time,drift,flCos,flOn,amount;uniform vec3 flPos,flDir;varying float a;void main(){
+      vec3 q=position+vec3(0,drift,0)+vec3(sin(time*.21+position.y),-time*.045+sin(time*.3+position.x)*.12,cos(time*.17+position.z))*.4;
       vec3 w=mod(q-cameraPosition,${S}.)-${S / 2}+cameraPosition;vec4 mv=viewMatrix*vec4(w,1.);gl_Position=projectionMatrix*mv;
       vec3 d=w-flPos;float l=length(d);a=smoothstep(flCos,1.,dot(d/l,flDir))*flOn*amount/(.6+l*l)*smoothstep(.25,.6,l);
       gl_PointSize=clamp(3.2/-mv.z,1.,3.);}`,

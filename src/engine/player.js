@@ -142,7 +142,7 @@ export class Player {
     if (this.moving) {
       this.walked += went; this.foot += went; this.bob += went / STRIDE[mode] * Math.PI;
       if (this.foot > STRIDE[mode]) { this.foot = 0; this.step(mode); }
-      this.noise(CARRY[mode] * (this.surf === 'carpet' ? 0.6 : 1));
+      this.noise(CARRY[mode] * (this.surf === 'carpet' ? 0.6 : 1) * (this.holding ? 0.5 : 1));
     } else if (was && this.echo) this.after();
     this.mode = mode;
     this.eye.set(p.x, p.y + (this.height = lerp(this.height, this.crouch ? LOW : EYE, ease(9, dt))), p.z);
@@ -210,7 +210,7 @@ export class Player {
     this.beam.lerp(want, ease(14, dt)).normalize();
     fl.target.position.copy(fl.position).addScaledVector(this.beam, 5).addScaledVector(off, 0.5);
     fl.target.updateMatrixWorld();
-    const near = Math.min(6, g.level.ray(cam.position, tmp.copy(cam.position).addScaledVector(want, 6)));
+    const near = Math.min(6, g.level.ray(cam.position, tmp.copy(cam.position).addScaledVector(want, 6), s => !s.clear));
     this.near = lerp(this.near ?? 3, near, ease(6, dt));                 // an eye, or a cheap lens, stopping down
     const on = this.light && this.hasPhone && !g.phone.dead && !(g.shot && g.shot.dark), k = on ? (1 - this.covered) * g.lightHealth * clamp(0.06 + this.near * this.near * 0.1, 0.13, 1) : 0;
     fl.intensity = 46 * k;
