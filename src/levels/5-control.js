@@ -6,7 +6,7 @@ import { Officer } from '../actors/officer.js';
 import { Held } from '../actors/held.js';
 import { LINES } from '../story/lines.js';
 import { strip, clock } from './nightjar.js';
-import { office, down, hms, SEAT, INK } from './desk.js';
+import { office, hero, down, hms, SEAT, INK } from './desk.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const HIS = { x: -2.9, z: -23.2 }, FAR = { x: 0.2, z: -31.6 }, STEP = 1.2, CORNER = 3.5;
@@ -23,7 +23,7 @@ function build(g, cp) {
   v.scene.fog.density = 0.03;
 
   // ── The way in ──
-  let staff, card, way, his;
+  let staff, card, his;
   const front = L.part(() => {
     L.room({ x0: -0.95, z0: -11.84, x1: 0.95, z1: 0, ...plain });
     L.room({ x0: -6.6, z0: -17.84, x1: 1.4, z1: -12, ...plain });
@@ -46,7 +46,7 @@ function build(g, cp) {
     clock(L, -6.6, 1.95, -13.6, 'e', 3, 14);
     L.decal('poster_seconds', 1.395, 1.55, -15, 'w'); L.decal('litter', -4.2, 0, -15.6, 'u');
     // his
-    way = L.door({ x: -3.97, z: -23.2, face: 'w', w: 0.9, h: 2.2, open: 1, locked: 'never' });
+    L.hole({ x: -3.97, z: -23.2, y: 0, face: 'w', w: 1.7, h: 2.2 });
     L.prop('chest_drawers', 0.72, -23.2, { face: 'w' }); L.prop('lamp', 0.72, -23.2, { y: 0.91, solid: false }); L.prop('desk_call', -1.2, -24.6, { face: 'n' }); L.prop('office_chair', -0.9, -22, { yaw: 1 });
     his = L.light({ x: 0.6, y: 1.35, z: -23.2, color: 0xffc98a, i: 1.3, d: 5, on: false });
   });
@@ -62,7 +62,7 @@ function build(g, cp) {
     L.room({ x0: 8.16, z0: -43.95, x1: 14.9, z1: -42.05, ...plain });
     L.hole({ x: 8.08, z: -43, y: 0, face: 'w', w: 1.7, h: 2.3 }); L.hole({ x: 14.98, z: -43, y: 0, face: 'w', w: 1.1, h: 2.1, jamb: 'metal_brushed' });
     lift = L.prop('lift_doors', 14.9, -43, { face: 'w', live: true, solid: false });
-    cab = L.light({ x: 15.7, y: 2, z: -43, color: 0xfff0d2, i: 3.4, d: 9, on: false, mesh: L.prop('lift_car', 15.78, -43, { face: 'w', solid: false }).parts.lamp });
+    cab = L.light({ x: 15.7, y: 2, z: -43, color: 0xfff0d2, i: 2.6, d: 9, on: false, mesh: L.prop('lift_car', 15.78, -43, { face: 'w', solid: false }).parts.lamp });
     for (const [x0, z0, x1, z1] of [[16.44, -43.75, 16.6, -42.25], [15, -43.75, 16.6, -43.64], [15, -42.36, 16.6, -42.25]]) L.solid(x0, 0, z0, x1, 2.2, z1, { wall: true });
     L.floors.push({ x0: 14.9, z0: -43.7, x1: 16.6, z1: -42.3, y: 0.015, surf: 'metal' });
     L.decal('notice_b', 11.6, 1.5, -43.944, 's');
@@ -72,7 +72,7 @@ function build(g, cp) {
   lift.open = 0;
 
   // ── The line ──
-  const line = LINE.map(s => { const h = new Held(L, { ...s, queue: true }); h.loops.forEach(l => l.stop(0)); h.body = L.solid(s.x - 0.2, 0, s.z - 0.2, s.x + 0.2, 1.7, s.z + 0.2, { body: true }); return h; });
+  const line = LINE.map(s => { const h = new Held(L, { ...s, queue: true }); h.loops.forEach(l => l.stop(0)); h.c.meshes.forEach(m => { m.castShadow = false; }); h.body = L.solid(s.x - 0.2, 0, s.z - 0.2, s.x + 0.2, 1.7, s.z + 0.2, { body: true }); return h; });
   let waiting = false, stirred = 0;
   const tunes = () => line.forEach((h, i) => { if (i % 4 === 1) h.loops = [h.tune = h.sound('mus_hold', { loop: true, vol: 0.85, ref: 1.1, roll: 1.4, lp: 3400, offset: i * 3.3 })]; });
   const gone = () => { line.splice(0).forEach(h => { h.body.on = false; h.remove(); }); L.navs.clear(); };
@@ -105,8 +105,8 @@ function build(g, cp) {
   }
 
   L.tick = () => {
-    front.visible = p.pos.z > -29.6 || inn.open > 0; back.visible = p.pos.z < -18; him.obj.visible = him.pos.y > -9;
-    for (const h of line) { h.obj.visible = back.visible; const d = gap(h.pos, p.pos); h.watch = waiting ? clamp((3.3 - d) / 1.4 + stirred, 0, 1) : 0; h.c.meshes.forEach(m => { m.castShadow = d < 1.9; }); }
+    front.visible = p.pos.z > -29.6 || inn.open > 0; back.visible = p.pos.z < -29 || inn.open > 0; him.obj.visible = him.pos.y > -9;
+    for (const h of line) { h.obj.visible = back.visible; const d = gap(h.pos, p.pos); h.watch = waiting ? clamp((3.3 - d) / 1.4 + stirred, 0, 1) : 0; }
     lift.parts.l.position.x = -0.55 * lift.open; lift.parts.r.position.x = 0.55 * lift.open;
     him.voice = talking() ? 0.15 + 0.7 * Math.abs(Math.sin(g.time * 11) * Math.sin(g.time * 4.3)) : 0;
   };
@@ -132,8 +132,7 @@ function build(g, cp) {
     a.play('light_flick', { at: staff.pos, vol: 0.6 }); staff.on = true;
     eyes(0.35, 9);
     his.on = true; tunes(); him.think(luring()); him.loops[0].set({ vol: 0.5 });
-    Object.assign(v.heroes[0], { intensity: 30, angle: 0.36, penumbra: 0.3 });
-    v.heroes[0].color.set(0xffc98a); v.heroes[0].position.set(0.75, 1.62, -23.2); v.heroes[0].target.position.set(-4, 1.72, -23.2); v.heroes[0].target.updateMatrixWorld();
+    hero(g, 0, 60, 0xffc98a, [0.75, 1.5, -23.2], [-4, 1.6, -23.2], 0.4, 0.3);
     yield () => p.pos.z < -29.2;
     yield* queueing();
   }
@@ -147,12 +146,12 @@ function build(g, cp) {
     v.heroes[0].intensity = 0;
     L.light({ x: -3.4, y: 3.1, z: -30, color: 0xd6f0d8, i: 4, d: 6, kind: 'tube', buzz: true });
     // the light over the desk, down the length of the line
-    Object.assign(v.heroes[1], { intensity: 160, angle: 0.3, penumbra: 0.7 });
-    v.heroes[1].color.set(0xcfe6d6); v.heroes[1].position.set(0.3, 2.9, -46.4); v.heroes[1].target.position.set(-0.1, 0.6, -36); v.heroes[1].target.updateMatrixWorld();
-    if (cp !== 'queue' || p.pos.z > -29.2) yield () => p.pos.z < -29.75;
+    hero(g, 1, 160, 0xcfe6d6, [0.3, 2.9, -46.4], [-0.1, 0.6, -36], 0.3);
+    yield () => p.pos.z < -29.75;
     inn.set(0, { speed: 1.4 }); inn.locked = 'never'; inn.shut = true;
     // whoever was coming after you puts his ear to it
     him.deaf = true; him.awake = false; words?.line.snd?.stop(0.1); words = null;
+    if (him.pos.z < -28.6) him.pos.set(-5, 0, -28.55);
     him.think(function* () { if (him.pos.y < -9) return; yield him.go({ x: -5, z: -28.55 }, { speed: 1.5 }); yield him.turn('n'); yield* him.listen(9); }());
     L.unseen(V(-5, 1.6, -29), () => { him.think(function* () {}()); him.pos.set(0, -60, 0); }, 4);
     g.todo('sit');
@@ -199,7 +198,7 @@ function build(g, cp) {
   function* answering() {
     gone(); waiting = false;
     g.checkpoint('desk', cp === 'desk');
-    v.heroes[1].intensity = 60;
+    hero(g, 1, 60, 0xcfe6d6, [0.3, 2.9, -46.4], [-0.1, 0.6, -36], 0.3);
     board(1);
     yield 3.4;
     rung = true; g.todo('sit');
@@ -311,12 +310,13 @@ function build(g, cp) {
     Object.assign(bells, a.play('rings_many', { bus: 'sfx', loop: true, vol: 1.15, wet: 0.4 }));
     g.hear('every telephone in the room', 4);
     o.lit.show(['', '', '! 1 CALLER WAITING']); o.others.forEach(q => { q.s.visible = q.lamp.on = true; });
-    v.fx.glitch = 0.5; v.heroes[1].intensity = 0;
+    v.fx.glitch = 0.5; over();
     him.think(function* () {}());
     him.pos.set(FAR.x, 0, FAR.z); him.yaw = him.toYaw = Math.PI; him.play('idle', { fade: 0 }); him.loops[0].set({ vol: 0.5 }); him.deaf = true;
     g.falsePause = () => behind();
     yield 1.8;
     cab.on = true; a.play('lift_ding', { at: V(14.6, 1.8, -43), vol: 1.6, ref: 5 }); lift.move(1, 2.2);
+    hero(g, 0, 260, 0xfff0d2, [16.4, 2.05, -43], [6, 0.2, -43], 0.3);              // across the carpet, as the doors open
     g.todo('lift');
     yield 2.4;
     him.awake = true; him.stare = false;
@@ -328,6 +328,7 @@ function build(g, cp) {
     yield () => inside;
     yield* riding();
   }
+  const over = () => hero(g, 1, 110, 0xd6f0d8, [FAR.x + 0.4, 3.2, FAR.z - 1.5], [FAR.x, 0.9, FAR.z + 0.2], 0.5);      // where he stands
   function* chasing() {
     while (!inside) {
       him.go(p.pos, { speed: 3.55, near: 0.3, clip: 'stalk' });
@@ -340,7 +341,7 @@ function build(g, cp) {
 
   /** You have put them on hold. He comes to see. */
   function* behind() {
-    const { x, z } = him.pos, { yaw, awake } = him, f = V(-Math.sin(p.yaw), 0, -Math.cos(p.yaw)), side = V(-f.z, 0, f.x), eye = v.heroes[0], back = e => { fake &&= e.target.textContent !== 'Back to the call'; };
+    const { x, z } = him.pos, { yaw, awake } = him, f = V(-Math.sin(p.yaw), 0, -Math.cos(p.yaw)), side = V(-f.z, 0, f.x), back = e => { fake &&= e.target.textContent !== 'Back to the call'; };
     const at = (d, s) => p.pos.clone().addScaledVector(f, d).addScaledVector(side, s).setY(0), open = q => L.ray(p.eye, q.clone().setY(1.7), s => s.wall) === Infinity;
     const from = [1, -1].find(s => open(at(2.4, s * 2.2))) ?? 1, d = [1, 0.8, 0.6].find(d => open(at(d, 0.35))) ?? 0.6;
     fake = p.frozen = true; p.look = g.input.enabled = false; g.input.unlock();
@@ -350,11 +351,10 @@ function build(g, cp) {
     ui.over.addEventListener('click', back);
     him.halt(); him.awake = false;
     him.pos.copy(at(2.4, from * 2.6));
-    Object.assign(eye, { intensity: 40, angle: 0.7, penumbra: 0.8 });
-    eye.color.set(INK); eye.position.copy(p.eye).addScaledVector(side, -0.4); eye.target.position.copy(at(2, 0.3)).setY(1.5); eye.target.updateMatrixWorld();
+    hero(g, 1, 40, INK, p.eye.clone().addScaledVector(side, -0.4), at(2, 0.3).setY(1.5), 0.7, 0.8);
     him.think(function* () { yield 1.5; yield him.go(at(d, 0.35), { speed: 0.7, straight: true, near: 0.05 }); him.play('idle'); yield him.turn(p.pos); yield 0.8; him.play('listen', { once: true, fade: 1 }); tune.stop(2.5); }());
     yield () => !fake || !ui.over.classList.contains('on');
-    fake = false; eye.intensity = 0;
+    fake = false; over();
     ui.over.removeEventListener('click', back);
     ui.hold(false); tune.stop(0.02);
     him.halt(); him.pos.set(x, 0, z); him.yaw = him.toYaw = yaw; him.awake = awake; him.play('idle', { fade: 0 }); him.think(function* () {}());
@@ -366,15 +366,15 @@ function build(g, cp) {
 
   function* riding() {
     g.falsePause = null; g.did();
-    p.frozen = true; p.aim = { at: V(14.4, 1.75, -43), speed: 6 };
-    him.think(function* () { if (gap(him.pos, { x: 14.1, z: -43 }) > 0.4) yield him.go({ x: 14.1, z: -43 }, { speed: 3.55, clip: 'stalk' }); him.play('idle', { fade: 0.4 }); him.turn('e'); }());
-    lift.move(0, 2);
+    p.frozen = true; p.aim = { at: V(14.4, 1.5, -43), speed: 6 };
+    him.think(function* () { yield him.go({ x: 14.52, z: -43.32 }, { speed: 3.55, clip: 'stalk', near: 0.05 }); him.play('idle', { fade: 0.4 }); him.turn('e'); }());     // his ear comes to the glass
+    lift.move(0, 2); g.tween(v.heroes[0], 'intensity', 5, 1.4);
     yield 2.3;
     bells.set({ vol: 0.3, lp: 500, t: 0.4 });
     p.aim = null; p.frozen = false;
     yield 1.8;
     bells.stop(0.02);
-    him.awake = false; him.think(him.listen(60));
+    him.awake = false; him.think(function* () {}()); him.halt(); him.play('stand_listen', { once: true, fade: 0.5 });
     yield 3.4;
     g.hear('three knocks'); a.play('knock_metal', { at: V(14.8, 1.5, -43), vol: 0.8, ref: 3 });
     yield 3.2;
@@ -395,7 +395,7 @@ function build(g, cp) {
     if (at === 'start') return arriving();
     v.fx.fade = 0; v.sky.intensity = 0.1;
     die();
-    if (at === 'queue') { v.sky.intensity = 0.35; p.put(-5, 0, -29.6, -0.5); inn.open = inn.want = 0; him.pos.set(0, -60, 0); tunes(); return queueing(); }
+    if (at === 'queue') { v.sky.intensity = 0.35; p.put(-5, 0, -29.8, -0.5); inn.open = inn.want = 0; him.pos.set(0, -60, 0); tunes(); return queueing(); }
     him.pos.set(0, -60, 0);
     if (at === 'desk') { p.put(0.35, 0, -43, 0.1); return answering(); }
     gone();

@@ -6,6 +6,13 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z), DARK = '#07100b';
 export const SEAT = { x: -0.04, z: -44.56 }, INK = '#b4d2be';
 export const hms = t => [t / 3600, t / 60 % 60, t % 60].map(n => String(Math.floor(n)).padStart(2, '0')).join(':');
 
+/** Turns one of the two lamps that cast shadows on: candela, colour, from where, to where, how wide. */
+export function hero(g, n, intensity, color, from, to, angle, penumbra = 0.6) {
+  const h = g.view.heroes[n];
+  Object.assign(h, { intensity, angle, penumbra });
+  h.color.set(color); h.position.set(...from); h.target.position.set(...to); h.target.updateMatrixWorld();
+}
+
 /** A picture tube with writing on it. show(['left|right', '!black on light', …], how many lines it has room for) */
 export function terminal(w, h) {
   const c = document.createElement('canvas'), x = c.getContext('2d'), W = c.width = 512, H = c.height = Math.round(512 * h / w), map = new THREE.CanvasTexture(c);
@@ -51,9 +58,9 @@ export function office(L) {
     s.position.z = 0.004; s.visible = false;
     q.parts.screen.add(s);
     const at = q.parts.screen.localToWorld(V(0, 0.05, 0.45));
-    o.others.push({ s, at, lamp: L.light({ ...at, color: INK, i: 0.9, d: 3.4, on: false }) });
+    o.others.push({ s, lamp: L.light({ ...at, color: INK, i: 2.4, d: 4.5, on: false }) });
   };
-  for (const [x, z, face] of [[-4.5, -32, 'n'], [-1.7, -34.35, 'w'], [-1.7, -35.9, 'w'], [-1.7, -39.4, 'w'], [1.7, -33.6, 'e'], [1.7, -35.15, 'e'], [3.4, -46.15, 's'], [4.95, -46.15, 's'], [-3.6, -46.15, 's']]) call(x, z, face);
+  for (const [x, z, face] of [[-4.5, -32, 'n'], [-1.7, -35.9, 'w'], [1.7, -35.15, 'e'], [3.4, -46.15, 's'], [4.95, -46.15, 's'], [-3.6, -46.15, 's']]) call(x, z, face);
   for (const [x, z, turned] of [[-2.95, -31.3], [-1.75, -31.3], [-1, -32.8, 1], [-1, -37.4, 1], [-1, -40.95, 1], [-1, -42.45, 1], [-1, -43.6, 1], [1, -30, 1], [1, -31.5, 1], [1, -32.2, 1], [1, -36.7, 1], [1, -38.1, 1], [1, -41.1, 1]]) L.prop('partition', x, z, { yaw: turned ? Math.PI / 2 : 0 });
   for (const [x, z, yaw] of [[-4.45, -33.4, 2.6], [-3.2, -35.6, 0.6], [3.3, -35, -0.9], [3.7, -44.6, 2.9], [-5.6, -40.6, 1.2]]) L.prop('office_chair', x, z, { yaw });
   L.prop('printer', 6.9, -37.6, { y: 0.7, face: 's', solid: false }); L.box('wood_dark', 6.2, 0.66, -37.9, 7.6, 0.7, -37.2); L.prop('water_cooler', 7.7, -35.4, { face: 'w' }); L.prop('bin', 2.6, -45.9); L.prop('box', -5.6, -43.4, { yaw: 0.4 });
@@ -99,8 +106,7 @@ export function office(L) {
     o.town.material.color.setRGB(0.12 + k * 0.46, 0.112 + k * 0.49, 0.114 + k * 0.51);
     v.sky.intensity = 0.05 + k * 1.1;
     v.scene.fog.color.setRGB(k * 0.3, k * 0.31, k * 0.32);
-    Object.assign(v.heroes[0], { intensity: k * 420, angle: 0.62, penumbra: 0.6 });
-    v.heroes[0].color.set(0xe6e9ea); v.heroes[0].position.set(3.5, 8, -58); v.heroes[0].target.position.set(-0.5, 0, -42); v.heroes[0].target.updateMatrixWorld();
+    hero(g, 0, k * 420, 0xe6e9ea, [3.5, 8, -58], [-0.5, 0, -42], 0.62);
   };
 
   // ── Sitting at it ──

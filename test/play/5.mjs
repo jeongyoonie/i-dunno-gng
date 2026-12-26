@@ -76,7 +76,7 @@ export default async (h, { shots } = {}) => {
   await pic('on_hold');
   await h.page.click('.held button');
   await h.run(0.4);
-  await h.walk(15.8, -43, { run: true, near: 0.5 });
+  await h.walk(15.8, -43, { run: true, near: 0.5, until: 'G.player.frozen' });
   await h.run(1.5);
   await pic('lift');
   await h.next(6, 40);
