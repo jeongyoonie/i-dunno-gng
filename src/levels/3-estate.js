@@ -118,7 +118,8 @@ function build(g, cp) {
   const grille = L.solid(-1.6, 0, BANK - 0.36, 1.6, 2.4, BANK - 0.24, { clear: true }), chain = links(L, 0, 1.08, BANK - 0.22);
   const ajar = k => { leaves.forEach((q, i) => { q.rotation.y = (i ? -1 : 1) * k * 1.6; }); grille.on = k < 0.5; };
   ajar(0);
-  for (const x of [-0.75, 0.75]) L.prop('bollard', x, OUT - 0.7);      // not in with the tunnel: whatever throws a shadow there makes its ceiling throw one
+  L.ground('asphalt', -4, OUT - 5, 4, OUT); L.solid(-1.6, 0, OUT - 0.5, 1.6, 2.5, OUT - 0.3, { clear: true });
+  for (const x of [-0.75, 0.75]) L.prop('bollard', x, OUT - 0.9);      // not in with the tunnel: whatever throws a shadow there makes its ceiling throw one
   part(-2, OUT, 2, BANK, () => {
     L.room({ x0: -1.6, z0: OUT, x1: 1.6, z1: BANK - 0.7, h: 2.5, wall: 'tile_white', floor: 'concrete', ceil: 'concrete', skirt: null, sides: 'ew', surf: 'wet' });
     L.decal('graffiti_rang', 1.6, 1.35, -83, 'w', { w: 2, h: 1 }); L.decal('grime_edge', -1.6, 0.25, -78, 'e', { w: 8 }); L.decal('grime_edge', 1.6, 0.25, -92, 'w', { w: 8 });
@@ -357,9 +358,9 @@ function build(g, cp) {
       if (k === 4) g.run(function* () { yield 1; yield g.tween(him, 'off', 0, 3); }, L);
       if (k === 5) one = true;                   // the last lamp, and only one shadow. It is not the one you came in with
     }
-    yield* g.wait(() => p.pos.z < OUT + 4, ['op_3_dontturn'], 15);
+    yield* g.wait(() => p.pos.z < OUT + 5, ['op_3_dontturn'], 15);
     if (!turned) { g.did(); g.say('op_3_welldone'); }
-    yield () => p.pos.z < OUT + 1.6;
+    yield () => p.pos.z < OUT + 2.4;
     yield g.fade(1, 2);
     g.goto(4);
   }
