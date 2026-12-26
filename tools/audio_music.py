@@ -25,8 +25,8 @@ PIECES = {
     'amb_fog': (46, -30, '-q:a 7'),
     'amb_tunnel': (41, -30, '-q:a 7'),
     'amb_carpark': (45, -30, '-q:a 7'),
-    'amb_office': (40, -30, '-q:a 7'),
-    'amb_dawn': (48, -30, '-q:a 7'),
+    'amb_office': (40, -30, '-b:a 48k'),
+    'amb_dawn': (46, -30, '-abr 1 -b:a 64k'),
     'amb_other': (40, -29, '-b:a 56k'),
     'mus_dread': (40, -28, '-b:a 48k'),
     'mus_chase': (44, -17, '-b:a 64k'),
@@ -265,6 +265,15 @@ def drip(rng, r=.0016, splash=1.):
     for _ in range(rng.integers(1, 5)):
         put(x, bubble(r * rng.uniform(.45, 1.5), rng, .2), rng.uniform(.004, .07), rng.uniform(.15, .6))
     return x[0]
+
+
+def passing(n, rng, at, *pts):
+    """A car going by at `at` seconds, on a road that sounds like pts."""
+    d = (np.arange(n) / SR - at + n / SR / 2) % (n / SR) - n / SR / 2
+    wide = rng.uniform(1.6, 3)
+    pan = np.tanh(d / wide) * rng.choice([-.7, .7])
+    car = noise(n, rng, *pts, corr=.95) / (1 + (d / wide) ** 2)
+    return rng.uniform(.4, 1) * car * np.stack([np.cos((pan + 1) * np.pi / 4), np.sin((pan + 1) * np.pi / 4)])
 
 
 def creak(rng, secs, slow, fast, modes, t60=.06):
@@ -556,11 +565,7 @@ def amb_fog(n, rng):
     road = noise(n, rng, (30, -10), (70, -1), (130, 0), (300, -5), (650, -13), (1200, -28), (3000, -54), (9000, -80)) * drift(n, rng, .1, .6, 1)
     cars = 0
     for at in scatter(n, rng, 4):   # one at a time
-        d = (t - at + n / SR / 2) % (n / SR) - n / SR / 2
-        wide = rng.uniform(1.6, 3)
-        pan = np.tanh(d / wide) * rng.choice([-.7, .7])
-        car = noise(n, rng, (50, -10), (110, -3), (400, 0), (750, -3), (1300, -17), (3000, -46), corr=.95) / (1 + (d / wide) ** 2)
-        cars = cars + rng.uniform(.4, 1) * car * np.stack([np.cos((pan + 1) * np.pi / 4), np.sin((pan + 1) * np.pi / 4)])
+        cars = cars + passing(n, rng, at, (50, -10), (110, -3), (400, 0), (750, -3), (1300, -17), (3000, -46))
     wind = drift(n, rng, .14, .1, 1) * drift(n, rng, .6, .75, 1)
     rumble = noise(n, rng, (30, 0), (60, 0), (160, -14), (500, -28), (2000, -50), corr=.1) * wind ** 1.5
     wires, pole, wetness = np.zeros((3, 2, n))
@@ -572,7 +577,7 @@ def amb_fog(n, rng):
     pole = eq(pole, (200, -6), (1000, 0), (2500, -8), (5000, -24))
     pole += .5 * np.roll(eq(pole, (300, 0), (1200, -4), (3000, -26)), int(.43 * SR), 1)[::-1]    # and again off the tower
     for at in rng.uniform(0, n / SR, 34):
-        put(wetness, eq(np.pad(ring([rng.uniform(500, 1500)], [1], [.02], .03, rng), (0, 400)), (400, 0), (3000, -10)), at, rng.random() ** 2, rng.uniform(-.9, .9))
+        put(wetness, eq(drip(rng, rng.uniform(.0014, .0036), 4), (400, 0), (3000, -10)), at, rng.random() ** 2, rng.uniform(-.9, .9))
     return sit(road, -35) + sit(cars, -30, top=True) + sit(rumble, -39) + sit(wires, -34, top=True) + sit(pole, -30, top=True) + sit(wetness, -34, top=True)
 
 
@@ -620,27 +625,40 @@ def amb_carpark(n, rng):
 
 
 def amb_office(n, rng):
-    """The control room with nobody in it. Everything has been left on."""
+    """The control room with nobody in it. Everything has been left on, including the callers."""
+    t = np.arange(n) / SR
     dead = room(rng, (125, .7), (500, .5), (2000, .35), (8000, .2), pre=.006, spread=.03)
-    duct = noise(n, rng, (30, -6), (63, 0), (125, -2), (250, -7), (500, -13), (1000, -21), (2500, -34), (6000, -52), (14000, -74)) * drift(n, rng, .12, .92, 1)
-    desks, odd = np.zeros((2, 2, n))
+    duct = noise(n, rng, (30, -6), (63, 0), (125, -2), (250, -8), (500, -16), (1000, -27), (2500, -42), (6000, -62), (14000, -90)) * drift(n, rng, .12, .5, 1)
+    desks, odd, lines = np.zeros((3, 2, n))
     for pan in (-.8, -.45, -.1, .25, .5, .85):
-        spin = rng.uniform(36, 52) * drift(n, rng, .1, .998, 1.002)
-        fan = .7 * np.sin(phase(7 * spin, n)) + .4 * np.sin(phase(14 * spin, n)) + .5 * np.sin(phase(2 * spin, n))
-        fan += .45 * noise(n, rng, (150, -16), (350, 0), (700, -2), (1600, -13), (4000, -28), (10000, -50))[0]
-        put(desks, fan, 0, rng.uniform(.5, 1), pan)
-    for at in scatter(n, rng, 3):    # a hard disk remembers something
-        for u in rng.uniform(0, .9, 14):
-            put(odd, ring([740, 1480, 3150], [1, .6, .4], [.012, .01, .006], .02, rng), at + u, .5 * rng.random(), .25)
+        turn = phase(rng.uniform(31, 52) * drift(n, rng, .12, .986, 1.014), n)    # no two fans, and no fan twice, at the same speed
+        fan = .5 * np.sin(7 * turn) + .22 * np.sin(14 * turn) + .4 * np.sin(2 * turn) + .3 * np.sin(turn)
+        fan += .6 * noise(n, rng, (150, -16), (350, 0), (700, -3), (1600, -16), (4000, -34), (10000, -64))[0] * (1 + .3 * np.sin(7 * turn)) * drift(n, rng, .3, .7, 1)
+        put(desks, fan, 0, rng.uniform(.4, 1), pan)
+        if pan == .5:    # this one has a wire in it
+            catch = np.zeros(n)
+            catch[np.flatnonzero(np.diff(turn // TAU))] = 1
+            catch *= rng.random(n) ** 2 * drift(n, rng, .25, -1.2, 1).clip(0)
+            put(desks, 30 * eq(catch, (300, -20), (900, -4), (2100, 0), (3400, -5), (8000, -40)), 0, 1, pan)
+    for at in scatter(n, rng, 4):    # a hard disk remembers something
+        for _ in range(rng.integers(9, 24)):
+            put(odd, ring([265, 740, 1480, 3150], [.6, 1, .7, .4], [.03, .016, .012, .008], .04, rng), at, rng.choice([.25, .5, 1]) * rng.uniform(.7, 1), .25)
+            at += rng.exponential(.045) + .012 + .3 * (rng.random() < .15)
     for at in scatter(n, rng, 2):    # the water cooler
         for k in range(rng.integers(2, 5)):
             put(odd, eq(np.pad(bubble(rng.uniform(.009, .014), rng, .3), (0, 3000)), (150, 0), (900, -8)), at + .17 * k * rng.uniform(.7, 1.3), rng.uniform(.3, 1), .7)
-    # A headset on a desk, line still open: dial tone the size of an insect, and something under it.
-    tiny = np.sin(phase(350, n)) + np.sin(phase(440, n)) + .4 * noise(n, rng, *LINE)[0] * (1 + 5 * (drift(n, rng, 3) > .93))
-    tiny = np.tanh(tiny + 1.5 * murmur(n, rng, 118) * drift(n, rng, .15) ** 4)
-    tiny = np.atleast_2d(eq(tiny, (300, -30), (700, -12), (1500, 0), (3000, 0), (3600, -30))) * np.array([[1.3], [.55]])
-    return sit(duct, -35) + sit(desks + .5 * wet(desks, dead), -34) + sit(odd + .7 * wet(odd, dead), -30, top=True) + sit(tiny + .7 * wet(tiny, dead), -41) \
-        + sit(mains(n, rng, 0, -5, -10, -10, -18, -16, -24, -22, -28), -41)
+    pip = np.concatenate([np.sin(TAU * 1310 * t[:2400]) * shape(2400 / SR, (0, 0), (.004, 1), (.05, 1), (.054, 0)), np.zeros(3600)])
+    for k in range(4):    # and a desk at the back says, every ten seconds, that somebody is waiting
+        put(odd, np.tile(pip, 2), 6.3 + 10 * k, .3, -.6)
+    # Headsets, lying where they were put down. Voices the size of insects.
+    small = (300, -30), (700, -12), (1500, 0), (3000, 0), (3600, -30), (6000, -70)
+    for pitch, pan in ((207, -.6), (118, .3), (243, .8)):
+        there = drift(n, rng, .11, -1, 1).clip(0) ** .5
+        put(lines, eq(np.tanh(1.4 * murmur(n, rng, pitch) + .12 * rng.standard_normal(n)), *small) * there, 0, 1, pan)
+    tone = eq(np.tanh(np.sin(phase(350, n)) + np.sin(phase(440, n))) * ((t > 22.4) & (t < 33.7)), *small)    # one of them gives up, and somebody puts it right
+    put(lines, tone, 0, 1.6, .3)
+    return sit(duct, -36) + sit(desks + .5 * wet(desks, dead), -35) + sit(odd + .9 * wet(odd, dead), -27, top=True) + sit(lines + .7 * wet(lines, dead), -32, top=True) \
+        + sit(mains(n, rng, 0, -5, -10, -10, -18, -16, -24, -22, -28) * drift(n, rng, 1.5, .8, 1), -42)
 
 
 def murmur(n, rng, pitch, pace=3.5):
@@ -658,33 +676,38 @@ def murmur(n, rng, pitch, pace=3.5):
     return out / out.std()
 
 
-def whistled(*notes):
-    """Birdsong is nearly a pure tone. notes are (start Hz, end Hz, seconds, loudness, gap after)."""
+def whistled(rng, *notes):
+    """Birdsong is nearly a pure tone and never a straight line. notes are (start Hz, end Hz, seconds, loudness, gap after)."""
     out = []
     for a, b, secs, g, gap in notes:
         u = np.linspace(0, 1, int(secs * SR))
-        ph = TAU * np.cumsum(a * (b / a) ** u) / SR
-        out += [g * (np.sin(ph) + .06 * np.sin(2 * ph)) * np.sin(np.pi * u ** .8) ** .7, np.zeros(int(gap * SR))]
+        f = a * (b / a) ** u ** rng.uniform(.6, 1.7) * (1 + rng.normal(0, .04) * np.sin(np.pi * u) + rng.uniform(.004, .018) * np.sin(TAU * (rng.uniform(24, 44) * secs * u + rng.random())))
+        ph = TAU * np.cumsum(f) / SR
+        swell = np.sin(np.pi * u ** rng.uniform(.5, 1.3)) ** .7 * (1 - rng.uniform(.1, .7) * np.sin(TAU * (rng.uniform(.5, 1.6) * u + rng.random())) ** 2)
+        out += [g * (np.sin(ph) + .05 * np.sin(2 * ph)) * swell, np.zeros(int(gap * SR))]
     return np.concatenate(out)
 
 
 def robin(rng):
-    """The one bird that sings in November, under street lamps, before it is light: thin, high, unhurried."""
-    notes = []
-    for _ in range(rng.integers(3, 6)):
-        f = rng.uniform(3300, 6200)
-        kind = rng.integers(4)
+    """The one bird that sings in November, under street lamps, before it is light: thin, high, unhurried. High, then low, then high."""
+    notes, up = [], rng.integers(2)
+    for k in range(up, up + rng.integers(4, 7)):
+        f = rng.uniform(5000, 7200) if k % 2 else rng.uniform(2500, 3900)
+        kind = rng.integers(5)
         if kind == 0:      # a long thin fall
-            notes.append((f * 1.12, f * .8, rng.uniform(.18, .38), .8, rng.uniform(.04, .12)))
+            notes.append((f * 1.12, f * .8, rng.uniform(.16, .34), .8, rng.uniform(.03, .1)))
         elif kind == 1:    # a trickle
             for k in range(rng.integers(5, 10)):
-                notes.append((f * (1 + .22 * (k % 2)), f * (.92 + .2 * (k % 2)), .034, .55, .012))
-        elif kind == 2:    # two pure tones
-            notes += [(f * .72, f * .74, rng.uniform(.1, .2), 1, .03), (f * .6, f * .58, rng.uniform(.12, .22), .9, .09)]
-        else:              # a warble going up
+                notes.append((f * (1 + .22 * (k % 2)) * rng.normal(1, .015), f * (.92 + .2 * (k % 2)), rng.uniform(.028, .04), rng.uniform(.35, .6), rng.uniform(.006, .016)))
+        elif kind == 2:    # two notes and a lean on the second
+            notes += [(f * 1.08, f * 1.02, rng.uniform(.07, .15), .9, .03), (f * .84, f * .9, rng.uniform(.12, .22), .9, .07)]
+        elif kind == 3:    # a warble going up
             for k in range(rng.integers(3, 6)):
-                notes.append((f * (.75 + .08 * k), f * (.95 + .08 * k), .055, .7, .02))
-    return whistled(*notes)
+                notes.append((f * (.8 + .07 * k), f * (.97 + .07 * k), rng.uniform(.045, .065), .7, .018))
+        else:              # wet: the pitch is thrown about faster than you can follow
+            for k in range(rng.integers(6, 11)):
+                notes.append((f * rng.uniform(.82, 1.2), f * rng.uniform(.82, 1.2), rng.uniform(.016, .03), rng.uniform(.4, .8), .002))
+    return whistled(rng, *notes)
 
 
 def pigeon(rng):
@@ -700,21 +723,27 @@ def pigeon(rng):
 
 def amb_dawn(n, rng):
     """It gets light anyway."""
-    open_air = room(rng, (125, 1.6), (1000, 1.5), (4000, 1.1), (9000, .5), pre=.05, spread=.3, early=14)
-    birds = np.zeros((2, n))
-    for near, k, pan, far in ((1, 8, .45, 0), (.45, 6, -.65, 1), (.2, 6, -.1, 1)):
-        for at in scatter(n, rng, k):
+    open_air = room(rng, (125, 1.3), (1000, 1.), (4000, .55), (9000, .25), pre=.06, spread=.35, early=12)
+    birds, cars, t = np.zeros((2, n)), 0, rng.uniform(.5, 2)
+    while t < n / SR - 3:    # two of them, taking turns, and one that is only an echo
+        for near, pan, far in ((1, .45, 0), (.4, -.65, 1), (.13, -.1, 1)):
             song = robin(rng)
-            put(birds, eq(np.pad(song, (0, 900)), (2000, 0), (5000, -5), (9000, -14)) if far else song, at, near * rng.uniform(.6, 1), pan)
+            put(birds, eq(np.pad(song, (0, 900)), (2000, 0), (5000, -5), (9000, -14)) if far else song, t, near * rng.uniform(.6, 1), pan)
+            t += (len(song) / SR + rng.uniform(.3, 2.4)) * (near > .2)
     start = rng.uniform(5, 12)
     for k in range(3):
-        put(birds, pigeon(rng), start + 2.75 * k, .45, -.45)
-    for at in rng.uniform(20, 46, 11):    # sparrows waking up in a gutter
-        f = rng.uniform(3300, 4300)
-        put(birds, whistled((f, f * 1.25, .03, .6, 0), (f * 1.25, f * .85, .07, 1, 0)), at, .16 * rng.uniform(.4, 1), .8)
-    town = noise(n, rng, (30, -12), (80, -2), (160, 0), (400, -7), (900, -15), (1800, -30), (4000, -52), (10000, -74)) * drift(n, rng, .08, .8, 1)
+        put(birds, pigeon(rng), start + 2.75 * k + rng.normal(0, .06), .45, -.45)
+    for at, k in ((rng.uniform(17, 21), 7), (rng.uniform(33, 37), 11)):    # a sparrow in a gutter, making its one remark
+        f = rng.uniform(3400, 4100)
+        for _ in range(k):
+            a = f * rng.normal(1, .03)
+            put(birds, whistled(rng, (a, a * 1.25, .03, .6, 0), (a * 1.25, a * .85, .07, 1, 0)), at, .16 * rng.uniform(.4, 1), .8)
+            at += rng.uniform(.38, .95)
+    for at in scatter(n, rng, 5):    # people going to work
+        cars = cars + passing(n, rng, at, (50, -8), (110, -2), (300, -4), (700, -2), (1100, 0), (1900, -9), (4000, -30), (9000, -62))
+    town = noise(n, rng, (30, -12), (80, -2), (160, 0), (400, -8), (900, -18), (1800, -34), (4000, -56), (10000, -80)) * drift(n, rng, .08, .7, 1)
     leaves = noise(n, rng, (400, -30), (1500, -6), (3500, 0), (7000, -5), (14000, -20), corr=.1) * drift(n, rng, .2, .1, 1) ** 2
-    return sit(birds + .7 * wet(birds, open_air), -23, top=True) + sit(town, -36) + sit(leaves, -52)
+    return sit(birds + .4 * wet(birds, open_air), -23, top=True) + sit(cars, -31, top=True) + sit(town, -37) + sit(leaves, -52)
 
 
 def plate(rng, base, t60, k=16, bright=.5):

@@ -2218,9 +2218,40 @@ def render(name):
     return name
 
 
+# ── Checks ──────────────────────────────────────────────────────────────────
+
+def blows(x):
+    """When each knock of three lands."""
+    e = maximum_filter1d(np.abs(x), S(.03)); top = e.max(); at = []
+    for i in np.flatnonzero(np.abs(x) > .3 * top) / SR:
+        if not at or i - at[-1] > .25: at.append(float(i))
+    return at
+
+
+def check(names):
+    """Raises if a file is missing, late, clipped, too loud or badly joined, if a machine is knocking, or if the folder is too big."""
+    for name in names:
+        _, _, lufs, loop, _ = FX[name]; path = f'{OUT}/{name}.mp3'
+        x = decode(path).astype(float); peak = 20 * np.log10(np.abs(x).max()); level = loudness(x, loop); late = np.argmax(np.abs(x) > db(-60)) / SR * 1000; note = ''
+        assert -3.8 < peak < -2.5 and late < 5 and level < lufs + 1, (name, peak, late, level)
+        if loop:                                                        # joined as the engine joins it, the seam must be no rougher than the rest
+            y = fold(x, XF); step_ = np.abs(np.diff(np.append(y, y[0]))); b = len(y) // S(.05)
+            rms = 20 * np.log10(np.sqrt((y[:b * S(.05)].reshape(b, -1) ** 2).mean(1)) + 1e-6); leap = np.abs(np.diff(np.append(rms, rms[0])))
+            note = f'seam {leap[-1]:.1f} dB (worst elsewhere {leap[:-1].max():.1f})'
+            assert step_[-1] <= step_[:-1].max() and leap[-1] <= leap[:-1].max() + .5, (name, note)
+        if name.startswith('knock_'):
+            gaps = np.diff(blows(x)); note = 'gaps ' + ' '.join(f'{g:.3f}' for g in gaps)
+            assert len(gaps) == 2 and .003 < abs(gaps[0] / gaps[1] - 1) < .12, (name, note)
+        print(f"{name:18} {len(x) / SR:6.2f} s {os.path.getsize(path) / 1e3:6.1f} kB {level:6.1f} LUFS (asked {lufs}) {peak:5.1f} dBFS  {note}{'as loud as it goes' if level < lufs - 1 else ''}")
+    total = sum(os.path.getsize(f'{OUT}/{f}') for f in os.listdir(OUT)) / 1e6
+    print(f'{total:.2f} MB in {OUT}')
+    assert total <= 9, 'over budget'
+
+
 if __name__ == '__main__':
     todo = [n for n in FX if not sys.argv[1:] or any(n == a or n.startswith(a + '_') and n[len(a) + 1:].isdigit() for a in sys.argv[1:])]
     os.makedirs(OUT, exist_ok=True)
     with ProcessPoolExecutor(2) as pool:
         for n in pool.map(render, todo):
             print(n, flush=True)
+    check(todo)
