@@ -11,11 +11,11 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z), BLUE = 0x2a62ff, UP = 2.75, C
 // Three people. route: where they look for her. pt: where they stand with their backs to you long enough.
 const CREW = {
   12: { body: 'unit_para', radio: 'ctl_12', done: 'op_4_sd12', sheet: 'jobsheet12', lies: [-4.5, -2.2, Math.PI], route: [
-    { x: 1.2, z: -2.7, look: 'w', wait: 2 }, { x: -4.6, z: -1.3, look: 's', say: 'u12_hello', wait: 12 }, { x: -12, z: -3, look: 'w', say: 'u12_radio', wait: 4 }, { x: -5.3, z: -7.6, look: 'w', say: 'u12_call', wait: 9 }, { x: 9.6, z: -2.7, look: 'e', wait: 7 }] },
+    { x: 1.2, z: -2.7, look: 'w', wait: 2 }, { x: -4.6, z: -1.3, look: 's', say: 'u12_hello', wait: 20 }, { x: -12, z: -3, look: 'w', say: 'u12_radio', wait: 4 }, { x: -5.3, z: -7.6, look: 'w', say: 'u12_call', wait: 9 }, { x: 9.6, z: -2.7, look: 'e', wait: 7 }] },
   7: { body: 'unit_pc', radio: 'ctl_07', done: 'op_4_sd07', sheet: 'jobsheet07', lies: [3.4, -13.1, 0], route: [
     { x: 11.6, z: -13, look: 'e', say: 'u07_safe', wait: 5 }, { x: 9.3, z: -23.4, look: 'n', wait: 9 }, { x: 3.4, z: -23.4, look: 's', wait: 4 }, { x: 3.4, z: -13.1, look: 'e', say: 'u07_ring', wait: 10 }] },
   22: { body: 'unit_pc', radio: 'ctl_22', done: 'op_4_sd22', sheet: 'jobsheet22', lies: [-10.8, -23.8, 0], route: [
-    { x: -4.8, z: -23.4, look: 'e', say: 'u22_wardrobe', wait: 7 }, { x: -5.6, z: -13, look: 's', say: 'u22_leah', wait: 9 }, { x: -12, z: -13.2, look: 'w', wait: 5 }, { x: -10.8, z: -23.8, look: 's', say: 'u22_cold', wait: 8 }] },
+    { x: -10.8, z: -23.8, look: 's', say: 'u22_cold', wait: 16 }, { x: -4.8, z: -23.4, look: 'e', say: 'u22_wardrobe', wait: 9 }, { x: -5.6, z: -13, look: 'w', say: 'u22_leah', wait: 10 }, { x: -12, z: -13.2, look: 'w', wait: 5 }] },
 };
 
 // The security cameras: what is written on the picture, where each hangs, what it looks at.
@@ -54,7 +54,7 @@ function build(g, cp) {
   L.room({ x0: -9, z0: 0.16, x1: 2.84, z1: 14, h: 3.4, wall: 'concrete', floor: 'asphalt', ceil: 'concrete', skirt: null });
   L.box('metal_corrugated', -8.99, 0, 5.4, -8.9, 3, 10.4, { solid: false });
   const amb = L.prop('ambulance', -5.6, 7.6, { yaw: Math.PI, solid: false }), car = L.prop('patrol_car', 0.3, 5.7, { yaw: Math.PI + 0.42, solid: false });
-  for (const [x0, z0, x1, z1, h] of [[-6.7, 4.5, -4.5, 11.4, 2.4], [-4.5, 5.6, -3.75, 6.4, 2], [-7.1, 5.6, -6.7, 6.4, 2], [-0.85, 3.7, 1.35, 7.8, 1.4]]) L.solid(x0, 0, z0, x1, h, z1, { wall: true });
+  for (const [x0, z0, x1, z1, h, wall] of [[-6.7, 6.6, -4.5, 11.4, 2.4, true], [-6.7, 4.5, -4.5, 6.6, 2.4], [-4.5, 5.6, -3.75, 6.4, 2], [-7.1, 5.6, -6.7, 6.4, 2], [-0.85, 3.7, 1.35, 7.8, 1.4, true]]) L.solid(x0, 0, z0, x1, h, z1, { wall });      // you can reach into the cab
 
   // ── The booth ──
   L.room({ x0: 3, z0: 0.16, x1: 7.4, z1: 3.7, h: 2.4, wall: 'plasterboard', floor: 'lino', ceil: 'ceiling_tile' });
@@ -85,7 +85,8 @@ function build(g, cp) {
   L.stairs({ x0: -13.2, z0: -30.4, x1: -12, z1: -27, y0: 2.4, y1: 0 });
   L.box('concrete', -13.2, 2.2, -31.5, -10, 2.4, -30.4, { floor: true });
   L.solid(-12.05, 0, -30.4, -11.95, 3.3, -27.9, { clear: true });
-  const top = L.door({ x: -10.8, z: -31.58, y: 2.4, face: 's', prop: 'fire_door', w: 0.92, h: 2.05, label: 'door', metal: true });
+  L.hole({ x: -10.8, z: -31.58, y: 0, face: 's', w: 0.94, h: 2.07, sill: 2.4, jamb: 'metal_paint' });       // in the wall of the stairwell, which begins a storey lower
+  L.door({ x: -10.8, z: -31.58, y: 2.4, face: 's', prop: 'fire_door', w: 0.92, h: 2.05, label: 'door', metal: true });
   const shelf = L.prop('hall_table', -10.3, -28.6, { face: 'w' }), tel = landline(L, L.prop('landline', -10.32, -28.6, { y: shelf.box.max.y, face: 'w', live: true, solid: false }), { say: 'le_4_phone', cp: 'exit', after: leaving });
   L.room({ x0: -12, z0: -34, x1: -9.6, z1: -31.66, y: 2.4, h: 2.4, wall: 'plasterboard', floor: 'carpet_tile', ceil: 'ceiling_tile' });
   L.decal('exit_sign', -11.6, 2.3, -25.995, 's', { w: 0.5, h: 0.2 });
@@ -198,26 +199,28 @@ function build(g, cp) {
   const take = () => { cord = true; p.hammer = false; wound.visible = false; gate.locked = false; };
 
   // ── The cab ──
-  const pass = L.prop('pass', -5.2, 6, { y: 1.18, live: true, solid: false });
-  L.light({ x: -5.5, y: 1.5, z: 5.6, color: 0x9fd0e8, i: 0.7, d: 2.4, mesh: amb.parts.screen });
-  L.use({ at: [-5.55, 1.5, 5.8], r: 0.16, label: 'Read the screen', act: () => ui.read('ambulance') });
-  const keep = () => { f.pass = true; pass.obj.visible = false; a.play('pickup', { vol: 0.5 }); ui.note1('A staff pass.'); };
-  L.use({ at: pass.box.getCenter(V()), r: 0.2, label: 'Take the pass', when: () => !f.pass, act: keep });
+  const pass = L.prop('pass', -4.98, 5.69, { y: 1.446, live: true, solid: false });
+  L.light({ x: -5.5, y: 1.5, z: 5.6, color: 0x9fd0e8, i: 2, d: 3, mesh: amb.parts.screen });
+  L.use({ at: [-5.55, 1.5, 5.8], r: 0.12, dist: 2.3, label: 'Read the screen', act: () => ui.read('ambulance') });
+  const keep = () => { f.pass = g.save.flags.pass = true; pass.obj.visible = false; a.play('pickup', { vol: 0.5 }); ui.note1('A staff pass.'); };
+  L.use({ at: pass.box.getCenter(V()), r: 0.12, dist: 2.1, label: 'Take the pass', when: () => !f.pass, act: keep });
 
   // ── The three ──
+  const FIRST = { 12: 1, 7: 1, 22: 0 };       // 22 begins by standing in front of the way out
   const recruit = (n, route) => {
-    const u = new Unit(L, CREW[n].body, { as: 'UNIT ' + String(n).padStart(2, 0), route: route.map(q => ({ ...q })) });
+    const u = new Unit(L, CREW[n].body, { as: 'UNIT ' + String(n).padStart(2, 0), at: FIRST[n], route: route.map(q => ({ ...q })) });
     u.n = n; u.held = true;
     units.push(u);
-    L.use({ at: u.headAt, r: 0.55, dist: 1.5, first: 1, swing: true, hold: 0.5, label: 'Use the cord', when: () => cord && !busy && u.open(), act: () => strangle(u) });
+    L.use({ at: u.headAt, r: 0.55, dist: 1.5, first: 1, swing: true, hold: 0.5, label: 'Use the cord', when: () => cord && !busy && u.open() && !units.some(q => q.busy), act: () => strangle(u) });
     L.use({ at: u.pos, r: 0.8, dist: 1.9, label: 'Go through the pockets', when: () => u.down && !busy, act: function* () { yield ui.read(CREW[n].sheet); if (!f.pass) keep(); } });
     return u;
   };
+  const farthest = route => route.reduce((b, s, i) => (gap(s, p.pos) > gap(route[b], p.pos) ? i : b), 0);
   /** Put them on their rounds, those that are left beginning as far from you as their rounds go. The others lie where they fell. */
   const muster = () => {
     for (const { n, x, z, yaw } of down) { const u = recruit(n, [{ x, z }]); u.yaw = u.toYaw = yaw; u.lie(true); }
     for (const n of [12, 7, 22]) if (!down.some(d => d.n === n)) {
-      const { route } = CREW[n], far = down.length ? route.reduce((b, s, i) => (gap(s, p.pos) > gap(route[b], p.pos) ? i : b), 0) : 0;
+      const { route } = CREW[n], far = down.length ? farthest(route) : 0;
       recruit(n, [...route.slice(far), ...route.slice(0, far)]);
     }
     if (down.some(d => d.n === 12)) beacons[0].on = false;
@@ -249,17 +252,32 @@ function build(g, cp) {
     }, L);
   };
 
+  /** He comes to listen, and stands where the torch is going to find him. Nobody says a word about it. */
+  const attend = (u, near, clip) => {
+    const { d, x, z } = [0.36, -0.36].map(s => {
+      const a = V(u.pos.x, 1, u.pos.z), to = V(Math.sin(u.yaw + s), 0, Math.cos(u.yaw + s)), d = Math.min(near, L.ray(a, a.clone().addScaledVector(to, 6)) - 0.45);
+      return { d, x: a.x + to.x * d, z: a.z + to.z * d };
+    }).sort((q, r) => r.d - q.d)[0];
+    if (d < 1) return;
+    him.pos.set(x, 0, z); him.yaw = him.toYaw = Math.atan2(u.pos.x - x, u.pos.z - z);
+    him.play(clip, { fade: 0 }); him.obj.visible = true;
+    return him.pos;
+  };
+  const gone = () => { him.pos.y = -60; him.obj.visible = false; };
+
   // Ten seconds, with your own hands. Open them before that, and they live.
   const holding = () => I.held('use') || I.held('swing');
   function* strangle(u) {
     const n = down.length, from = p.pos.clone(), to = V(u.pos.x - Math.sin(u.yaw) * 0.46, 0, u.pos.z - Math.cos(u.yaw) * 0.46), nape = V(), lines = n ? [[1.2, 'op_4_doingwell'], [3.4, 'op_4_count']] : [[0.6, 'op_4_pressure'], [4.4, 'op_4_count']];
     busy = u.held = true;
     u.mind.stop(); u.halt(); u.stare = null; u.toYaw = u.yaw;
+    for (const q of alive()) if (q !== u) { q.held = true; q.at = farthest(q.path); q.think(q.patrol()); }       // nobody comes this way
     Object.assign(p, { frozen: true, crouch: false, light: false, hasPhone: false, cord: true, stoop: 1.6, aim: { at: nape, speed: 9 }, grip: { label: 'Keep hold', k: 0 } });
     g.noBreath = true;
     g.hush(); g.bed(null, 0, 0.2);
     a.play('cord_tight', { bus: 'head', vol: 0.8 });
-    u.play('choke', { once: true, fade: 0.12, rate: (u.c.clips.choke?.duration ?? 10) / 10 }); u.drop();
+    u.play('choke', { once: true, fade: 0.12, rate: (u.c.clips.choke?.duration ?? 10) / 10 });
+    u.drop(n === 1 ? attend(u, 3.8, 'idle') : n === 2 ? attend(u, 1.5, 'stand_listen') : null);
     const throat = u.sound('choke', { loop: true, vol: 0.9 });
     let t = 0, loose = 0;
     while (t < 10 && loose < 0.3) {
@@ -276,24 +294,27 @@ function build(g, cp) {
     }
     throat.stop(0.08);
     f.slip = g.noBreath = false;
-    p.grip = p.aim = p.stoop = null;
+    p.grip = null;
+    gone();
     yield* (t < 10 ? letGo(u) : stoodDown(u, n));
   }
 
   function* letGo(u) {
-    Object.assign(p, { cord: false, hasPhone: true, frozen: false });
+    Object.assign(p, { cord: false, hasPhone: true, frozen: false, aim: null, stoop: null });
     g.hush(); g.bed('amb_carpark', 0.4, 4);
     u.sound('hurt_2', { vol: 0.9 }); u.play('startle', { once: true });
-    busy = false;
+    busy = false; u.hurt = true;
     yield 1.1;
     g.say('op_4_harder');
     yield 2.6;
     u.fallen.o.removeFromParent(); u.fallen = null;
-    u.held = u.busy = u.sure = false; u.notice = 2;       // they have seen you
+    alive().forEach(q => { q.held = false; });
+    u.busy = u.sure = false; u.notice = 2;                // they have seen you
   }
 
   function* stoodDown(u, n) {
     u.lie();
+    p.aim = { at: V(u.pos.x + Math.sin(u.yaw) * 0.6, 0.15, u.pos.z + Math.cos(u.yaw) * 0.6), speed: 3 };
     a.play('body_fall', { at: u.pos, vol: 0.9 });
     down = f.down = [...down, { n: u.n, x: u.pos.x, z: u.pos.z, yaw: u.yaw }];
     g.stats.units = down.length;
@@ -303,9 +324,10 @@ function build(g, cp) {
     const t0 = g.time;
     yield () => !holding() || g.time > t0 + 9;
     a.play('cloth', { bus: 'head', vol: 0.5 });
-    Object.assign(p, { cord: false, hasPhone: true });
+    Object.assign(p, { cord: false, hasPhone: true, stoop: null });
     yield 0.8;
-    p.frozen = busy = false;
+    p.aim = null; p.frozen = busy = false;
+    alive().forEach(q => { q.held = false; });
     yield 1.6;
     a.play('radio_blip', { at: u.pos, vol: 0.7 });
     yield 0.3;
@@ -351,8 +373,7 @@ function build(g, cp) {
     for (let next = g.time + 7; !open; ) { yield; if (g.time > next) { next = g.time + 9; tv[5].look.snow.value = 1.5; a.play('interference', { at: tv[5].at, vol: 0.3, ref: 0.8 }); } }
     a.play('buzzer', { at: gate.at, vol: 0.5 });
     yield () => cord;
-    const u = units.find(q => q.n === 12);
-    u.at = 0; u.think(u.patrol());
+    for (const u of units) { u.pos.set(u.path[0].x, 0, u.path[0].z); u.at = FIRST[u.n]; u.think(u.patrol()); }       // behind your back: the first of them is always there to be seen
     yield* bays();
   }
 
@@ -376,14 +397,14 @@ function build(g, cp) {
           if (n > 2) { const d = p.dir(V()); place(Math.min(7, Math.max(3.4, p.pos.x - d.x * 0.7)), Math.min(3.3, Math.max(0.6, p.pos.z - d.z * 0.7)), 'stand_listen'); }
         }
         if (n && !told && g.time > since + 1.2) { told = true; g.say('op_4_mind'); }
-      } else if (looked && (away += g.dt) > 0.5) { looked = false; n++; him.pos.y = -60; }
+      } else if (looked && (away += g.dt) > 0.5) { looked = false; n++; gone(); }
     }
   }
 
   // ── 3. The bays ──
   function* bays() {
     if (!down.length) g.checkpoint('arena', cp === 'arena');
-    units.forEach(u => { u.held = u.down; });
+    units.forEach(u => { u.held = u.down; u.path.forEach(s => { s.said = false; }); });
     if (p.light) ui.note1(g.input.touch ? 'Light turns the light off' : 'F turns the light off');
     g.run(radios(), L);
     let told = down.length > 0, quiet = 0, k = 0;

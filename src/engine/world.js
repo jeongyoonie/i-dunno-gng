@@ -400,7 +400,7 @@ export class Level {
     for (let c = t; c >= 0; c = from[c]) cells.push(c);
     cells.reverse();
     const pt = c => ({ x: n.x0 + (c % W + 0.5) * C, z: n.z0 + (((c / W) | 0) + 0.5) * C }), out = [];
-    const clear = (p, q) => { const m = Math.max(Math.abs(q % W - p % W), Math.abs(((q / W) | 0) - ((p / W) | 0))) * 2; for (let i = 1; i < m; i++) { const f = i / m, x = Math.round(p % W + (q % W - p % W) * f), z = Math.round(((p / W) | 0) + (((q / W) | 0) - ((p / W) | 0)) * f); if (!free[z * W + x]) return false; } return true; };
+    const clear = (p, q) => { const m = Math.max(Math.abs(q % W - p % W), Math.abs(((q / W) | 0) - ((p / W) | 0))) * 2; for (let i = 1; i < m; i++) { const f = i / m, x = Math.round(p % W + (q % W - p % W) * f), z = Math.round(((p / W) | 0) + (((q / W) | 0) - ((p / W) | 0)) * f); if (!free[z * W + x] || (ok && !ok(n.x0 + (x + 0.5) * C, n.z0 + (z + 0.5) * C))) return false; } return true; };
     for (let i = 0; i < cells.length - 1;) { let j = cells.length - 1; while (j > i + 1 && !clear(cells[i], cells[j])) j--; out.push(pt(cells[j])); i = j; }
     if (!out.length) out.push(pt(t));
     return out;
