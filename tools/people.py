@@ -172,11 +172,17 @@ def axes(x, y):
     return np.stack([x, y, np.cross(x, y)], 1)
 
 
-def phone_hand(r, g, cloth, box):
-    """Left hand. Returns hand, sleeve and phone, in view."""
+def phone_grip(r):
+    """How the left hand and the phone meet: the phone's axes and place in view, the hand's (R, t), and a way to name a point on the phone."""
     B = rot(x=-9) @ rot(z=-8) @ rot(y=6); at = np.array([-.170, .262, -.079])
     on = lambda x, y, z: at + B @ [x, -y, z]                       # phone's own: right, towards you, up
     M = place(r, 'l', on(-.006, -.030, -.034), B @ [.36, -.06, .92], B @ [.20, -1, .05])
+    return B, at, M, on
+
+
+def phone_hand(r, g, cloth, box):
+    """Left hand. Returns hand, sleeve and phone, in view."""
+    B, at, M, on = phone_grip(r)
     back = lambda p: (p - M[1]) @ M[0]
     W, T = PHONE[0], PHONE[2]
     goal = dict(index=on(W + .003, T, .022), middle=on(W + .004, T, -.002), ring=on(W + .003, T, -.025), pinky=on(W, T, -.046), thumb=on(-W + .002, T + .004, .040))
@@ -515,9 +521,9 @@ def dress(name, P, S, paint, rig):
     """P {part: (light, heavy, texel density, charts or None = the source mesh's own)}. Lays out, bakes and paints them. -> one Geo, images"""
     for k, (lo, hi, d, chart) in P.items():
         if chart is None:
-            lo = base_uv(lo, d)
+            lo = base_uv(lo, d(lo) if callable(d) else d)
         else:
-            lo = unwrap(lo, chart(lo)); lo.uv['uv'] *= d if np.isscalar(d) else np.asarray(d(lo))[:, None, None]
+            lo = unwrap(lo, chart(lo)); lo.uv['uv'] *= d
         P[k] = lo, hi
     print(name + ': %.2f of the sheet used' % pack([lo for lo, _ in P.values()], .004), {k: lo.ntris() for k, (lo, _) in P.items()}, sum(lo.ntris() for lo, _ in P.values()))
     for (_, hi), a in zip(P.values(), occlusion([hi for _, hi in P.values()])):
@@ -747,7 +753,164 @@ def neighbour(k):
     export('neighbour_' + k, {'neighbour_' + k: g}, [('neighbour_' + k, im)], p.rig, neighbour_clips(p, k))
 
 
-FIGURES = dict(hands=hands, **{'neighbour_' + k: (lambda k=k: neighbour(k)) for k in 'abc'})
+# ── The living ───────────────────────────────────────────────────────────────
+
+def shirt(p, long=.450, hem=-.004, ease=.013, over=None, pin=lambda g: ((g.pt['b'][:, 2] > .55) & (np.abs(g.pt['b'][:, 0]) < .13)) * 1., neck=(.074, .555, .092), **kw):
+    """Any top with sleeves."""
+    keep = lambda g: np.minimum.reduce([neckline(g, *neck), np.where(arm_of(g)[0] > .5, long - arm_of(g)[1], 1), g.pt['b'][:, 2] - hem])
+    return wear(p, keep, ease, over=over or [p.geo('body').decimate(8000)], pin=pin, **{**dict(grow=.05), **kw})
+
+
+def trousers(p, ease=(.009, .024), hem=-.755, waist=.12, cuff=0., **kw):
+    low = lambda g: smooth(g.pt['b'][:, 2], -.06, -.45)
+    return wear(p, lambda g: np.minimum(waist - g.pt['b'][:, 2], g.pt['b'][:, 2] - hem), lambda g: ease[0] + (ease[1] - ease[0]) * low(g) * (1 - cuff * smooth(g.pt['b'][:, 2], -.68, -.75)),
+                pin=lambda g: ((g.pt['b'][:, 2] > waist - .025) | (cuff > 0) & (g.pt['b'][:, 2] < hem + .02)) * 1., **{**dict(grow=.05), **kw})
+
+
+def shoe(p, s, tall=.10, wide=1.12):
+    """Trainers, or a work boot under a trouser leg. pt 'up' = height above the floor."""
+    f, c = leg_part(p, s, 'foot', 'ball'), leg_part(p, s, 'calf'); m = f.mean(0)
+    f = m + (f - m) * [wide, 1.05, 1.06]; f = np.r_[f[f[:, 2] < .10], f[f[:, 2] < .04] * [1, 1, 0]]
+    c = c[(c[:, 2] > .06) & (c[:, 2] < .22)]; o = c.mean(0)
+    z = np.linspace(tall + .02, .04, 6); th = np.linspace(0, 2 * np.pi, 18, endpoint=False)
+    g = voxel([hull(f), cap(tube([np.c_[o[0] + np.cos(th) * .047, o[1] + .002 + np.sin(th) * .057, np.full(18, q)] for q in z]))], .0075)
+    g.v = g.smooth(.6, 5); g.v[:, 2] -= g.v[:, 2].min(); b = p.geo('body')
+    g.pt = {'w': carry(b.v, b.pt['w'], g.v), 'b': carry(b.v, b.pt['b'], g.v)}
+    return g
+
+
+def on_bone(g, r, *bone):
+    """Things that do not bend."""
+    g.pt = {**g.pt, 'w': np.repeat(np.eye(len(r.names))[[r.i(b) for b in bone]].mean(0)[None], len(g.v), 0)}
+    return g
+
+
+def lathe(prof, n=14, axis=(0, 0, 1), at=(0, 0, 0)):
+    """(radius, height) turned about an axis."""
+    a = np.linspace(0, 2 * np.pi, n, endpoint=False); g = tube([np.c_[r * np.cos(a), r * np.sin(a), np.full(n, h)] for r, h in prof[::-1]])
+    z = unit(np.array(axis, float)); x = unit(np.cross(z, [0, 1, 0] if abs(z[1]) < .9 else [1, 0, 0]))
+    return Geo(g.v @ np.stack([x, np.cross(z, x), z]) + at, g.f)
+
+
+def crate(size, at, R=np.eye(3), r=.004):
+    """A box with its edges off."""
+    h = np.array(size) / 2; c = np.array([[x, y, z] for x in (-1, 1) for y in (-1, 1) for z in (-1, 1)], float)
+    return Geo(*(lambda g: (g.v @ np.asarray(R).T + at, g.f))(hull(np.concatenate([c * (h - r * (1 - np.eye(3)[k])) for k in range(3)]))))
+
+
+def eyes(p):
+    g = join(*[p.geo(f'helper-{s}-eye') for s in 'lr']); g.pt['w'] = np.repeat(np.eye(len(p.rig.names))[p.rig.i('head')][None], len(g.v), 0)
+    return g
+
+
+def face_paint(t, b, q, o, lips='8a5a50', brow='3a2c22', beard=0., tired=.6):
+    """An ordinary face, up since yesterday."""
+    x, z = np.abs(o[:, 0]), o[:, 2]; m = b['mask']; front = smooth(-o[:, 1], .07, .10)
+    t.mix('9a5f50', (np.exp(-((x - .040) / .018) ** 2 - ((z - .700) / .018) ** 2) + .8 * np.exp(-(x / .014) ** 2 - ((z - .700) / .016) ** 2)) * front * .35)
+    t.mix('5e4444', np.exp(-((x - .031) / .017) ** 2 - ((z - .722) / .0075) ** 2) * front * tired)                                                            # bags
+    t.mix('5a4038', np.exp(-((x - .031) / .020) ** 2 - ((z - .738) / .011) ** 2) * front * .45)
+    t.mix(lips, m[:, 0] * .8, .38); t.mix('150d0a', m[:, 5] * .9, .3)
+    lash = np.exp(-(((x - .0315) / .0165) ** 2 + ((z - .7385) / .0068) ** 2 - 1) ** 2 / .10) * front; t.mix('241a16', lash * .75)
+    arch = .7585 + .0035 * np.cos((x - .030) / .018 * 1.4); hairs = noise(o * [2.2, 1, 1], .0045, 111, 2)
+    t.mix(brow, smooth(np.abs(z - arch), .0048, .0022) * smooth(x, .010, .016) * smooth(x, .054, .044) * front * (.72 + .28 * hairs), .6)
+    if beard:
+        t.mix('463c36', smooth(z, .700, .690) * smooth(z, .585, .625) * smooth(-o[:, 1], .03, .07) * (1 - .8 * m[:, 0]) * smooth(np.hypot(x / .03, (z - .70) / .02), .6, 1.) * (.55 + .45 * noise(o, .004, 112, 2)) * beard, .6)
+
+
+def eye_paint(t, o, iris='4a3a28'):
+    d = np.hypot(np.abs(o[:, 0]) - .0315, o[:, 2] - .7385) + 9 * (o[:, 1] > -.115)
+    t.mix('b9afa4', 1, .08); t.mix('8a5a50', smooth(np.abs(np.abs(o[:, 0]) - .0315), .007, .013) * .6)
+    t.mix('1c1612', smooth(d, .0070, .0060), .05); t.mix(iris, smooth(d, .0060, .0050), .05); t.mix('050505', smooth(d, .0028, .0022), .04)
+
+
+def living_skins(p, over, n):
+    g = p.geo('body'); g = g.keep(~hidden(g, over, .03)).subdivide(1); b = g.pt['b']; x = np.abs(b[:, 0])
+    k = np.max([smooth(-b[:, 1], .04, .10) * smooth(b[:, 2], .62, .66) * smooth(b[:, 2], .80, .77), .75 * (x > .42) * (b[:, 2] < .3), .10 + .2 * (b[:, 2] > .55)], 0)
+    return g.decimate(n, dense=k), g
+
+
+def dens(lo):
+    b = lo.pt['b'][lo.f].mean(1); return np.select([b[:, 2] > .60, (np.abs(b[:, 0]) > .40) & (b[:, 2] < .3)], [2.4, 1.4], .8)
+
+
+def words(o, text, x, z, w, h):
+    """0-1: text on the back, centred on x, z, h tall, in base coordinates."""
+    from PIL import Image, ImageDraw, ImageFont
+    f = ImageFont.load_default(120); l, u, r, d = f.getbbox(text); im = Image.new('L', (r - l + 8, d - u + 8)); ImageDraw.Draw(im).text((4 - l, 4 - u), text, 255, f)
+    a = np.asarray(im) / 255.; i = ((.5 - (o[:, 2] - z) / h) * a.shape[0]).astype(int); j = ((.5 - (o[:, 0] - x) / w) * a.shape[1]).astype(int)
+    ok = (i >= 0) & (i < a.shape[0]) & (j >= 0) & (j < a.shape[1]) & (o[:, 1] > .02)
+    return np.where(ok, a[np.clip(i, 0, a.shape[0] - 1), np.clip(j, 0, a.shape[1] - 1)], 0)
+
+
+# ── You ──────────────────────────────────────────────────────────────────────
+
+def hood(p, g):
+    """Down, lying on the back."""
+    n = p.rig.head[p.rig.i('neck_01')]; f = np.radians(np.linspace(-150, 150, 21)); k = smooth(np.abs(f), 2.3, .6)
+    ring = np.c_[np.sin(f) * (.072 + .016 * k), n[1] + np.cos(f) * (.074 + .012 * k) + .004, n[2] + .004 + .032 * k - .045 * (1 - k)]
+    a, b = np.meshgrid(np.linspace(0, np.pi, 14), np.linspace(0, 2 * np.pi, 20, endpoint=False), indexing='ij')
+    q = np.stack([.108 * np.sin(a) * np.cos(b), .034 * np.sin(a) * np.sin(b), -.085 * np.cos(a)], -1).reshape(-1, 3) @ rot(x=-16).T + [0, n[1] + .108, n[2] - .040]
+    h = voxel([cap(pipe(ring, .013 + .016 * k, 10)), hull(q)], .008); h.v = h.smooth(.6, 5); loosen(h, .006, .05, 7)
+    h.pt = {'w': carry(g.v, g.pt['w'], h.v), 'b': carry(g.v, g.pt['b'], h.v)}
+    return h
+
+
+def you_model():
+    p = person(macro(.5, .46, .5, .42, .56)); r, P = p.rig, {}
+    t = cached('you_legs', lambda: trousers(p, (.006, .018), grow=.035, stiff=30, bend=6)); u = [p.geo('body').decimate(8000), t]
+    v = cached('you_top', lambda: shirt(p, .455, -.004, lambda g: .017 + .010 * smooth(g.pt['b'][:, 2], .2, .0), over=u, grow=.055, bend=4))
+    P['legs'], P['top'] = (t.decimate(1100), t, .7, charts), (v.decimate(1500), v, .8, charts)
+    h = hood(p, v); P['hood'] = h.decimate(420), h, .8, ring_uv
+    c = shell(p, lambda b: scalp(b, .772, .650), lambda g: .020 + .012 * noise(g.v, .035, 8, 2)); P['hair'] = c.decimate(480), c, 1.1, ring_uv
+    for s in 'lr':
+        q = shoe(p, s, .07); P['shoe_' + s] = q.decimate(170), q, .9, ring_uv
+    B, at, (R, o), _ = phone_grip(r); a, b = slab(1); back = lambda g: Geo((g.v @ B.T + at - o) @ R, g.f)
+    q = join(on_bone(back(a), r, 'hand_l'), on_bone(back(b), r, 'hand_l')); q.mat = np.r_[np.zeros(len(a.f)), np.ones(len(b.f))].astype(int); P['phone'] = q, q, 1.2, lambda g: g.mat * 3 + ring_uv(g)
+    lo, hi = living_skins(p, join(*[Geo(g.v, g.f) for g in (t, v, h, P['shoe_l'][1], P['shoe_r'][1])]), 1900); P['skin'] = lo, hi, dens, None; P['eyes'] = (eyes(p),) * 2 + (1., None)
+
+    def paint(part, t, b, q, o):
+        if part == 'skin':
+            skin(t, b, *LIVING); face_paint(t, b, q, o); t.mix('b48f80', smooth(b['mask'][:, 3], .3, .7) * .6, .35)
+            t.mix('241d18', scalp(o, .772, .650) * .9, .6)
+        elif part == 'eyes':
+            eye_paint(t, o)
+        elif part in ('top', 'hood'):
+            l = b['along'][:, :2].max(1) * (b['limb'][:, :2].max(1) > .5) if part == 'top' else 0 * q[:, 0]
+            jersey(t, q, np.arctan2(q[:, 1], q[:, 0]) * 4, l > .415)
+            if part == 'top':
+                x = np.abs(o[:, 0]); k = np.maximum(x - .115 + .35 * np.maximum(o[:, 2] - .06, 0), np.maximum(.015 - o[:, 2], o[:, 2] - .15)); e = np.exp(-(k / .0028) ** 2) * (o[:, 1] < -.04); t.mix('121317', e * .8); t.h -= e * .002
+        elif part == 'legs':
+            t.mix('2a3342', 1, .85); t.mix('55606e', np.exp(-((np.abs(o[:, 0]) - .125) / .035) ** 2) * (o[:, 1] < -.02) * smooth(o[:, 2], -.62, -.2) * .55); t.mix('1a2029', smooth(noise(q, .06, 113), .0, .9) * .5)
+            e = np.exp(-(b['n0'][:, 1] / .09) ** 2); t.mix('171b22', e * .5); cloth_grain(t, q); t.mix('23211f', smooth(q[:, 2] + .03 * noise(q, .05, 114), .14, .04) * .7)
+        elif part == 'hair':
+            n = noise(q, .012, 115, 3, stretch=(1, .5, .5)); t.mix('2c231c', 1, .5); t.mix('120e0b', smooth(-n, -.1, .6) * .8); t.h += n * .003
+        elif part == 'phone':
+            m = b['mat'] > 0; t.mix('0c0d0f', 1, .3); t.glow = np.where(m[:, None], hexa('8fb0c4') * (.55 + .45 * (np.abs(noise(q, .02, 116, 1)) > .15))[:, None], 0.)
+        else:
+            t.mix('3a3a3c', 1, .7); t.mix('8a8780', smooth(q[:, 2], .030, .024) * .8, .6); t.mix('1c1b1a', smooth(noise(q, .03, 117), .1, .8) * .5)
+    return *dress('you', P, 512, paint, r), p
+
+
+def you_clips(p):
+    r = p.rig; H = r.head[r.i('pelvis')][2]; to = np.array([.055, -.33, 1.325])
+    B, at, (R, o), _ = phone_grip(r); K = palm(r, 'l'); tilt = rot(x=38) @ B.T                     # the phone leans back until it looks him in the eye
+    f, n = tilt @ R @ K[1][:, 1], tilt @ R @ K[1][:, 2]; hand = lambda at_: at_ + tilt @ (R @ K[0] + o - at)
+    base = dict(face=(33, 3, 4, 1), chest=(8, 0, 4), pelvis=(-2, 0, 0), hips=(.014, 0, -.008), clav_l=(0, -5, 0), reach_l=(*hand(to), 1), palm_l=(*f, *n, 1), pole_l=(.45, .35, -.8), fist_l=(.36,),
+                arm_r=(-2, 7, 0), elbow_r=(16,), hand_r=(8, 0, 25), fist_r=(.35,), foot_l=(-.01, -.05, 0, 0, 7), foot_r=(.015, .03, 0, 0, -11))
+    out = {'stand': clip(r, 6, {0: base, 2.6: dict(face=(33, 3, 4, 1)), 3.1: dict(face=(29, 1, -3, 1)), 4.4: dict(face=(29, 1, -3, 1)), 5: dict(face=(34, 4, 5, 1))}, loop=True, chest=wave(6, (.9, 0, 0), 2, .1), hips=wave(6, (.006, 0, 0), 1, .2))}
+    lap = np.array([.09, -.30, .66])
+    s = {**base, 'face': (38, 4, 6, 1), 'chest': (20, 0, 3), 'pelvis': (-6, 0, 0), 'hips': (0, 0, .555 - H), 'reach_l': (*hand(lap), 1), 'pole_l': (.6, .4, -.5), 'arm_r': (-28, 6, 0), 'elbow_r': (62,), 'reach_r': (-.10, -.34, .62, 1), 'pole_r': (.6, .4, -.5), 'palm_r': (.35, -.8, -.45, .1, .1, -1, 1), 'fist_r': (.25,),
+         'foot_l': (.01, -.44, 0, 0, 6), 'foot_r': (-.02, -.40, 0, 0, -9)}
+    out['sit'] = clip(r, 6, {0: s}, loop=True, chest=wave(6, (1.0, 0, 0), 2, .1), face=wave(6, (1.2, 0, 1.5, 0), 1, .3))
+    return out
+
+
+def you():
+    g, im, p = cached('you', you_model)
+    export('you', {'you': g}, [('you', im)] * 2, p.rig, you_clips(p))
+
+
+FIGURES = dict(hands=hands, **{'neighbour_' + k: (lambda k=k: neighbour(k)) for k in 'abc'}, you=you)
 
 if __name__ == '__main__':
     for n in sys.argv[1:] or FIGURES:
