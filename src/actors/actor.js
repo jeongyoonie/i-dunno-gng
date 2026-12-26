@@ -111,13 +111,16 @@ export class Actor {
   /** Bend the head towards a point, after the clip has had its say. k 0..1 */
   gaze(at, k = 1, max = 1.2) {
     if (!this.head || k <= 0) return;
+    const { base, bent } = this.neck ??= { base: new THREE.Quaternion(), bent: new THREE.Quaternion() };
+    if (this.head.quaternion.equals(bent)) this.head.quaternion.copy(base);       // a clip that does not move the head leaves it as this did last frame: take that back, or it adds up
+    base.copy(this.head.quaternion);
     const d = tmp.copy(at).sub(this.headAt), yaw = wrap(Math.atan2(d.x, d.z) - this.yaw), pitch = Math.atan2(d.y, Math.hypot(d.x, d.z));
     this.look = (this.look ?? 0) + (Math.max(-max, Math.min(max, yaw)) * k - (this.look ?? 0)) * 0.35;
     const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(-pitch * k * 0.6, this.look, 0, 'YXZ'));
     const pq = this.head.parent.getWorldQuaternion(new THREE.Quaternion()), body = this.obj.getWorldQuaternion(new THREE.Quaternion());
     // turn in the body's frame: head_world = body·q·body⁻¹ · head_world
     const w = body.clone().multiply(q).multiply(body.clone().invert()).multiply(this.head.getWorldQuaternion(new THREE.Quaternion()));
-    this.head.quaternion.copy(pq.invert().multiply(w));
+    bent.copy(this.head.quaternion.copy(pq.invert().multiply(w)));
   }
 
   /** How well this actor hears you right now: carried distance over real distance. ≥1 is heard. */

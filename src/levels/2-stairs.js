@@ -543,7 +543,8 @@ function build(g, cp) {
     g.run(function* () { yield () => loose && !away && gap(o.pos, p.pos) < 0.95 && L.sees(o.headAt, p.eye); o.take(); }, L);
     g.run(function* () {
       yield o.go({ x: -0.42, z: his.z }, { speed: 4, near: 0.05, straight: true, clip: 'stalk' });      // out into the doorway, in plain view
-      o.play('idle');
+      o.sound('of_snap', { vol: 1, ref: 2.5 });
+      o.play('snap', { once: true, fade: 0.08 });
       const t = g.time;
       yield () => p.pos.z < his.z - 1.2 || g.time > t + 2;      // whoever runs gets past him, even after a second's fright
       loose = true;

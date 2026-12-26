@@ -134,6 +134,9 @@ export class Officer extends Actor {
     yield this.turn(h.at);
     yield* this.knock({ sound: h.knock ?? 'knock_wood_close', vol: 0.9 });
     this.play('stand_listen', { once: true, fade: 0.5 });
+    // the bend takes his head half a metre to his right; he shuffles over, so that the ear ends up against it
+    const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw), to = [h.at.x - fx * 0.36 + fz * 0.5, h.at.z - fz * 0.36 - fx * 0.5];
+    g.tween(this.pos, 'x', to[0], 1.1); g.tween(this.pos, 'z', to[1], 1.1);
     if (sure) { yield 1.6; if (p.hidden === h) { this.take(); return; } }
     yield 0.9;
     this.close = h;

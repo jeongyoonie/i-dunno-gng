@@ -217,6 +217,9 @@ function build(g, cp) {
     // a second lamp, only for his shadow: it comes into the bedroom before he does
     Object.assign(v.heroes[0], { intensity: 26, angle: 0.62, penumbra: 0.35 });
     v.heroes[0].color.set(0xffc98a); v.heroes[0].position.set(0.06, 2.2, 3.5); v.heroes[0].target.position.set(4.6, 0.3, 3.75); v.heroes[0].target.updateMatrixWorld();
+    // and the street, past the edge of the curtain, for the side of his face
+    Object.assign(v.heroes[1], { intensity: 24, angle: 0.75, penumbra: 0.7 });
+    v.heroes[1].color.set(0xffa050); v.heroes[1].position.set(4.9, 1.95, 5.85); v.heroes[1].target.position.set(3.9, 1.3, 3.9); v.heroes[1].target.updateMatrixWorld();
     if (!inside) {
       while (!p.hidden) { o.heardAt = p.pos.clone(); o.saw = o.heardT = g.time; if (!o.awake) o.think(o.alert()); yield 0.4; }
       o.deaf = true; o.think(o.check(f.hide, true));      // too late: he saw you get in
@@ -248,7 +251,7 @@ function build(g, cp) {
   // ── 6. The other one ──
   function* breathing() {
     g.checkpoint('breathing', cp === 'breathing');
-    f.hallLight.on = false; v.heroes[0].intensity = 0;
+    f.hallLight.on = false; v.heroes[0].intensity = v.heroes[1].intensity = 0;
     const n = new Neighbour(L, 'a', { x: 4.9, z: 3.5, yaw: -0.15, scream: false });       // where the coats are
     n.busy = true; n.solid.on = false;
     f.hide.range = 2.6; f.hide.stay = () => true;
