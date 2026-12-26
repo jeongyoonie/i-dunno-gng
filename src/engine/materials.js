@@ -42,7 +42,7 @@ export function mat(name, { other, color, rough = 1, side, alpha } = {}) {
   if (name === 'chainlink') Object.assign(m, { alphaTest: 0.5, side: THREE.DoubleSide });
   if (name === 'wired_glass' || alpha) Object.assign(m, { transparent: true, side: THREE.DoubleSide, depthWrite: false });
   if (other && sets[OTHER[other]]) peel(m, s, sets[OTHER[other]]);
-  else if (!m.transparent) shine(m);
+  else if (!m.transparent) shine(m, /lino|carpet|terrazzo|wood|fabric|plastic|ceiling|wallpaper|woodchip/.test(name));
   return cache[key] = m;
 }
 
@@ -56,10 +56,10 @@ const SHINE = [['#include <common>', `#include <common>\n${NOISE}varying vec3 vW
     wetA=upw*max(pud,smoothstep(.62,.2,roughnessFactor)*.75);`],
   ['#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directSpecular=min(reflectedLight.directSpecular,vec3(.7));'],      // a lamp in a shiny wall, not a hole burnt in the picture
   ['#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.a=1.-wetA;']];
-function shine(m) {
+function shine(m, dry) {      // dry: only found indoors
   m.customProgramCacheKey = () => 'shine';
   m.onBeforeCompile = s => {
-    s.uniforms.uWet = U.wet;
+    s.uniforms.uWet = dry ? { value: 0 } : U.wet;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvWP=(modelMatrix*vec4(transformed,1.)).xyz;');
     for (const [a, b] of SHINE) s.fragmentShader = s.fragmentShader.replace(a, b);

@@ -46,25 +46,28 @@ function build(g, cp) {
   const L = new Level(g), { audio: a, player: p, view: v, ui, flags: f, input: I } = g;
   let down = [], units = [], busy = false, open = false, cord = false, typed = '', got = false;       // got: one of them has you
   L.space = 'carpark';
-  v.scene.fog.color.set(0x05070b); v.scene.fog.density = 0.028; v.scene.background.set(0x020305); v.sky.intensity = 0.2; v.fx.air = 0.03;
+  v.scene.fog.color.set(0x080b11); v.scene.fog.density = 0.028; v.scene.background.set(0x020305); v.sky.intensity = 0.2; v.fx.air = 0.03; v.fx.haze = 0.0055; v.fx.wet = 0.75; v.fx.expo = 1.25;
 
   // ── Where the vehicles stand ──
   L.room({ x0: -2.6, z0: 14.16, x1: 0.6, z1: 21, h: 2.5, wall: 'concrete', floor: 'concrete_floor', ceil: 'concrete', skirt: null });       // the underpass comes out here
   L.hole({ x: -1, z: 14.08, face: 'n', w: 3, h: 2.4, jamb: 'concrete' });
   L.room({ x0: -9, z0: 0.16, x1: 2.84, z1: 14, h: 3.4, wall: 'concrete', floor: 'asphalt', ceil: 'concrete', skirt: null });
   L.box('metal_corrugated', -8.99, 0, 5.4, -8.9, 3, 10.4, { solid: false });
+  L.sign('AMBULANCES\nONLY', -5.6, 0.004, 12.7, 'u', { w: 2.4, h: 1.1, fg: '#8d897a' }); L.sign('PAY HERE', 2.83, 2.15, 4.4, 'w', { w: 0.9, h: 0.24, fg: '#c9c4b2', bg: '#26302c' });
+  for (const [x, z] of [[-8.94, 3.2], [-8.94, 11.2], [2.74, 9.4]]) L.box('metal_paint', x, 0, z, x + 0.1, 3.4, z + 0.1, { solid: false });      // down from the roof, and leaking
+  const yard = L.part(() => { for (const [n, x, y, z, f, w, h] of [['stain_drip_1', -8.99, 1.8, 2.4, 'e', 1.8, 2.8], ['stain_drip_2', 2.835, 1.9, 8.2, 'w', 1.8, 2.6], ['grime_edge', 2.835, 0.25, 8, 'w', 11, 0.5], ['stain_drip_1', -5.4, 2, 13.995, 'n', 2, 2.4], ['graffiti_tag', -7.4, 1.3, 13.995, 'n', 1.3, 1.3]]) L.decal(n, x, y, z, f, { w, h }); });
   const amb = L.prop('ambulance', -5.6, 7.6, { yaw: Math.PI, solid: false }), car = L.prop('patrol_car', 0.3, 5.7, { yaw: Math.PI + 0.42, solid: false });
   for (const [x0, z0, x1, z1, h, wall] of [[-6.7, 6.6, -4.5, 11.4, 2.4, true], [-6.7, 4.5, -4.5, 6.6, 2.4], [-4.5, 5.6, -3.75, 6.4, 2], [-7.1, 5.6, -6.7, 6.4, 2], [-0.85, 3.7, 1.35, 7.8, 1.4, true]]) L.solid(x0, 0, z0, x1, h, z1, { wall });      // you can reach into the cab
 
   // ── The booth ──
-  L.room({ x0: 3, z0: 0.16, x1: 7.4, z1: 3.7, h: 2.4, wall: 'plasterboard', floor: 'lino', ceil: 'ceiling_tile' });
+  L.room({ x0: 3, z0: 0.16, x1: 7.4, z1: 3.7, h: 2.4, wall: 'corridor', floor: 'lino', ceil: 'ceiling_tile' });
   L.door({ x: 2.92, z: 2.4, face: 'w', hinge: 'r', open: 0.6 });
   const gate = L.door({ x: 3.95, z: 0.08, face: 'n', prop: 'fire_door', w: 0.92, h: 2.05, hinge: 'r', swing: 1, locked: 'never', metal: true });
   L.hole({ x: 6.2, z: 0.08, face: 'n', w: 2.1, h: 0.66, sill: 1.6, jamb: 'metal_paint' });
   L.sheet('wired_glass', V(5.15, 1.6, 0.08), V(1, 0, 0), V(0, 1, 0), [0, 2.1], [0, 0.66], () => 1);
   L.solid(5.15, 1.6, 0.04, 7.25, 2.26, 0.12, { wall: true });
   const desk = L.prop('booth_desk', 6.42, 0.62);
-  L.prop('office_chair', 6.95, 2.5, { yaw: 2.2 });
+  L.prop('office_chair', 6.95, 2.5, { yaw: 2.2 }); L.prop('noticeboard', 6.7, 3.7, { y: 1.45, face: 'n', solid: false }); L.prop('radiator', 4.35, 3.7, { y: 0.45, face: 'n', solid: false }); L.prop('bin_bag', 3.35, 3.35, { solid: false }); L.decal('mould', 3.005, 2, 1.1, 'e', { w: 1.2, h: 0.8 }); L.decal('stain_drip_2', 5.2, 1.5, 3.695, 'n', { w: 1, h: 1.7 });
   L.light({ x: 6.4, y: 1.25, z: 1.2, color: 0xa8cfc4, i: 0.8, d: 4, kind: 'tv' });
   const strip = L.light({ x: 6.3, y: 2.2, z: 2.8, color: 0xd8e6dc, i: 5, d: 7, kind: 'tube', on: false });
 
@@ -77,6 +80,11 @@ function build(g, cp) {
     L.box('concrete', -14, 2.5, z - 0.16, 14, UP, z + 0.16, { solid: false });
     for (const x of [-10.5, -3.5, 3.5, 10.5]) L.prop('pillar', x, z, { yaw: Math.PI / 2 * (Math.round(x * 2 + z) & 3) }).solid.wall = true;
   }
+  // pipes along the ceiling, tubes that nobody has changed, a number to remember where you left it, and what runs down the walls
+  for (const [x0, y0, z0, x1, y1, z1] of [[-14, 2.3, -2.1, 14, 2.42, -1.98], [-14, 2.36, -1.8, 14, 2.42, -1.74], [-14, 2.3, -13.3, 14, 2.42, -13.18], [6.9, 2.18, -26, 7.02, 2.3, 0], [-7.6, 2.18, -26, -7.2, 2.26, 0]]) L.box('metal_paint', x0, y0, z0, x1, y1, z1, { solid: false });
+  for (const [x, z] of [[-7.4, -3.4], [0, -3.4], [7.6, -3.4], [-7.4, -8], [0, -8], [-7.4, -13.4], [0, -18.4], [-7.4, -23.6], [0, -23.6]]) L.prop('strip_light', x, z, { y: UP, yaw: Math.PI / 2, solid: false });
+  L.sign('B1', 13.99, 1.6, -13.2, 'w', { w: 1.7, h: 1.5, fg: '#7d7a6c' }); L.sign('B1', -2.2, 1.6, -25.99, 's', { w: 1.7, h: 1.5, fg: '#7d7a6c' });
+  const marks = L.part(() => { for (const [n, x, y, z, f, w, h] of [['grime_edge', 0, 0.3, -25.993, 's', 28, 0.6], ['grime_edge', 13.993, 0.3, -13, 'w', 26, 0.6], ['grime_edge', -13.993, 0.3, -13, 'e', 26, 0.6], ['stain_drip_1', 13.992, 1.5, -21, 'w', 1.8, 2.5], ['stain_drip_2', -13.992, 1.5, -5.4, 'e', 1.8, 2.5], ['stain_drip_1', 5.6, 1.5, -25.992, 's', 1.8, 2.5], ['stain_damp', -4.6, UP - 0.004, -3.2, 'd', 2.6, 2.6], ['crack_1', -13.99, 1.4, -19.8, 'e', 1.5, 1.5]]) L.decal(n, x, y, z, f, { w, h }); });
   // four lots, so that a torch only has to light the one it points at
   for (const lot of [[['b', -12.3, -8, 0], ['a', -7.6, -7.7, Math.PI]], [['a', -0.9, -7.8, 0.03], ['b', 1.7, -8, Math.PI], ['a', 6.7, -7.7, 0.02], ['a', 12.5, -7.9, Math.PI]],
     [['a', -8.4, -18.2, 0], ['b', -1.2, -18.4, Math.PI]], [['b', 6.2, -18.3, -0.04], ['a', 12.3, -18.2, Math.PI]]]) L.part(() => { for (const [n, x, z, yaw] of lot) L.prop('car_' + n, x, z, { yaw }).solid.wall = true; });
@@ -103,8 +111,10 @@ function build(g, cp) {
     L.door({ x: -10.8, z: -31.58, y: 2.4, face: 's', prop: 'fire_door', w: 0.92, h: 2.05, label: 'door', metal: true });
     const shelf = L.prop('hall_table', -10.3, -28.6, { face: 'w' }), lamp = L.prop('bulkhead_light', -10, -27.4, { y: 2.3, face: 'w', solid: false });
     tel = landline(L, L.prop('landline', -10.32, -28.6, { y: shelf.box.max.y, face: 'w', live: true, solid: false }), { say: 'le_4_phone', cp: 'exit', after: function* () {} });
-    L.light({ x: -10.3, y: 2.3, z: -27.4, color: 0xffd9a0, i: 3, d: 8, mesh: lamp.parts.lamp });
-    L.decal('exit_sign', -10.8, 4.62, -31.49, 's', { w: 0.4, h: 0.16 }); L.light({ x: -10.9, y: 4.4, z: -31, color: 0x9ff0b8, i: 1, d: 4 });
+    L.light({ x: -10.3, y: 2.3, z: -27.4, color: 0xffd9a0, i: 5, d: 9, mesh: lamp.parts.lamp });
+    for (const [n, x, y, z, f, w, h] of [['stain_drip_1', -13.19, 1.6, -26.9, 'e', 1.2, 2.2], ['mould', -10.01, 1.9, -30.3, 'w', 1.4, 1.2], ['puddle', -11, 0.003, -29.6, 'u', 1.5, 1.8], ['litter', -10.6, 0.003, -27.2, 'u', 1, 1], ['graffiti_tag', -13.19, 3.5, -29.2, 'e', 1, 1], ['notice_a', -10.01, 1.5, -29.4, 'w', 0.3, 0.42]]) L.decal(n, x, y, z, f, { w, h });
+    L.box('metal_paint', -13.16, 0, -26.32, -13.04, 4.8, -26.2, { solid: false });
+    L.decal('exit_sign', -10.8, 4.62, -31.49, 's', { w: 0.4, h: 0.16 }); L.light({ x: -10.9, y: 4.4, z: -31, color: 0x9ff0b8, i: 1.3, d: 5 });
     L.room({ x0: -12, z0: -34, x1: -9.6, z1: -31.66, y: 2.4, h: 2.4, wall: 'plasterboard', floor: 'carpet_tile', ceil: 'ceiling_tile' });
   });
 
@@ -117,8 +127,12 @@ function build(g, cp) {
 
   // ── Lamps ──
   const beacons = [[amb, V(-5.6, 2.3, 6.32), 0], [car, V(0.3, 1.66, 5.7), 2.2]].map(([o, at, off]) => ({ at, off, on: true, lamp: L.light({ x: at.x, y: at.y + 0.25, z: at.z, color: BLUE, i: 2, d: 7, mesh: o.parts.beacon, glow: 5 }) }));
-  L.light({ x: -5.6, y: 2.1, z: 9, color: 0xfff0d8, i: 2.6, d: 4.5, mesh: amb.parts.lamp });
-  L.light({ x: -11.6, y: 2.2, z: -25.6, color: 0x9ff0b8, i: 1.1, d: 5 });
+  L.light({ x: -5.6, y: 1.7, z: 11.5, color: 0xffe2b8, i: 7, d: 8, mesh: amb.parts.lamp });      // it stands with its back doors open, and the light on
+  L.light({ x: -11.6, y: 2.2, z: -25.6, color: 0x9ff0b8, i: 1.8, d: 6 });
+  L.light({ x: 7.6, y: UP - 0.25, z: -13.4, color: 0xd6ead8, i: 4.5, d: 10, kind: 'dying', mesh: L.prop('strip_light', 7.6, -13.4, { y: UP, yaw: Math.PI / 2, solid: false }).parts.tube });
+
+  L.light({ x: -7.4, y: UP - 0.25, z: -18.4, color: 0xcfe6d4, i: 2.4, d: 9, kind: 'tube', mesh: L.prop('strip_light', -7.4, -18.4, { y: UP, yaw: Math.PI / 2, solid: false }).parts.tube });
+  const spill = L.light({ x: -3.4, y: 1.9, z: -0.8, color: BLUE, i: 0, d: 14, air: 0.25 });      // what comes through the fence
 
   /** The two shadowed lamps are for the two torches that matter. What they do not need is the blue light, going round. */
   const free = [0, 0];
@@ -135,6 +149,7 @@ function build(g, cp) {
       h.color.set(BLUE); h.angle = 0.5; h.penumbra = 0.9;
       h.position.copy(b.at); h.target.position.set(b.at.x + Math.sin(t), b.at.y - 0.1, b.at.z + Math.cos(t)); h.target.updateMatrixWorld();
     });
+    spill.i = 6 * Math.max(...beacons.map(b => (b.on ? Math.max(0, -Math.cos(g.time * 2.6 + b.off)) ** 3 : 0)));
     for (const b of beacons) { b.lamp.on = b.on; b.lamp.i = 1 + 2.4 * Math.max(0, Math.cos(g.time * 2.6 + b.off - Math.atan2(p.pos.x - b.at.x, p.pos.z - b.at.z))) ** 3; }
   };
 
@@ -193,7 +208,7 @@ function build(g, cp) {
   /** With the light off, eyes get used to the dark. */
   const eyes = () => { const to = p.light || p.pos.z > 0.1 ? 0.2 : 2.3; v.sky.intensity += (to - v.sky.intensity) * Math.min(1, g.dt * (to > v.sky.intensity ? 0.7 : 5)); };
 
-  L.tick = () => { lamps(); cctv(); eyes(); well.visible = exit.open > 0 || p.pos.z < -26; };
+  L.tick = () => { lamps(); cctv(); eyes(); well.visible = exit.open > 0 || p.pos.z < -26; marks.visible = p.pos.z < 1; yard.visible = p.pos.z > -4; };
 
   // ── The door out of the booth: a code, and a telephone cord wound round the handle ──
   L.box('metal_paint', 4.47, 0, 0.16, 4.52, 2.4, 0.21, { solid: false });
