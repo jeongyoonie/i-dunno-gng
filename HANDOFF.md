@@ -1,6 +1,6 @@
 # Handoff: Stay on the Line (spoilers)
 
-26 December 2026, 10:58 UTC. Stopped at the user's request, close to the usage limit. **Not pushed:** `origin/claude/brave-feynman-tr4oi8` ends at `24937da`; everything after it exists only in this container, on `worktree-agent-a73c8260bacc0f1a1` (folder `.claude/worktrees/agent-a73c8260bacc0f1a1`).
+26 December 2026, 10:58 UTC. Stopped at the user's request, close to the usage limit. Everything is pushed to `claude/brave-feynman-tr4oi8`.
 Spec `docs/design.md`, tasks `docs/plan.md`, how to build a chapter `docs/building.md`. Older notes (decisions, failed attempts): `git show 24937da:HANDOFF.md`.
 
 **Done**
@@ -23,6 +23,6 @@ Spec `docs/design.md`, tasks `docs/plan.md`, how to build a chapter `docs/buildi
 - `src/levels/2-stairs.js`; `src/actors/{actor,held,neighbour,unit}.js`; `src/engine/{game,materials,models,phone,player,render,ui,world}.js`
 
 **Exact next steps**
-1. No agent is running and nothing is scheduled. `git push origin HEAD:claude/brave-feynman-tr4oi8` from the folder above, once the user allows it.
+1. Start from `claude/brave-feynman-tr4oi8`: `npm ci && node build.mjs --dev`. No agent is running and nothing is scheduled.
 2. Finish chapter 4: `node test/monkey.mjs 4 --seed=1` to 4, pictures (`node test/play.mjs 4 --shots`), every fight as runner, walker and somebody who freezes for a second.
 3. Task 7, one agent, starting from the branch. Then task 8.
