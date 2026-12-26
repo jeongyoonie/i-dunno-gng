@@ -4,7 +4,7 @@ const KEYS = {
   run: ['ShiftLeft', 'ShiftRight'], crouch: ['ControlLeft', 'KeyC'], light: ['KeyF'], use: ['KeyE', 'Enter'], cover: ['KeyQ'], breath: ['Space'],
   swing: ['Mouse0', 'KeyR'], hang: ['KeyH'], pause: ['Escape', 'KeyP'], r1: ['Digit1', 'Numpad1'], r2: ['Digit2', 'Numpad2'], r3: ['Digit3', 'Numpad3'],
 };
-const TOUCH = [['use', 'Use'], ['light', 'Light'], ['cover', 'Cover'], ['breath', 'Breath'], ['run', 'Run'], ['crouch', 'Low'], ['swing', 'Hit']];
+const TOUCH = [['use', 'Use'], ['light', 'Light'], ['cover', 'Cover'], ['breath', 'Breath'], ['run', 'Run'], ['crouch', 'Low'], ['swing', 'Hit'], ['hang', 'Hang up']];
 
 export class Input {
   constructor(el) {
@@ -63,7 +63,7 @@ export class Input {
   }
 
   thumbs() {
-    const box = document.createElement('div');
+    const box = this.box = document.createElement('div');
     box.id = 'thumbs';
     box.innerHTML = TOUCH.map(([a, t]) => `<button data-a="${a}">${t}</button>`).join('') + '<button data-a="pause" class="hold">Hold</button>';
     document.body.append(box);

@@ -311,6 +311,7 @@ export class Game {
     const { level: L, view, player: p, audio } = this;
     if (L) {
       if (this.input.enabled && this.input.hit('pause')) this.pause();
+      this.input.box?.classList.toggle('hang', !!this.onHang);
       if (this.onHang && this.input.held('hang')) { this.hanging = (this.hanging ?? 0) + dt; if (this.hanging > 1.2) { const f = this.onHang; this.onHang = null; this.hanging = 0; f(); } } else this.hanging = 0;
       L.tick?.(dt);
       p.update(dt);
