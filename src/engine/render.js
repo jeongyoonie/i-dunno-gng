@@ -134,6 +134,7 @@ export class View {
       s.shadow.camera.near = 0.2;
       s.shadow.bias = -0.0008;
       s.shadow.normalBias = 0.02;
+      s.shadow.camera.layers.enable(1);           // layer 1: throws a shadow in these two lamps, and is never seen
       this.scene.add(s, s.target);
       return s;
     });

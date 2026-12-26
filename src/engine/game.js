@@ -131,7 +131,7 @@ export class Game {
   }
 
   /** The sound of the place: amb_*, or null. Cross-fades. */
-  bed(name, vol = 0.5, t = 3) { this.amb?.stop(t); this.amb = name && this.audio.play(name, { bus: 'amb', loop: true, vol, fade: t }); }
+  bed(name, vol = 0.5, t = 3) { if (name) this.audio.fadeBus('amb', 0.9, t); this.amb?.stop(t); this.amb = name && this.audio.play(name, { bus: 'amb', loop: true, vol, fade: t }); }
   /** Small sounds from elsewhere in the building, for ever. */
   *stray(names, lo = 12, hi = 32, vol = 0.45) {
     for (;;) {
@@ -165,7 +165,8 @@ export class Game {
     Object.assign(this, { shot: null, amb: null, noBreath: false, fear: 0, scare: 0, quake: 0, lightHealth: 1, noLight: false, noRun: false, falsePause: null, onHang: null });
     const { view: v } = this;
     v.tint.set(1, 1, 1);
-    v.heroes.forEach(h => { h.intensity = 0; });
+    v.heroes.forEach(h => { Object.assign(h, { intensity: 0, decay: 1.6, distance: 30 }); });
+    v.fl.distance = 26;
     v.scene.fog.color.set(0); v.scene.fog.density = 0.02; v.scene.background.set(0); v.sky.intensity = 0.05; v.sky.color.set(0x8090a0);
     Object.assign(this.phone, { dead: false, eta: null, signal: 4, task: '' });
     U.shift.value = U.drift.value = 0;

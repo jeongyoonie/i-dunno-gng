@@ -7,8 +7,8 @@ import { Actor, rand, flat } from './actor.js';
 export class Held extends Actor {
   constructor(L, o = {}) {
     super(L, 'held', { fps: 12, ...o });
-    Object.assign(this, { hp: 3, state: 'idle', stride: 0.575, home: { x: this.pos.x, z: this.pos.z }, queue: !!o.queue, cool: 0, turnRate: 3 });
-    this.tune = this.sound('mus_hold', { loop: true, vol: o.vol ?? 0.75, ref: 1.1, roll: 1.5, lp: 3400, rate: 1, offset: rand(0, 40) });
+    Object.assign(this, { hp: 3, state: 'idle', stride: 0.575, home: { x: this.pos.x, z: this.pos.z }, queue: !!o.queue, cool: 0, turnRate: 3, vol: o.vol ?? 0.75 });
+    this.tune = this.sound('mus_hold', { loop: true, vol: this.vol, ref: 1.1, roll: 1.5, lp: 3400, rate: 1, offset: rand(0, 40) });
     this.loops = [this.tune, this.sound('held_idle', { loop: true, vol: 0.4, ref: 0.8, roll: 2, offset: rand(0, 5) })];
   }
 
@@ -31,7 +31,7 @@ export class Held extends Actor {
   *hunt() {
     this.state = 'hunt';
     this.halt();
-    this.tune.set({ rate: 1.22, vol: 1, t: 1.5 });
+    this.tune.set({ rate: 1.22, vol: this.vol * 1.3, t: 1.5 });
     this.sound('held_alert', { vol: 0.9 });
     yield this.play('twitch', { once: true, fade: 0 });
     let t = this.heardT;
@@ -44,7 +44,7 @@ export class Held extends Actor {
       if (there()) { this.play('idle'); yield 0.5; }
     }
     this.state = 'idle';
-    this.tune.set({ rate: 1, vol: 0.75, t: 3 });
+    this.tune.set({ rate: 1, vol: this.vol, t: 3 });
     // it goes back to its place, and waits its turn
     this.stride = 0.575;
     yield this.go(this.home, { speed: 0.6, rate: 0.6 / 1.15 });

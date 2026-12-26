@@ -74,6 +74,7 @@ export function char(name) {
   if (!src) {
     console.warn('no char', name);
     const obj = new THREE.Mesh(new THREE.CapsuleGeometry(0.25, 1.3, 4, 8).translate(0, 0.9, 0), new THREE.MeshStandardMaterial({ color: 0x667755 }));
+    obj.castShadow = true;
     return { obj, clips: {}, morph() {}, bone: () => null };
   }
   const obj = clone(src.scene), meshes = [], bones = {};
