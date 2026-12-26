@@ -1,6 +1,6 @@
 # Handoff
 
-State on 26 December 2026, 09:18 UTC, branch `claude/brave-feynman-tr4oi8`. Checked against the files and by running the tests, except where it says otherwise.
+State on 26 December 2026, 09:32 UTC, branch `claude/brave-feynman-tr4oi8`. Checked against the files and by running the tests, except where it says otherwise.
 **Contains spoilers.** The whole story is in `docs/design.md`.
 
 ## Goal
@@ -8,7 +8,7 @@ State on 26 December 2026, 09:18 UTC, branch `claude/brave-feynman-tr4oi8`. Chec
 Finish **Stay on the Line**: a first-person story horror game in the browser, 45 to 60 minutes, six chapters, four endings, frightening enough for people who have finished
 Cry of Fear, Silent Hill and Manhunt. One HTML file, plus a private artifact. The user wants two or three subagents at a time, more only if a task really needs it.
 
-**Today chapter 1 of 6 is complete, and chapter 2 is written from start to end.** Its second half, from the phone call on, has been walked with the real controls. The first half has not.
+**Today chapters 1 and 2 of 6 are complete.** The people in them other than the officer, the held and the ear are still capsules (task 4).
 
 ## Done
 
@@ -17,8 +17,8 @@ Cry of Fear, Silent Hill and Manhunt. One HTML file, plus a private artifact. Th
 | Engine, build, test kit | `node build.mjs --dev`: 475 assets, 23.0 MB |
 | Behaviour of all four kinds of figure | runs without errors in the test room (chapter 0 of a `--dev` build); chapter 1 uses only the officer and the neighbour |
 | Chapter 1 | `node test/play.mjs 1` plays it on foot with the real controls. `node test/monkey.mjs 1` plays it badly from all six checkpoints: no error, nobody stuck |
-| Chapter 2, all scenes written | `node test/play.mjs 2` walks it from the phone call in flat 52 down through the gate. `node test/monkey.mjs 2 --secs=60`: ok at all six checkpoints. Looked at in pictures: the corridor, flats 52, 54 and 56, the laundry, the cupboard, the shadow on the wall, the fight, the gate |
-| The held (11 clips) and the ear | made by a subagent. Its code was searched for anything suspicious, not read line by line. The held looked at behind the curtain and in the fight; the ear and most of the clips not looked at |
+| Chapter 2 | `node test/play.mjs 2` walks it from the ninth floor down through the gate. `node test/monkey.mjs 1` and `2` with `--seed=1` to `4`: ok at every checkpoint. Every scene looked at in pictures, except the lamps going out one by one in the dark |
+| The held (11 clips) and the ear | made by a subagent. Its code was searched for anything suspicious, not read line by line. The held looked at behind the curtain and in the fight, the ear in the spyhole; most of the held’s clips not looked at |
 | Menus | photographed at 1280×720 and as a phone held sideways |
 | Opens by double click, and in a locked-down frame that refuses storage | real clicks in both, up to the first spoken line |
 | Textures, decals, props, 173 of 173 voice lines | files counted; every city prop looked at |
@@ -32,7 +32,7 @@ The numbers are the tasks in `docs/plan.md`, which holds the decisions for each.
 
 1. **Characters.** The officer needs a light on him in chapter 1's wardrobe scene: through the slats he is only a black outline. The held's last changes (darker, longer handset) were stopped midway: the model works, whether it is finished is open.
 2. **Sound.** Every file exists: 8.91 of 9 MB. A last pass over 16 of them (stings, sirens, swings and others) was stopped midway; what was done is merged.
-3. **Chapter 2.** Walk the first half, look at the scenes nobody has seen, tune it. See the next step.
+3. **Chapter 2.** Done. Could be tuned: the hanging receivers go pure white close to the light.
 4. **Neighbours, units, first-person hands, the player's double.** All capsules or missing. Without the hands the phone is invisible, and so are its timer and countdown.
 5. **Chapter 3.**
 6. **Chapter 4.**
@@ -57,22 +57,20 @@ The numbers are the tasks in `docs/plan.md`, which holds the decisions for each.
 - **The plan was not put up for approval**, because the user said to continue and the design was settled.
 - **Chapter 2 has a silent checkpoint `dark`** that the plan does not list. Without it, dying in the dark costs five laps of the stairs.
 - **The held in flat 54 hears nothing until you are in its bathroom.** Otherwise it hears you through the wall when you first walk past, before you have a weapon.
+- **He cannot grab you in the peel until you are past him, or two seconds are over.** So a runner in any lane gets by, a second's fright is survivable, and somebody who only walks is caught.
+- **The one below in the stairwell stands two and a half storeys down**, not three and a half: from there the landings hid the head.
 - **The voices stay as they are** until somebody has listened (last failed attempt below). Subtitles are on by default.
 
 **What to tell an agent**, besides its task from the plan: start with `git reset --hard claude/brave-feynman-tr4oi8 && npm ci`, since a worktree can begin at an older commit. No subagents, no pushing, at most two CPU threads.
 Commit at every milestone. Before reporting, rebase onto the branch and run `test/monkey.mjs` for its chapter with four different `--seed` values.
 
-## Files changed this session (since `42b2994`)
+## Files changed this session (since `7b32048`)
 
 | Files | What |
 |---|---|
-| `src/levels/2-stairs.js` | the dark, the fifth floor, the countdown, his visit, the peel, the gate |
-| `src/levels/nightjar.js` | `landline()`, `wardrobe()`; clocks had no dial, so nobody could read 3:17 |
-| `src/engine/world.js` | one path map per storey, holes with a brick jamb, about half the draw calls |
-| `src/engine/{game,player}.js` | a chapter that does not exist leads to the title; things that are not flesh can be hit |
-| `test/play/2.mjs` | new: walks the second half of chapter 2 |
-| `test/kit.mjs` `test/monkey.mjs` | `walk(x, z, {straight: true})`; finds checkpoints given as `cp: 'name'` |
-| `assets/char/{held,ear}.glb` `tools/{body,characters}.py` `src/actors/held.js` | the held and the ear |
+| `src/levels/2-stairs.js` | the gate on five was invisible but solid, and nobody could get down from eight; the shape behind the glass stood a storey too high; his arrival in the peel; the one below; the safe's lock case |
+| `src/actors/actor.js` | a shut door blocks 0.5 m, not 0.6: he could not reach the spot where he knocks, and knocked at his own mat |
+| `test/play/2.mjs` `test/kit.mjs` | the first half; `h.use` minds the storey |
 
 ## Failed attempts
 
@@ -91,33 +89,18 @@ Commit at every milestone. Before reporting, rebase onto the branch and run `tes
 
 Everything is on this branch. Nothing is left anywhere else, no agent is running.
 
-**Read only** this section, `test/play/2.mjs`, `docs/building.md` from “Trying it” on, and `src/levels/2-stairs.js`.
+**Task 4 of `docs/plan.md`: neighbours, units, hands, the player's double.** Read only that task, the contract for characters in `docs/assets.md` (section with the table of `officer`, `held` …), and `tools/characters.py`.
 
 ```sh
 git checkout claude/brave-feynman-tr4oi8 && npm ci && node build.mjs --dev
-node test/play.mjs 1 & node test/play.mjs 2 & node test/monkey.mjs 2 --secs=60 & wait      # must all say ok
-```
-
-**1. Give `test/play/2.mjs` its first half, and repair what the walk finds.** It begins at the phone call today. The second half had four bugs that the monkey never noticed, so expect some here. `F` = −2.8 is the fifth floor's height.
-
-- Ninth floor: open the door at (0.6, −22.08). A lap of the stairs, with `{straight: true}`: (−0.5, −23.2) (−0.5, −26.4) (1.7, −26.4) (1.7, −23.2). Reply once after lap 3. Go on until `G.save.cp === 'dark'`.
-- The dark: the same way back **up** one storey, until `G.save.cp === 'five'`.
-- Open (0.6, −22.08), try the padlock at (0.6, −0.08), then flat 54 at (1.63, −12), its bathroom door at (3, −10.92).
-- Crouch, “Draw the curtain” (hold), hold your breath, straight to (3.6, −9.1) and through the hole to (3.6, −7.9). The path finder does not know the hole.
-- Flat 52: “Take the hammer”, “Answer the phone”. From there the test goes on as it is, without its own `h.go`.
-
-**2. Look at what nobody has seen** (`node test/play.mjs 2 --shots`, then `python3 test/tile.py sheet 2_door 2_peel`):
-
-- **His arrival in the peel, the chapter's one loud scare.** In `2_door`, 0.3 s after his door bursts open, he is not in the picture. See `peel()`. He waits 0.55 s in the doorway, because without that he caught everybody who ran straight on. Keep that fair.
-- The dark, the hanging receivers, his knock at zero, him behind the glass of the landing door, the neighbours at 51 and 53.
-- The inside of the open key safe: a dark box sticks out of its door.
-- In chapter 1 the ear (`node test/play.mjs 1 --shots`, picture `1_spyhole_3`).
-
-**3. Then** `node test/monkey.mjs 1` and `2` with `--seed=1` to `4`, commit, push. Chapter 2 is done.
-
-After that comes task 4 of the plan (neighbours, units, hands). The character tools:
-
-```sh
+node test/play.mjs 1 & node test/play.mjs 2 & wait      # must both say ok, about 10 s
 sh tools/setup.sh /tmp/tc                         # about a minute, 1.7 GB
-MPFB_DATA=/tmp/tc/anny/anny/data/mpfb2 /tmp/tc/bl/bin/python tools/characters.py held      # rebuilds it
+MPFB_DATA=/tmp/tc/anny/anny/data/mpfb2 /tmp/tc/bl/bin/python tools/characters.py held      # rebuilds one, to see that the tools work
 ```
+
+1. **`hands` first**: on screen for the whole game, and without it the phone, its timer and its countdown are invisible.
+2. **`neighbour_a`, `_b`, `_c`.** Chapter 2 shows them in the doorways of 51 and 53, behind the glass on the third seven, and outside 52 when he knocks.
+3. **`you`.** Chapter 2 shows it from above in the stairwell on the last seven, as a head and shoulders against its own light.
+4. **`unit_para`, `unit_pc`.** First needed in chapter 3.
+
+Rough versions of all of them before polishing any. After each, look at it in the game with `--shots`, and commit.
