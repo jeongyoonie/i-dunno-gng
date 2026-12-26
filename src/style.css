@@ -104,7 +104,7 @@ kbd { font: 500 .82em/1 'Plex Mono', monospace; display: inline-block; min-width
 #thumbs button { width: 62px; height: 62px; border-radius: 50%; background: #0007; border: 1px solid #fff5; color: #fff; font-size: 15px; text-align: center; touch-action: none; direction: ltr; }
 #thumbs button.on { background: #fff4; } #thumbs .hold { position: fixed; right: 10px; top: 10px; } #thumbs:not(.canhang) [data-a=hang] { display: none; }
 .over.on ~ * { visibility: hidden; }
-.todoBox:has(~ .over.on), .prompt:has(~ .over.on), .dot:has(~ .over.on) { visibility: hidden; }
+.todoBox:has(~ .over.on), .prompt:has(~ .over.on), .hang:has(~ .over.on), .dot:has(~ .over.on) { visibility: hidden; }
 #ui:has(.over.on) ~ #thumbs { display: none; }
 #ui:has(~ #thumbs) .rec { right: calc(4vw + 70px); }
 @media (max-width: 900px) { #ui:has(~ #thumbs) .foot { right: 216px; } }

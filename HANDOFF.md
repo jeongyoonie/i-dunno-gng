@@ -15,9 +15,13 @@ Older notes (decisions, failed attempts): `git show 24937da:HANDOFF.md`.
 ## Chapters 5 and 6 (task 7)
 
 - Chapter 5 plays from the first frame to the lift.
-- Chapter 6, `src/levels/6-door.js`: lift, corridor of neighbours, flat, the three ways out, endings `unit31` and `nfa` play
-  (`node test/play.mjs 6 --ending=unit31`). The landline goes to `g.goto(6, 'lastcall')`; hanging up goes to `g.goto(6, 'nfa')`.
-- Next: pictures of the corridor, the knock and the morning; random play; the last call is `6-last.js`, written in the other worktree.
+- Chapter 6, `src/levels/6-door.js`, is finished: lift, ten neighbours, the flat, the three ways out, and the endings `unit31` and `nfa`
+  (checkpoint `nfa`, also where hanging up on the last call leads). `node test/play.mjs 6 --ending=unit31|nfa` plays them; random play passes
+  with seeds 1 to 4; standing still for minutes gets nobody stuck. Every scene looked at, light on and off.
+- No loud scare in it. Busiest views: the open door 216 draw calls, 91 000 triangles; the crowd in the doorway 139 and 99 000; the corridor with the light on 110 and 108 000.
+- Nothing is drawn of the flat until you are near its door (`home.visible`). `reach()` lifts the officer's right arm to a point.
+- The tape look follows the grain: `fx.grain` near 0 takes the scan lines and dark corners away (`render.js`).
+- While `g.onHang` is set the screen says "H Hold to hang up"; on touch it is a thumb button.
 - Nobody has heard any of it, played it by touch, or with a real locked pointer.
 
 ### The last call (`src/levels/last.js`, checkpoint `lastcall`)
