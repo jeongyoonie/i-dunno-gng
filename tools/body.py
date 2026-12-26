@@ -456,8 +456,11 @@ def drape(g, colliders, pin=None, frames=60, moves=None, mass=.35, stiff=20, ben
 # ── Cutting and pattern making ───────────────────────────────────────────────
 
 def split(g, s, snap=.3):
-    """Cut along the line where the per-point value s is 0. Returns (geo, s) with points on the line and no face across it."""
+    """Cut along the line where the per-point value s is 0. Returns (geo, s) with points on the line and no face across it.
+    Points once cut stay on their line ('lock'), so cuts can be made one after another."""
     g, s = g.copy(), np.array(s, float)
+    lock = g.pt.setdefault('lock', np.zeros((len(g.v), 1)))[:, 0] > .5
+    s[np.abs(s) < 1e-7] = 0
     q = g.f[:, 3] != g.f[:, 2]
     f = np.concatenate([g.f[:, [0, 1, 2]], g.f[q][:, [0, 2, 3]]])
     uv = {k: np.concatenate([a[:, [0, 1, 2]], a[q][:, [0, 2, 3]]]) for k, a in g.uv.items()}
@@ -468,7 +471,7 @@ def split(g, s, snap=.3):
     best = {}
     for (a, b), k in zip(x.tolist(), t.tolist()):                 # nudge close points onto the line: no slivers
         i, j, k = (a, b, k) if k < .5 else (b, a, 1 - k)
-        if k < snap and k < best.get(i, (9,))[0]:
+        if k < snap and not lock[i] and k < best.get(i, (9,))[0]:
             best[i] = (k, j)
     src = {'v': g.v.copy(), **{k: a.copy() for k, a in g.pt.items()}}
     for i, (k, j) in best.items():
@@ -480,7 +483,9 @@ def split(g, s, snap=.3):
     t = (s[x[:, 0]] / (s[x[:, 0]] - s[x[:, 1]]))
     new = {tuple(p): (len(g.v) + i, t[i]) for i, p in enumerate(x.tolist())}
     mix = lambda a: np.concatenate([a, a[x[:, 0]] * (1 - t).reshape((-1,) + (1,) * (a.ndim - 1)) + a[x[:, 1]] * t.reshape((-1,) + (1,) * (a.ndim - 1))])
+    g.pt['lock'][:, 0] = lock
     g.v, g.pt, s = mix(g.v), {k: mix(a) for k, a in g.pt.items()}, np.r_[s, np.zeros(len(x))]
+    g.pt['lock'] = np.maximum(g.pt['lock'] > .99, s[:, None] == 0) * 1.
     F, U, M = [], {k: [] for k in uv}, []
     for fi, tri in enumerate(f.tolist()):
         pts = []                                                  # (vertex, corner weights)
@@ -835,17 +840,12 @@ class Paint:
     def mul(s, m):
         s.col *= np.asarray(m).reshape(len(s.col), -1)
 
-    def save(s, path):
-        """-> three PNG paths: colour, normal, roughness (glTF layout: green)."""
-        from PIL import Image
+    def images(s):
+        """-> {'c' colour, 'n' normal, 'r' roughness (glTF layout: green)} for export()."""
         px, n = s.b['px'], s.size
         r = image(px, np.clip(s.rough, .04, 1), n)
         ims = {'c': image(px, np.clip(s.col, 0, 1), n), 'n': image(px, tangent_normals(s.b, n, s.h), n), 'r': np.stack([np.ones_like(r), r, np.zeros_like(r)], -1)}
-        out = {}
-        for k, im in ims.items():
-            out[k] = f'{path}_{k}.png'
-            Image.fromarray((im * 255 + .5).astype('uint8')).save(out[k])
-        return out
+        return {k: (im * 255 + .5).astype('uint8') for k, im in ims.items()}
 
 
 # ── People ───────────────────────────────────────────────────────────────────
@@ -1123,6 +1123,76 @@ def wave(secs, amp, times=1, at=0.):
     return lambda t: np.asarray(amp, float) * math.cos(2 * math.pi * times * (t / secs - at))
 
 
+def skirt(rig, g, top, hem, vent=0., n=8):
+    """Bones for whatever hangs from the waist: n chains of two round the pelvis, and their weights on g (its 'w' grows).
+    vent: up to this height the front is open, and its two edges move apart."""
+    c = np.array([0, g.v[np.abs(g.v[:, 2] - top) < .05][:, 1].mean()])
+    a = np.arctan2(g.v[:, 0] - c[0], c[1] - g.v[:, 1])                                             # 0 ahead, + to its left
+    for k in range(n):
+        th = (k + .5) * 2 * np.pi / n
+        near = np.abs(np.angle(np.exp(1j * (a - th)))) < np.pi / n
+        ring = lambda z: np.array([*(g.v[near & (np.abs(g.v[:, 2] - z) < .06)][:, :2].mean(0)), z])
+        j = [ring(z) for z in (top, (top + hem) / 2, hem)]
+        rig.add(f'skirt_{k}_0', 'pelvis', j[0], j[1]); rig.add(f'skirt_{k}_1', f'skirt_{k}_0', j[1], j[2])
+    w = np.c_[g.pt['w'], np.zeros((len(g.v), 2 * n))]
+    x = (a / (2 * np.pi) * n - .5) % n; k0, f = np.floor(x).astype(int) % n, x % 1
+    ahead = np.abs(a) < np.pi / n                                                                 # no blending across the opening
+    own = np.where(a >= 0, 0, n - 1); far = np.where(a >= 0, n - 1, 0); s = .5 * (1 - np.abs(a) / (np.pi / n)) * smooth(g.v[:, 2], vent - .02, vent + .12)
+    z = g.v[:, 2]; hang_, tip = smooth(z, top + .07, top - .12), smooth(z, (top + hem) / 2 + .09, (top + hem) / 2 - .09)
+    w *= 1 - hang_[:, None]
+    r = np.arange(len(g.v))
+    for k, q in ((np.where(ahead, own, k0), np.where(ahead, 1 - s, 1 - f)), (np.where(ahead, far, (k0 + 1) % n), np.where(ahead, s, f))):
+        b = len(rig.names) - 2 * n + 2 * k
+        w[r, b] += hang_ * q * (1 - tip); w[r, b + 1] += hang_ * q * tip
+    g.pt['w'] = w
+    return n
+
+
+def sway(rig, c, n=8, thick=(.095, .075), stiff=30., drag=2.6, sub=6):
+    """Let the skirt hang through a clip: weight, the knees pushing it out, and the air of walking. Baked into c."""
+    i = rig.i; pel = i('pelvis'); b0 = [i(f'skirt_{k}_0') for k in range(n)]; b1 = [b + 1 for b in b0]
+    a0, m0, e0 = rig.head[b0], rig.head[b1], rig.tail[b1]
+    l1, l2 = np.linalg.norm(m0 - a0, axis=1), np.linalg.norm(e0 - m0, axis=1)
+    F = len(c.t) - 1 if c.loop else len(c.t)
+    limb = [(i('thigh_' + s), i('calf_' + s), i('foot_' + s)) for s in 'lr']
+    frames = [0] * 45 + (list(range(F)) * 3 if c.loop else list(range(F)))
+    rest = lambda f, q: (q - rig.head[pel]) @ c.G[f, pel].T + c.P[f, pel]
+    p = np.stack([rest(0, m0), rest(0, e0)]); v = np.zeros_like(p)
+    dt, out = 1 / FPS / sub, []
+    wind = np.array([0, c.speed, 0])
+    for q, f in enumerate(frames):
+        f0 = frames[q - 1] if q else f
+        for u in range(sub):
+            h = (u + 1) / sub
+            at = lambda x: rest(f0, x) * (1 - h) + rest(f, x) * h
+            joint = lambda b: c.P[f0, b] * (1 - h) + c.P[f, b] * h
+            a, was = at(a0), p.copy()
+            v += dt * ([0, 0, -9.8] + stiff * (np.stack([at(m0), at(e0)]) - p) * [[[1.6]], [[1.]]] - drag * (v - wind * .5))
+            p = p + dt * v
+            for _ in range(4):
+                for T, K, A in limb:
+                    for x, y, r0, r1 in ((T, K, *thick), (K, A, thick[1], thick[1] * .8)):
+                        s, e = joint(x), joint(y) - joint(x)
+                        t = np.clip(((p - s) @ e) / (e @ e), 0, 1)[..., None]
+                        d = p - s - t * e; L = np.linalg.norm(d, axis=-1, keepdims=True); r = r0 + (r1 - r0) * t
+                        p = p + np.where(L < r, d / np.maximum(L, 1e-6) * (r - L), 0)
+                d = p[0] - a; p[0] = a + d * (l1 / np.linalg.norm(d, axis=1))[:, None]
+                d = p[1] - p[0]; p[1] = p[0] + d * (l2 / np.linalg.norm(d, axis=1))[:, None]
+            v = (p - was) / dt
+        out.append((rest(f, a0), p.copy()))
+    out = out[-F:]
+    if c.loop:
+        out.append(out[0])                                                                        # three rounds in, it repeats itself
+    for f, (a, q) in enumerate(out):
+        for k in range(n):
+            R = c.G[f, pel]
+            for b, x, y, r0 in ((b0[k], a[k], q[0, k], m0[k] - a0[k]), (b1[k], q[0, k], q[1, k], e0[k] - m0[k])):
+                u, w = unit(R @ r0), unit(y - x)
+                R = turn(np.cross(u, w), np.degrees(np.arccos(np.clip(u @ w, -1, 1)))) @ R if u @ w < 1 - 1e-9 else R
+                c.G[f, b], c.P[f, b] = R, x
+    return c
+
+
 # ── Export ───────────────────────────────────────────────────────────────────
 
 def export(name, parts, mats, rig=None, clips={}, quality=(86, 90, 82)):
@@ -1188,7 +1258,7 @@ def export(name, parts, mats, rig=None, clips={}, quality=(86, 90, 82)):
             i = key[:, 0]; tris += len(f)
             a = dict(POSITION=acc(yup(g.v[i]), 'VEC3', target=34962, box=True), NORMAL=acc(yup(N[i]), 'VEC3', target=34962), TEXCOORD_0=acc(np.c_[key[:, 1], 65535 - key[:, 2]] / 65535, 'VEC2', '<u2', 34962))
             if rig:
-                w = g.pt['w'][i]; j = np.argsort(-w, 1)[:, :4]; w = np.take_along_axis(w, j, 1)
+                w = np.c_[g.pt['w'][i], np.zeros((len(i), len(rig.names) - g.pt['w'].shape[1]))]; j = np.argsort(-w, 1)[:, :4]; w = np.take_along_axis(w, j, 1)
                 w = np.round(w / w.sum(1, keepdims=True) * 255).astype(int); w[:, 0] += 255 - w.sum(1)
                 a.update(JOINTS_0=acc(np.where(w > 0, j, 0), 'VEC4', '|u1', 34962), WEIGHTS_0=acc(w / 255, 'VEC4', '|u1', 34962))
             p = dict(attributes=a, indices=acc(inv.ravel(), 'SCALAR', '<u2', 34963), material=int(k))
