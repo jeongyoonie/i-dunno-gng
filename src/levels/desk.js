@@ -95,6 +95,13 @@ export function office(L, hour = 3, minute = 14) {
   o.headset = L.prop('headset', 0.02, -45.02, { y: 0.76, yaw: 0.25, live: true, solid: false }).obj;
   o.chair = L.prop('office_chair', 0.02, -44.05, { yaw: 2.9, live: true });
   o.lamp = L.light({ x: -0.36, y: 1.2, z: -45.32, color: 0xffd9a0, i: 2.2, d: 4.6, mesh: d.parts.lamp });
+  // whatever is on standby: a point of light on every screen, telephone and smoke alarm
+  const pts = o.others.map(({ s }) => [s.getWorldPosition(V()).add(V(0, -0.2, 0)), 0xffa040]);
+  for (const [x, y, z, c] of [[6.9, 0.96, -37.42, 0x40ff70], [7.55, 1.12, -35.4, 0xff5030], [-3, 3.24, -34, 0xff3020], [3, 3.24, -40, 0xff3020], [-5, 3.24, -42.5, 0xff3020], [-7.9, 1.2, -36.8, 0x40ff70], [7.9, 1.4, -32.2, 0xff5030], [-7.9, 2.3, -44, 0xff3020]]) pts.push([V(x, y, z), c]);
+  const led = new THREE.InstancedMesh(new THREE.BoxGeometry(0.034, 0.034, 0.034), new THREE.MeshBasicMaterial({ fog: false }), pts.length), m4 = new THREE.Matrix4(), col = new THREE.Color();
+  pts.forEach(([at, c], i) => { led.setMatrixAt(i, m4.makeTranslation(at)); led.setColorAt(i, col.set(c).multiplyScalar(5)); });
+  led.frustumCulled = false; L.into.add(led);
+  L.decal('exit_sign', 7.99, 2.55, -43, 'w', { w: 0.6, h: 0.24 }); L.light({ x: 7.7, y: 2.45, z: -43, color: 0x9ff0b8, i: 1.1, d: 5 });
   const board = L.prop('status_board', 0, -46.98, { y: 2.74, face: 's', solid: false });
   o.board = terminal(2.3, 0.9);
   board.parts.screen.add(o.board);

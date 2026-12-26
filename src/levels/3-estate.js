@@ -20,7 +20,7 @@ export const estate = { card: '“Help is on its way”', clock: '03:10', build 
 function build(g, cp) {
   const L = new Level(g), { audio: a, player: p, view: v, ui } = g, eye = v.cam.position, soft = blur(), hazes = [], posts = [];
   L.space = 'out';
-  v.fx.air = 0.022; v.fx.haze = 0.0036;
+  v.fx.air = 0.022; v.fx.haze = 0.0036; v.fx.veil = 0.12;
   v.fl.distance = 17;
   v.sky.color.set(0x7d90a4);
 

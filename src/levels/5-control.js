@@ -20,7 +20,7 @@ export const control = {
 function build(g, cp) {
   const L = new Level(g), { audio: a, player: p, view: v, ui } = g, plain = { wall: 'plasterboard', floor: 'carpet_tile', ceil: 'ceiling_tile' };
   L.space = 'office';
-  v.scene.fog.density = 0.03;
+  v.scene.fog.density = 0.03; v.fx.haze = 0.004;
 
   // ── The way in ──
   let staff, card, his;
@@ -35,7 +35,7 @@ function build(g, cp) {
     for (const z of [-3, -9]) strip(L, 0, 2.45, z, { on: false, buzz: false });
     L.decal('poster_smile', 0.945, 1.6, -4.4, 'w'); L.decal('poster_seconds', -0.945, 1.6, -7.4, 'e'); L.decal('stain_damp', 0.2, 2.444, -6.5, 'd'); L.decal('notice_a', 0.945, 1.5, -5.6, 'w');
     // where they have their breaks
-    staff = strip(L, -1.2, 2.45, -16, { along: 'x', on: false, buzz: false, i: 4.5 });
+    staff = strip(L, -1.2, 2.45, -16, { along: 'x', on: false, buzz: false, i: 9, d: 9 });
     const lockers = L.prop('locker_bank', -0.75, -17.56, { face: 's' }); card = lockers.parts.door;
     for (const [i, t] of ['11', '12', '13', '14', '15', '16'].entries()) if (i !== 3) L.sign(t, -0.75 + (i - 2.5) * 0.3, 1.55, -17.305, 's', { w: 0.07, h: 0.045, fg: '#1a1c1a', px: 64 });
     const tag = sign(`14\n${g.name.toUpperCase()}`, { w: 0.15, h: 0.075, fg: '#1a1c1a', bg: '#b3af9e', px: 256 });
@@ -45,10 +45,12 @@ function build(g, cp) {
     L.prop('table', -1.9, -14.3); L.prop('chair', -1.3, -13.7, { yaw: 2.5 }); L.prop('chair', -2.75, -14.4, { yaw: 1.3 }); L.prop('chair', -0.4, -15.6, { yaw: -0.5 }); L.prop('bin', 1.05, -12.4); L.prop('radiator', -6.6, -15.4, { y: 0.6, face: 'e' }); L.prop('desk_call', -5.35, -12.78, { face: 'n' });
     clock(L, -6.6, 1.95, -13.6, 'e', 3, 14);
     L.decal('poster_seconds', 1.395, 1.55, -15, 'w'); L.decal('litter', -4.2, 0, -15.6, 'u');
+    for (const [n, x, y, z, f, w, h] of [['stain_drip_1', -6.595, 1.5, -16.6, 'e', 1.4, 2.2], ['mould', -4.6, 2.05, -17.835, 's', 1.6, 0.8], ['stain_damp', -3, 2.444, -15, 'd', 2.6, 2.6], ['grime_edge', -6.595, 0.25, -15, 'e', 5.6, 0.5], ['grime_edge', 0.945, 0.25, -6, 'w', 11.6, 0.5], ['grime_edge', -0.945, 0.25, -6, 'e', 11.6, 0.5], ['stain_drip_2', -0.945, 1.5, -10.4, 'e', 1, 1.9], ['exit_sign', 0, 2.3, -0.02, 'n', 0.4, 0.16]]) L.decal(n, x, y, z, f, { w, h });
+    L.prop('box', -6.15, -17.35, { yaw: 0.2, solid: false }); L.prop('bin_bag', -5.4, -17.4, { solid: false }); L.prop('box', 0.62, -6.4, { yaw: 1.4, solid: false });
     // his
     L.hole({ x: -3.97, z: -23.2, y: 0, face: 'w', w: 1.7, h: 2.2 });
     L.prop('chest_drawers', 0.72, -23.2, { face: 'w' }); L.prop('lamp', 0.72, -23.2, { y: 0.91, solid: false }); L.prop('desk_call', -1.2, -24.6, { face: 'n' }); L.prop('office_chair', -0.9, -22, { yaw: 1 });
-    his = L.light({ x: 0.6, y: 1.35, z: -23.2, color: 0xffc98a, i: 1.3, d: 5, on: false });
+    his = L.light({ x: 0.6, y: 1.35, z: -23.2, color: 0xffc98a, i: 2.4, d: 6, on: false });
   });
   const inn = L.door({ x: -5, z: -29.08, face: 's', prop: 'fire_door', w: 0.92, h: 2.05, label: 'door' });
   const under = L.hide({ at: [-5.35, 0.62, -13.2], eye: [-5.43, 0.5, -12.95], yaw: 0, range: 0.9, label: 'Hide under the desk', sound: 'cloth', knock: 'knock_desk', tight: false, out: [-5.35, -13.85] });
@@ -124,7 +126,8 @@ function build(g, cp) {
     g.say('of_5_inhere', { at: V(0, 1.7, -13), vol: 1 });
     yield 1.7;
     a.play('light_flick', { at: staff.pos, vol: 0.6 }); staff.on = true;
-    eyes(0.35, 9);
+    eyes(0.17, 9);
+    hero(g, 1, 46, 0xd6f0d8, [-1.2, 2.28, -16], [-0.9, 0, -13.6], 1.2, 0.9);      // the table and the chairs, and out through the doorway
     his.on = true; tunes(); him.think(luring()); him.loops[0].set({ vol: 0.5 });
     hero(g, 0, 60, 0xffc98a, [0.75, 1.5, -23.2], [-4, 1.6, -23.2], 0.4, 0.3);
     yield () => p.pos.z < -29.2;
@@ -138,9 +141,9 @@ function build(g, cp) {
     waiting = true;
     board(14); o.screen.show(['POSITION 14', '', '', 'READY']);
     v.heroes[0].intensity = 0;
-    const tube = L.light({ x: -3.4, y: 3.1, z: -30, color: 0xd6f0d8, i: 4, d: 6, kind: 'tube', buzz: true });
+    const tube = L.light({ x: -3.4, y: 3.1, z: -30, color: 0xd6f0d8, i: 9, d: 9, kind: 'tube', buzz: true });
     // the light over the desk, down the length of the line
-    hero(g, 1, 160, 0xcfe6d6, [0.3, 2.9, -46.4], [-0.1, 0.6, -36], 0.3);
+    hero(g, 1, 230, 0xcfe6d6, [0.3, 2.9, -46.4], [-0.1, 0.6, -36], 0.3);
     yield () => p.pos.z < -29.75;
     inn.set(0, { speed: 1.4 }); inn.locked = 'never'; inn.shut = true;
     // whoever was coming after you puts his ear to it
@@ -417,7 +420,7 @@ function build(g, cp) {
     o.headset.visible = false;
     return function* () { yield* o.sit(0); yield* logging(); }();
   };
-  o.day(0); v.sky.intensity = 0.05;
+  o.day(0); v.sky.intensity = 0.05; v.fx.expo = 1.2;
   o.screen.show(['POSITION 14', '', '', 'READY']); board(14);
   return L;
 }

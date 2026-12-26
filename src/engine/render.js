@@ -36,13 +36,13 @@ gl_FragColor=vec4(c,1.);}`;
 // and in the phone's beam, bloom, exposure, tape-ish grade.
 const GRADE = NOISE + /* glsl */`
 varying float ex;uniform sampler2D tCol,tDep,tBloom;uniform mat4 iproj,camW,proj;uniform vec2 pscale,hK[2];
-uniform vec3 up,sky,glow,pP[6],pC[6],hP[2],hD[2],hC[2];uniform float haze;
+uniform vec3 up,sky,glow,pP[6],pC[6],hP[2],hD[2],hC[2];uniform float haze,veil;
 uniform vec3 lp,ld,tint,beamC;uniform float lcos,lint,time,aoK,bloomK,expo,sat,air,lift,aspect,dark;
 float ign(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
 vec3 vp(vec2 u){vec4 p=iproj*vec4(vec3(u,texture2D(tDep,u).r)*2.-1.,1.);return p.xyz/p.w;}
 // What hangs in the air from o along d, as far as L: round every lamp, and in the cones of the two that matter.
 vec3 air3(vec3 o,vec3 d,float L,float j){vec3 s=vec3(0);
-  for(int i=0;i<6;i++){vec3 k=o-pP[i];float b=dot(d,k),q=inversesqrt(max(dot(k,k)-b*b,.006));float x=q*(atan((L+b)*q)-atan(b*q));s+=pC[i]*x*(.12+.5*x)*smoothstep(.1,3.4,length(k));}
+  for(int i=0;i<6;i++){vec3 k=o-pP[i];float b=dot(d,k),q=inversesqrt(max(dot(k,k)-b*b,.006));float x=q*(atan((L+b)*q)-atan(b*q));s+=pC[i]*x*(veil+.5*x)*smoothstep(.1,3.4,length(k));}
   for(int i=0;i<2;i++)if(hC[i].r>0.){vec3 k=hP[i]-o;float b=dot(d,k),D=sqrt(max(dot(k,k)-b*b,.09)),A=atan(-b/D),B=atan((min(L,30.)-b)/D),q=0.;
     for(int n=0;n<8;n++)q+=smoothstep(hK[i].x,hK[i].y,dot(normalize(d*(b+D*tan(mix(A,B,(float(n)+j)/8.)))-k),hD[i]));
     s+=hC[i]*q*(B-A)/(8.*D)*smoothstep(.1,3.4,length(k));}
@@ -114,7 +114,7 @@ void main(){
   vec2 C=vec2(0);for(int i=0;i<6;i++)C+=yiq(texture2D(t,u-vec2(px.x*(float(i)*1.5-1.5+glitch*9.),0)).rgb).yz;C/=6.;
   vec2 gp=floor(u*res);
   float g=h(gp)-.5,g2=h(floor(gp*vec2(.25,1.))+77.)-.5;
-  float sq=sqrt(clamp(Y,0.,1.));Y+=(g*.6+g2*.4)*grain*(.35+2.*sq*(1.-Y));C+=g2*grain*(.12+.3*sq);      // black stays black
+  float sq=sqrt(clamp(Y,0.,1.));Y+=(g*.6+g2*.4)*grain*(.25+1.7*sq*(1.-Y));C+=g2*grain*(.12+.3*sq);      // black stays black
   Y+=glitch*bar*(h(vec2(gp.x*.3,ln))-.45)*.7*step(.45,h(vec2(floor(gp.x*.06),ln)));
   vec3 c=vec3(Y+.956*C.x+.621*C.y,Y-.272*C.x-.647*C.y,Y-1.106*C.x+1.703*C.y);
   float tp=min(1.,grain*8.);                   // no grain, no tape: by day the lines and the dark corners go with it
@@ -139,7 +139,7 @@ export class View {
     this.scene.add(this.cam);
     this.lines = 360;
     // What the rest of the game is allowed to turn.
-    this.fx = { glitch: 0, grain: 0.13, hurt: 0, pulse: 0, fade: 1, expo: 1, sat: 0.72, air: 0.05, bloom: 0.5, ao: 1.5, bright: 0, fov: 62, lens: 0, haze: 0.003, wet: 0 };      // haze: how much of a lamp hangs in the air
+    this.fx = { glitch: 0, grain: 0.13, hurt: 0, pulse: 0, fade: 1, expo: 1, sat: 0.72, air: 0.05, bloom: 0.5, ao: 1.5, bright: 0, fov: 62, lens: 0, haze: 0.003, veil: 0.015, wet: 0 };      // haze: how much of a lamp hangs in the air; veil: how far round it
     this.tint = new THREE.Color(1, 1, 1);
     this.glow = new THREE.Color(0, 0, 0);                    // over the horizon, out of doors
     this.fadeColor = new THREE.Color(0, 0, 0);
@@ -184,7 +184,7 @@ export class View {
       aspect, dark,
       tCol: v(null), tDep: v(null), tBloom: v(null), iproj: v(new THREE.Matrix4()), camW: v(new THREE.Matrix4()), pscale: v(new THREE.Vector2()),
       lp: v(new THREE.Vector3()), ld: v(new THREE.Vector3()), tint: v(this.tint), beamC: v(new THREE.Color(0.8, 0.88, 1)),
-      proj: v(new THREE.Matrix4()), up: v(new THREE.Vector3()), sky: v(new THREE.Color()), glow: v(this.glow), haze: v(0),
+      proj: v(new THREE.Matrix4()), up: v(new THREE.Vector3()), sky: v(new THREE.Color()), glow: v(this.glow), haze: v(0), veil: v(0),
       pP: v(vecs(6)), pC: v(vecs(6)), hP: v(vecs(2)), hD: v(vecs(2)), hC: v(vecs(2)), hK: v([new THREE.Vector2(), new THREE.Vector2()]),
       lcos: v(0), lint: v(0), time: U.time, aoK: v(1), bloomK: v(1), expo: v(1), sat: v(1), air: v(0), lift: v(0),
     }, GRADE, METER);
@@ -238,7 +238,7 @@ export class View {
     m.lp.value.copy(U.flPos.value).applyMatrix4(cam.matrixWorldInverse);
     m.ld.value.copy(U.flDir.value).transformDirection(cam.matrixWorldInverse);
     const eye = cam.matrixWorldInverse;
-    m.proj.value.copy(cam.projectionMatrix); m.up.value.set(0, 1, 0).transformDirection(eye); m.sky.value.copy(this.scene.background); m.haze.value = fx.haze;
+    m.proj.value.copy(cam.projectionMatrix); m.up.value.set(0, 1, 0).transformDirection(eye); m.sky.value.copy(this.scene.background); m.haze.value = fx.haze; m.veil.value = fx.veil;
     this.points.forEach((q, i) => { m.pP.value[i].copy(q.position).applyMatrix4(eye); m.pC.value[i].setFromColor(q.color).multiplyScalar(q.intensity * (q.userData.l?.air ?? 1)); });
     this.heroes.forEach((q, i) => {
       m.hP.value[i].copy(q.position).applyMatrix4(eye); m.hD.value[i].copy(q.target.position).sub(q.position).transformDirection(eye); m.hC.value[i].setFromColor(q.color).multiplyScalar(q.intensity / (1 + q.intensity / 60));

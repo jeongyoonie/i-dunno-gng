@@ -161,7 +161,7 @@ export class Game {
     this.level = null;
     old?.dispose();
     this.tasks.length = 0; this.lines.length = 0; this.freeAt = 0; this.asking = null;
-    Object.assign(this.view.fx, { glitch: 0, hurt: 0, pulse: 0, expo: 1, sat: 0.72, air: 0.05, bloom: 0.5, ao: 1.5, fov: 62, grain: 0.13, lens: 0, haze: 0.003, wet: 0 });
+    Object.assign(this.view.fx, { glitch: 0, hurt: 0, pulse: 0, expo: 1, sat: 0.72, air: 0.05, bloom: 0.5, ao: 1.5, fov: 62, grain: 0.13, lens: 0, haze: 0.003, veil: 0.015, wet: 0 });
     Object.assign(this, { shot: null, amb: null, noBreath: false, fear: 0, scare: 0, quake: 0, lightHealth: 1, noLight: false, noRun: false, falsePause: null, onHang: null });
     const { view: v } = this;
     v.tint.set(1, 1, 1); v.glow.set(0, 0, 0);

@@ -46,7 +46,7 @@ function build(g, cp) {
   const L = new Level(g), { audio: a, player: p, view: v, ui, flags: f, input: I } = g;
   let down = [], units = [], busy = false, open = false, cord = false, typed = '', got = false;       // got: one of them has you
   L.space = 'carpark';
-  v.scene.fog.color.set(0x080b11); v.scene.fog.density = 0.028; v.scene.background.set(0x020305); v.sky.intensity = 0.2; v.fx.air = 0.03; v.fx.haze = 0.0055; v.fx.wet = 0.75; v.fx.expo = 1.25;
+  v.scene.fog.color.set(0x080b11); v.scene.fog.density = 0.028; v.scene.background.set(0x020305); v.sky.intensity = 0.2; v.fx.air = 0.03; v.fx.haze = 0.0055; v.fx.veil = 0.05; v.fx.wet = 0.75; v.fx.expo = 1.25;
 
   // ── Where the vehicles stand ──
   L.room({ x0: -2.6, z0: 14.16, x1: 0.6, z1: 21, h: 2.5, wall: 'concrete', floor: 'concrete_floor', ceil: 'concrete', skirt: null });       // the underpass comes out here
