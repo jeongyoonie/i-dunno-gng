@@ -102,7 +102,7 @@ kbd { font: 500 .82em/1 'Plex Mono', monospace; display: inline-block; min-width
 /* ── thumbs ── */
 #thumbs { position: fixed; right: 10px; bottom: 10px; display: grid; grid-template-columns: repeat(3, 62px); gap: 8px; direction: rtl; }
 #thumbs button { width: 62px; height: 62px; border-radius: 50%; background: #0007; border: 1px solid #fff5; color: #fff; font-size: 15px; text-align: center; touch-action: none; direction: ltr; }
-#thumbs button.on { background: #fff4; } #thumbs .hold { position: fixed; right: 10px; top: 10px; } #thumbs:not(.hang) [data-a=hang] { display: none; }
+#thumbs button.on { background: #fff4; } #thumbs .hold { position: fixed; right: 10px; top: 10px; } #thumbs:not(.canhang) [data-a=hang] { display: none; }
 .over.on ~ * { visibility: hidden; }
 .todoBox:has(~ .over.on), .prompt:has(~ .over.on), .dot:has(~ .over.on) { visibility: hidden; }
 #ui:has(.over.on) ~ #thumbs { display: none; }
