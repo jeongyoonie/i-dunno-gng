@@ -302,7 +302,7 @@ function build(g, cp) {
   let glass;
   const wrong = [null,
     () => L.unseen(V(-0.62, y(SEVEN) + 0.6, -22.75), () => park(-0.62, y(SEVEN), -22.75, 2.3)),
-    () => { const n = glass = new Neighbour(L, 'c', { x: 0.59, y: y(SEVEN), z: -21.8, yaw: Math.PI, scream: false, says: ['n4_floor'] }); n.busy = true; },
+    () => { const n = glass = new Neighbour(L, 'c', { x: 0.59, y: y(SEVEN), z: -21.62, yaw: Math.PI, scream: false, says: ['n4_floor'] }); n.busy = true; },
     () => { p.echo = 1; },
     () => { below = 1; },
   ];
