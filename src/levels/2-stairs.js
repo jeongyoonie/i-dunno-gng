@@ -265,15 +265,17 @@ function build(g, cp) {
     if (phase === 3) v.heroes[0].intensity = f52.part.visible ? 30 : 0;
   };
 
-  // Somebody below: as far down as you are up, on the other side of the well.
-  const you = char('you').obj, bulb = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 6), new THREE.MeshBasicMaterial({ color: new THREE.Color(30, 34, 40) }));
+  // Somebody below, on the other side of the well. Two and a half storeys: any further down and the landings hide the head.
+  const you = char('you').obj, bulb = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), new THREE.MeshBasicMaterial({ color: new THREE.Color(30, 34, 40), fog: false }));
+  const glare = new THREE.Sprite(new THREE.SpriteMaterial({ map: v.fl.map, color: new THREE.Color(1.3, 1.5, 1.8), blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+  glare.scale.setScalar(1.3); bulb.add(glare);
   let below = 0, trod = 0;
   L.group.add(you, bulb);
   const mirror = dt => {
     const s = v.heroes[0], on = below > 0;
     you.visible = on; bulb.visible = on && p.light;
     if (!on) { if (phase < 3) s.intensity = 0; return; }
-    you.position.set(1.2 - p.pos.x, p.pos.y - 3.5 * H, NEAR + FAR - p.pos.z); you.rotation.y = p.yaw;
+    you.position.set(1.2 - p.pos.x, p.pos.y - 2.5 * H, NEAR + FAR - p.pos.z); you.rotation.y = p.yaw;
     const f = V(Math.sin(p.yaw), 0, Math.cos(p.yaw));
     bulb.position.copy(you.position).addScaledVector(f, 0.34).setY(you.position.y + 1.34);
     s.position.copy(bulb.position).addScaledVector(f, 0.06); s.target.position.copy(s.position).add(f.setY(Math.tan(-p.pitch))); s.target.updateMatrixWorld();
@@ -537,11 +539,14 @@ function build(g, cp) {
     g.sting('sting_scrape', 0.9); g.quake = 0.3; g.tween(g, 'quake', 0, 1.2); v.fx.glitch = 0.7;
     a.play('mus_chase', { bus: 'mus', loop: true, vol: 0.6 }); g.bed('amb_other', 0.5, 0.5);
     g.say('op_2_run', { cut: true });
-    let away = false;
-    g.run(function* () { yield 1.15; yield () => !away && gap(o.pos, p.pos) < 0.95 && L.sees(o.headAt, p.eye); o.take(); }, L);
+    let away = false, loose = false;
+    g.run(function* () { yield () => loose && !away && gap(o.pos, p.pos) < 0.95 && L.sees(o.headAt, p.eye); o.take(); }, L);
     g.run(function* () {
-      o.go({ x: -0.42, z: his.z }, { speed: 4, near: 0.05, straight: true, clip: 'stalk' });
-      yield 1.15;                                // out into the doorway, in plain view. Whoever keeps running gets past him
+      yield o.go({ x: -0.42, z: his.z }, { speed: 4, near: 0.05, straight: true, clip: 'stalk' });      // out into the doorway, in plain view
+      o.play('idle');
+      const t = g.time;
+      yield () => p.pos.z < his.z - 1.2 || g.time > t + 2;      // whoever runs gets past him, even after a second's fright
+      loose = true;
       o.go(p.pos, { speed: 3.4, near: 0.4, clip: 'stalk' });
       yield () => p.pos.z < -22.55;
       d5.set(0, { speed: 7 });
