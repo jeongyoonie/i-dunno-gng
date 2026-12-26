@@ -66,6 +66,7 @@ function build(g, cp) {
   const desk = L.prop('booth_desk', 6.42, 0.62);
   L.prop('office_chair', 6.95, 2.5, { yaw: 2.2 });
   L.light({ x: 6.4, y: 1.25, z: 1.2, color: 0xa8cfc4, i: 0.8, d: 4, kind: 'tv' });
+  const strip = L.light({ x: 6.3, y: 2.2, z: 2.8, color: 0xd8e6dc, i: 5, d: 7, kind: 'tube', on: false });
 
   // ── The bays ──
   L.room({ x0: -14, z0: -26, x1: 14, z1: 0, h: UP, wall: 'concrete', floor: 'concrete_floor', ceil: 'concrete', skirt: null });
@@ -420,12 +421,26 @@ function build(g, cp) {
     }
   }
 
+  // Until you are out of there. Then the light is on in the booth, and he is at its window, for whoever looks back, until they look away or come nearer.
+  function* behind() {
+    const pane = V(6.3, 1.95, -0.1);
+    yield () => p.pos.z < -3 && !L.seen(pane, 0.3);
+    if (down.length || busy) return;
+    him.pos.set(6.3, 0, 1.3); him.yaw = him.toYaw = Math.PI; him.play('idle', { fade: 0 }); him.obj.visible = strip.on = true;
+    let t = 0;
+    yield () => (t += L.seen(pane) ? g.dt : 0) > 0.7 || busy || p.pos.z > -3;
+    yield () => !L.seen(pane, 0.2) || busy || p.pos.z > -3;
+    strip.on = false;
+    if (!busy) gone();
+  }
+
   // ── 3. The bays ──
   function* bays() {
     if (!down.length) g.checkpoint('arena', cp === 'arena');
     units.forEach(u => { u.held = u.down; u.path.forEach(s => { s.said = false; }); });
     if (p.light) ui.note1(g.input.touch ? 'Light turns the light off' : 'F turns the light off');
     g.run(radios(), L);
+    if (!down.length) g.run(behind(), L);
     let told = down.length > 0, quiet = 0, k = 0;
     for (;;) {
       yield;
