@@ -82,6 +82,7 @@ function build(g, cp) {
   const gate = L.prop('gate_grille', -1.1, NEAR, { y: F, live: true, solid: false });      // no way down from five
   gate.obj.scale.x = 0.75;
   gate.solid = L.solid(-1.1, F, NEAR - 0.05, 0.1, F + 2.2, NEAR + 0.05, { clear: true, door: true });
+  gate.solid.on = false;      // until there is a gate to see, this is the way down from eight
   /** 1 open, back against the wall. */
   const swingGate = (k, secs = 0) => { gate.solid.on = !k; g.tween(gate.obj.rotation, 'y', -k * Math.PI / 2, secs); };
 

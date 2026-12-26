@@ -63,6 +63,7 @@ export async function open({ width = 960, height = 540, lines = 270 } = {}) {
 // Lives in the page. A player with no imagination: it follows the path the actors would, and only touches the controls.
 function bot() {
   const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), dt = 1 / 30, { player: p, input: I } = G, flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+  const far = u => Math.hypot(flat(u.at, p.pos), u.at.y - p.pos.y - 1);      // there may be a door just like it on the floor above
   const where = () => `at ${p.pos.toArray().map(v => v.toFixed(2))}, chapter ${G.chapter}, t ${G.time.toFixed(1)}`;
   const label = u => (typeof u.label === 'function' ? u.label() : u.label) ?? '';
   const turn = (yaw, pitch) => { const a = wrap(yaw - p.yaw), b = pitch - p.pitch, k = dt * 5; p.yaw += Math.max(-k, Math.min(k, a)); p.pitch += Math.max(-k, Math.min(k, b)); return Math.abs(a) + Math.abs(b); };
@@ -87,7 +88,7 @@ function bot() {
     },
     face(at, secs = 4) { for (let t = 0; t < secs; t += dt) { if (aim(at) < 0.02) return; G.tick(dt); } },
     use(want, { secs = 40, press = true, ...o } = {}) {
-      const find = () => G.level.usables.filter(u => u.on && (!u.when || u.when()) && want.test(label(u))).sort((a, b) => flat(a.at, p.pos) - flat(b.at, p.pos))[0];
+      const find = () => G.level.usables.filter(u => u.on && (!u.when || u.when()) && want.test(label(u))).sort((a, b) => far(a) - far(b))[0];
       let u = find();
       for (let t = 0; !u && t < secs; t += dt) { G.tick(dt); u = find(); }
       if (!u) throw new Error('nothing to use called ' + want + ', only: ' + G.level.usables.filter(q => q.on && (!q.when || q.when())).map(label) + '. ' + where());

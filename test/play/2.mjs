@@ -1,10 +1,64 @@
-// Chapter 2 as somebody plays it the first time, from the phone call to the gate.
-// shortcut: begins in flat 52 with the hammer in hand. Still to be walked: the stairs, the dark, flat 54 and the hole in its wall.
+// Chapter 2 as somebody plays it the first time, from the ninth floor to the gate.
 const F = -2.8, held = "G.level.actors.find(a => a.name === 'held')";
 
 export default async (h, { shots } = {}) => {
   const pic = n => shots && h.shot('2_' + n), is = js => h.js(c => new Function('return ' + c)(), js);
-  await h.go(2, 'hammer', { flags: { hammer: true } });
+  const stair = async (pts, until) => { for (const [x, z] of pts) await h.walk(x, z, { straight: true, near: 0.25, until }); };
+  // the ninth floor, and down
+  await h.run(10, '!G.player.frozen && G.view.fx.fade < 0.02');
+  await pic('nine');
+  await h.walk(0.6, -21.2);
+  await h.use(/Open the door/);
+  await h.run(1);
+  await h.walk(0.6, -22.7, { straight: true });
+  const dark = "G.save.cp === 'dark'";
+  for (let lap = 1, told = false; !(await is(dark)); lap++) {
+    if (lap > 12) throw Error('the stairs never end');
+    await stair([[-0.5, -23.2], [-0.5, -26.4], [1.7, -26.4], [1.7, -23.2]], dark);
+    await pic('lap_' + lap);
+    if (!told && await is("G.asking || G.lines.some(l => l.id === 'op_2_floor')")) { told = true; await h.reply(0); }
+    else await h.run(2, dark);
+  }
+  // the dark: she says down
+  await h.run(5);
+  await h.face(0.6, -8, -24.8);
+  await pic('dark');
+  await stair([[1.7, -23.2], [1.7, -26.4], [-0.5, -26.4], [-0.5, -23.2], [0.6, -22.7]], "G.save.cp === 'five'");
+  if (await h.run(5, "G.save.cp === 'five'") < 0) throw Error('no way out of the dark');
+  await h.run(2);
+  await pic('five');
+  // the fifth floor
+  await h.walk(0.6, -22.7, { straight: true });
+  await h.use(/Open the door/);
+  await h.run(1);
+  await h.walk(0.6, -20);
+  await h.face(0.6, F + 1.2, 0);
+  await pic('corridor');
+  await h.walk(0.6, -6.6);
+  await pic('neighbours');
+  await h.walk(0.6, -1.1);
+  await h.use(/Open the door|padlock/);
+  // 54: through the bathroom
+  await h.walk(0.8, -12);
+  await h.walk(2.9, -11.7);
+  await h.key('KeyC');
+  await h.use(/Open the door/);
+  await h.run(1);
+  await h.walk(3, -10.3);
+  await h.use(/Draw the curtain/);
+  await h.run(0.6);
+  await pic('curtain');
+  await h.key('Space');
+  await h.walk(3.6, -9.1, { straight: true, near: 0.12 });
+  await h.walk(3.6, -7.9, { straight: true, near: 0.12 });
+  await h.key('Space', false);
+  await h.key('KeyC', false);
+  // 52
+  await h.walk(2.75, -7.1);
+  await h.use(/Open the door/);
+  await h.run(1);
+  await h.use(/Take the hammer/);
+  await h.use(/Answer the phone/, { secs: 60 });
   // Leah talks; whoever is first in the queue comes for the phone
   await h.run(40, `${held}.queue`);
   await h.run(9);
