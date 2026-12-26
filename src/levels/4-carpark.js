@@ -253,7 +253,7 @@ function build(g, cp) {
     got = true;
     g.tasks.forEach(t => t.stop());
     units.forEach(q => { q.held = true; q.halt(); });
-    Object.assign(p, { frozen: true, hasPhone: true, cord: false, grip: null, stoop: null, aim: { at: u.headAt, speed: 3.5 } });
+    Object.assign(p, { frozen: true, hasPhone: true, cord: false, pulling: false, grip: null, stoop: null, aim: { at: u.headAt, speed: 3.5 } });
     f.slip = false;
     g.hush(); g.bed(null, 0, 2);
     a.play('cloth', { bus: 'head', vol: 0.6 }); p.shake = 0.3;
@@ -291,7 +291,7 @@ function build(g, cp) {
     busy = u.held = true;
     u.mind.stop(); u.halt(); u.stare = null; u.toYaw = u.yaw;
     for (const q of alive()) if (q !== u) { q.held = true; q.at = farthest(q.path); q.think(q.patrol()); }       // nobody comes this way
-    Object.assign(p, { frozen: true, crouch: false, light: false, hasPhone: false, cord: true, stoop: 1.6, aim: { at: nape, speed: 9 }, grip: { label: 'Keep hold', k: 0 } });
+    Object.assign(p, { frozen: true, crouch: false, light: false, hasPhone: false, cord: true, pulling: true, stoop: 1.6, aim: { at: nape, speed: 9 }, grip: { label: 'Keep hold', k: 0 } });
     g.noBreath = true;
     g.hush(); g.bed(null, 0, 0.2);
     a.play('cord_tight', { bus: 'head', vol: 0.8 });
@@ -305,7 +305,7 @@ function build(g, cp) {
       p.grip.k = t / 10;
       p.pos.lerpVectors(from, to, Math.min(1, t / 0.35));
       nape.copy(u.headAt).y -= 0.1;
-      p.stoop = 1.6 - 0.55 * THREE.MathUtils.smoothstep(t, 5, 9);
+      p.stoop = 1.6 - 0.5 * THREE.MathUtils.smoothstep(t, 5.4, 7.6);
       p.shake = Math.max(p.shake, 0.1 + 0.12 * Math.abs(Math.sin(t * 2.3)) * (1 - t / 12));
       g.scare = 0.7;
       f.slip = !n && t > 4.3 && t < 5.4;                // one line of the count is not his
@@ -313,7 +313,7 @@ function build(g, cp) {
     }
     throat.stop(0.08);
     f.slip = g.noBreath = false;
-    p.grip = null;
+    p.grip = null; p.pulling = false;
     gone();
     yield* (t < 10 ? letGo(u) : stoodDown(u, n));
   }
