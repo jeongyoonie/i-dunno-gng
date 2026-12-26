@@ -1,6 +1,6 @@
 # Handoff
 
-State on 26 December 2026, 05:00 UTC, branch `claude/brave-feynman-tr4oi8`. Checked against the files and by running the tests, except where it says otherwise.
+State on 26 December 2026, 05:02 UTC, branch `claude/brave-feynman-tr4oi8`. Checked against the files and by running the tests, except where it says otherwise.
 **Contains spoilers.** The whole story is in `docs/design.md`.
 
 ## Goal
@@ -14,7 +14,7 @@ Cry of Fear, Silent Hill and Manhunt. One HTML file, plus a private artifact. Th
 
 | What | How it was checked |
 |---|---|
-| Engine, build, test kit | `node build.mjs`: 473 assets, 22.3 MB |
+| Engine, build, test kit | `node build.mjs`: 473 assets, 22.0 MB |
 | Behaviour of all four kinds of figure | runs without errors in the test room (chapter 0 of a `--dev` build); chapter 1 uses only the officer and the neighbour |
 | Chapter 1 | `node test/play.mjs 1` plays it on foot with the real controls. `node test/monkey.mjs 1` plays it badly from all six checkpoints: no error, nobody stuck |
 | Menus | photographed at 1280×720 and as a phone held sideways |
@@ -29,8 +29,7 @@ Cry of Fear, Silent Hill and Manhunt. One HTML file, plus a private artifact. Th
 The numbers are the tasks in `docs/plan.md`, which holds the decisions for each.
 
 1. **Characters.** Finish the officer. The held (blind, starved, wound in cord) and the ear do not exist, so chapter 1's third look through the spyhole shows a plain capsule.
-2. **Sound.** `assets/audio` is 9.29 MB and may be 9: `amb_dawn` and `amb_office` need a second pass and must shrink. Redo `sting_reverse` and `sting_low`.
-   `tools/audio_fx.py` says at the top that it ends with checks; they are not written.
+2. **Sound.** Every file exists, and the folder is full: 8.99 of 9 MB. The sound agent still wanted to redo `sting_reverse`, `sting_low` and `beacon`.
 3. **Chapter 2.** Nothing committed. It has to provide `landline()` in `src/levels/nightjar.js`, which chapters 3, 4 and 6 need.
 4. **Neighbours, units, first-person hands, the player's double.** All capsules or missing. Without the hands the phone is invisible, and so are its timer and countdown.
 5. **Chapter 3.**
@@ -47,7 +46,7 @@ The numbers are the tasks in `docs/plan.md`, which holds the decisions for each.
 
 ## Key decisions, and why
 
-- **Every asset comes from a script in `tools/`.** Nothing is downloaded, so there are no licences to chase.
+- **Every asset comes from a script in `tools/`**, none from a download. The people are shaped from MakeHuman's body data, which is public domain (CC0). The README lists the credits.
 - **Two builds from one source.** `dist/stay-on-the-line.html` needs no server. `dist/web/` keeps the data in a second file, because an artifact page may be at most 16 MB and the single file is about 30. Publish both files of `dist/web/` together.
 - **Tests walk, they do not teleport.** The first walk through chapter 1 found a bed blocking the way to the wardrobe. The test that plays badly found two ways to get stuck for ever that a clean run never meets.
 - **If he sees you get into the wardrobe, he takes you.** Before, he stood in front of it for ever.
@@ -63,7 +62,7 @@ Commit at every milestone. Before reporting, rebase onto the branch and run `tes
 
 | Files | What |
 |---|---|
-| `HANDOFF.md` `docs/plan.md` `README.md` | new; the README describes the finished game |
+| `HANDOFF.md` `docs/plan.md` `README.md` | the first two are new; the README was one line and now describes the finished game |
 | `docs/building.md` `docs/assets.md` `docs/handoff.md` `.gitignore` | test helpers explained; the player's double added; now only points here; agent worktrees ignored |
 | `test/play.mjs` `test/play/1.mjs` `test/monkey.mjs` | new: the test that walks through, and the one that plays badly |
 | `test/kit.mjs` | walk, use, face, next |
@@ -88,7 +87,7 @@ Commit at every milestone. Before reporting, rebase onto the branch and run `tes
 
 ## Exact next step
 
-**First, if `git worktree list` still shows agent worktrees**, the three agents (characters, sound, chapter 2) may still be at work there. Merged so far: characters up to `f66c96c`, sound up to `4c63312`,
+**First, if `git worktree list` still shows agent worktrees**, the three agents (characters, sound, chapter 2) may still be at work there. Merged so far: characters up to `f66c96c`, sound up to `6fa9c14`,
 chapter 2 nothing. Cherry-pick what is newer, build, run both tests, push. If that machine is gone, so is everything they did after those commits.
 
 **Then finish the officer.** He is in every chapter, and the tools he proves are what the other people are made with.
@@ -119,6 +118,6 @@ What is wrong with him, in this order:
 4. From inside chapter 1's wardrobe he is a black outline, and the ear he presses to the slats cannot be made out. That moment needs a light on him, in `src/levels/1-flat.js`.
    `node test/play.mjs 1 --shots` takes the pictures: `.shots/1_slats.png` and `.shots/1_ear_to_the_slats.png`.
 
-After that the held and the ear, with one agent on what is left of the sound and one on chapter 2.
+After that the held and the ear. Alongside, one agent on chapter 2 and, once the sound is finished, one on task 4.
 
 Recording a voice line again also needs `apt-get install libttspico-utils rhvoice rhvoice-english`, which `setup.sh` does not do. Not tried in this session.
