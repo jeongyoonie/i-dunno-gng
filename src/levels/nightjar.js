@@ -83,7 +83,7 @@ export function flat94(L, { swing = -1 } = {}) {
 
   // bedroom
   f.wardrobe = L.prop('wardrobe', 4.88, 3.7, { face: 'w', live: true });
-  L.prop('bed', 2.25, 4.95, { yaw: Math.PI }); L.prop('bedside', 3.02, 5.76, { face: 'n' }); L.prop('chest_drawers', 2.7, 2.52, { face: 's' }); L.prop('curtains', 4.05, 6, { y: 0.12, face: 'n', solid: false });
+  L.prop('bed', 2.4, 5.44, { face: 'e' }); L.prop('bedside', 1.6, 4.66, { face: 'e' }); L.prop('chest_drawers', 2.7, 2.52, { face: 's' }); L.prop('curtains', 4.05, 6, { y: 0.12, face: 'n', solid: false });
   L.prop('laundry_basket', 1.75, 2.6); L.prop('picture', 2.7, 2.26, { y: 1.5, face: 's', solid: false });
   clock(L, 5.2, 1.95, 5.3, 'w');
   L.decal('stain_drip_2', 3.6, 1.7, 5.995, 'n');

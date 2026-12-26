@@ -67,7 +67,8 @@ once a frame at most. A scene dies with its level.
 ## Trying it
 
 `node build.mjs --dev`, then a script using `test/kit.mjs` (no GPU here, so time moves only when you say): `h.go(chapter, cp)`, `h.run(secs, 'JS that ends it early')`, `h.put(x,y,z,yawDeg,pitchDeg)`,
-`h.key('KeyQ', true)`, `h.press('KeyE')`, `h.reply(0)`, `h.js(fn)`, `h.shot('name')` → `.shots/name.png`. `window.G` is the game. `python3 test/tile.py sheet name name…` tiles pictures.
+`h.key('KeyQ', true)`, `h.press('KeyE')`, `h.reply(0)`, `h.js(fn)`, `h.shot('name')` → `.shots/name.png`. On foot, with the real controls: `h.walk(x, z)`, `h.use(/label/)`, `h.face(x, y, z)`, `h.next(n)`.
+`test/play/N.mjs` plays chapter N through that way, as `test/play/1.mjs` does: `node test/play.mjs N --shots`. It fails when anything is out of reach, which is how blocked doorways are found. `window.G` is the game. `python3 test/tile.py sheet name name…` tiles pictures.
 **Look at your pictures.** Every room from where the player stands, light on and off, and every scare at the moment it happens. `h.bad` must be empty.
 
 ## What good looks like

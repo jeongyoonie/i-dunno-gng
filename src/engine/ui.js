@@ -101,7 +101,7 @@ export class UI {
   screen(kind, ...kids) {
     this.over.className = 'over' + (kind ? ' on ' + kind : '');
     this.over.replaceChildren(...kids);
-    this.over.querySelector('[autofocus],button:not(.quiet)')?.focus({ preventScroll: true });
+    (this.over.querySelector('[autofocus]') ?? this.over.querySelector('button:not(.quiet)'))?.focus({ preventScroll: true });
   }
   button(text, fn, cls = '') { const b = el('button', cls, text); b.type = 'button'; b.onclick = fn; return b; }
 
