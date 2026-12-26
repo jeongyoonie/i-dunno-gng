@@ -51,7 +51,7 @@ kbd { font: 500 .82em/1 'Plex Mono', monospace; display: inline-block; min-width
 .over button.quiet:hover { background: none; text-decoration: underline; text-underline-offset: 4px; }
 .clock { font: 400 20px/1 'Plex Mono', monospace; color: var(--dim); margin-bottom: 12px; font-variant-numeric: tabular-nums; }
 
-.title { justify-content: flex-end !important; }
+.title { justify-content: safe flex-end !important; }
 .title h1 { font-size: clamp(62px, 17.5vh, 210px); line-height: .84; font-weight: 600; letter-spacing: -.018em; margin-bottom: 8px; }
 .title .sub { font-size: 21px; color: var(--dim); }
 .title .col { display: flex; flex-wrap: wrap; gap: 8px 26px; align-items: center; margin: 18px 0 22px; }
@@ -82,6 +82,10 @@ kbd { font: 500 .82em/1 'Plex Mono', monospace; display: inline-block; min-width
 .ended h2 { font-weight: 500; }
 
 .sheet { justify-content: safe center !important; }
+@media (min-width: 900px) {
+  .over.on.sheet:has(.keys) { display: grid; grid-template-columns: auto auto; justify-content: start !important; align-content: safe center; column-gap: 6vw; }
+  .sheet:has(.keys) > h2, .sheet:has(.keys) > button { grid-column: 1 / -1; justify-self: start; }
+}
 .opts { display: grid; gap: 4px; width: min(460px, 86vw); }
 .opts label { display: flex; justify-content: space-between; align-items: center; gap: 20px; min-height: 40px; border-bottom: 1px solid var(--rule); }
 .opts input[type=range] { width: 200px; accent-color: var(--ink); } .opts input[type=checkbox] { width: 22px; height: 22px; accent-color: var(--ink); }
@@ -97,5 +101,9 @@ kbd { font: 500 .82em/1 'Plex Mono', monospace; display: inline-block; min-width
 #thumbs button { width: 62px; height: 62px; border-radius: 50%; background: #0007; border: 1px solid #fff5; color: #fff; font-size: 15px; text-align: center; touch-action: none; direction: ltr; }
 #thumbs button.on { background: #fff4; } #thumbs .hold { position: fixed; right: 10px; top: 10px; }
 .over.on ~ * { visibility: hidden; }
+.todoBox:has(~ .over.on), .prompt:has(~ .over.on), .dot:has(~ .over.on) { visibility: hidden; }
+#ui:has(.over.on) ~ #thumbs { display: none; }
+#ui:has(~ #thumbs) .rec { right: calc(4vw + 70px); }
+@media (max-height: 480px) { .title h1 { font-size: 14vh; } .title .col { margin: 6px 0; } .title .warn { font-size: 14px; } }
 @media (max-width: 640px) { .calls { gap: 18px; } .calls button { width: 136px; } .paper { padding: 24px 22px; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

@@ -40,7 +40,7 @@ export class UI {
   ask(options, cb) {
     this.replies.replaceChildren(...(options ?? []).map((t, i) => {
       const b = el('button', '', undefined);
-      b.append(el('kbd', '', options.length === 1 ? 'E' : i + 1), el('span', '', t));
+      b.append(el('kbd', '', options.length === 1 && !this.g.input.touch ? 'E' : i + 1), el('span', '', t));
       b.onclick = () => cb(i);
       return b;
     }));
@@ -54,7 +54,7 @@ export class UI {
     const text = !f || this.paper ? '' : typeof f.label === 'function' ? f.label() : f.label ?? 'Use';
     if (text !== this.was) {
       this.was = text;
-      this.prompt.replaceChildren(...(text ? [el('kbd', '', 'E'), el('span', '', text)] : []));
+      this.prompt.replaceChildren(...(text ? [el('kbd', '', g.input.touch ? 'Use' : 'E'), el('span', '', text)] : []));
       this.dot.classList.toggle('on', !!text);
     }
     this.prompt.style.setProperty('--k', f?.hold ? p.press / f.hold : 0);
