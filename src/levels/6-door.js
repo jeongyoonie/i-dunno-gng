@@ -4,6 +4,7 @@ import { Officer } from '../actors/officer.js';
 import { Neighbour } from '../actors/neighbour.js';
 import { corridor9, flat94 } from './nightjar.js';
 import { hero, lift } from './desk.js';
+import { last } from './last.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), W = -0.1, E = 1.3;
 // Who stands where on the ninth floor, and what they told the police.
@@ -17,6 +18,7 @@ export const door = { card: '“Open the door”', clock: '03:16', build };
 
 function build(g, cp) {
   if (cp === 'nfa') return morning(g);
+  if (cp === 'lastcall') return last(g);
   const L = new Level(g), { audio: a, player: p, view: v } = g;
   L.space = 'corridor';
   const nine = corridor9(L, { live: false }), up = lift(L, 1.55, -19.2), f = flat94(L);
