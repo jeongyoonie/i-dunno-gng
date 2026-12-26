@@ -301,7 +301,7 @@ export class Level {
     for (const s of this.solids) if (s.on && test(s)) { const t = slab(s, a, dx, dy, dz); if (t < best) best = t; }
     return best * Math.hypot(dx, dy, dz);
   }
-  sees(a, b) { return this.ray(a, b, s => s.wall || s.y1 - s.y0 > 1.5) === Infinity; }
+  sees(a, b) { return this.ray(a, b, s => !s.body && (s.wall || s.y1 - s.y0 > 1.5)) === Infinity; }
   wallsBetween(a, b) {
     const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z;
     let n = 0;

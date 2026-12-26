@@ -11,7 +11,7 @@ export class Neighbour extends Actor {
   constructor(L, kind, { creep = 0, says = [], scream = true, ...o } = {}) {
     super(L, 'neighbour_' + kind, { clip: 'cover', ...o });
     Object.assign(this, { creep, says: [...says], scream, lit: 0, moved: 0, nextSay: rand(1, 4), chest: new THREE.Vector3() });
-    this.solid = L.solid(0, 0, 0, 0, 0, 0);
+    this.solid = L.solid(0, 0, 0, 0, 0, 0, { body: true });
     this.loops = [this.sound('nb_breath', { loop: true, vol: 0.35, ref: 0.6, roll: 2.2, offset: rand(0, 4) })];
     this.mixer.timeScale = 0;
   }

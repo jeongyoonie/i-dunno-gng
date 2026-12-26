@@ -213,7 +213,10 @@ function build(g, cp) {
     hang(false);
     g.did();
     const o = new Officer(L, { x: 0.6, z: -0.75, face: 's' });
-    f.hallLight.on = true; f.hallLight.kind = 'dying';
+    f.hallLight.on = true; f.hallLight.kind = 'tube';
+    // a second lamp, only for his shadow: it comes into the bedroom before he does
+    Object.assign(v.heroes[0], { intensity: 26, angle: 0.62, penumbra: 0.35 });
+    v.heroes[0].color.set(0xffc98a); v.heroes[0].position.set(0.06, 2.2, 3.5); v.heroes[0].target.position.set(4.6, 0.3, 3.75); v.heroes[0].target.updateMatrixWorld();
     if (!inside) { for (;;) { o.heardAt = p.pos.clone(); o.saw = o.heardT = g.time; if (!o.awake) o.think(o.alert()); yield 0.4; } }
     o.deaf = true;
     a.space('wardrobe');
@@ -241,7 +244,7 @@ function build(g, cp) {
   // ── 6. The other one ──
   function* breathing() {
     g.checkpoint('breathing', cp === 'breathing');
-    f.hallLight.on = false;
+    f.hallLight.on = false; v.heroes[0].intensity = 0;
     const n = new Neighbour(L, 'a', { x: 4.9, z: 3.98, yaw: -Math.PI / 2 - 0.9, scream: false });
     n.busy = true; n.solid.on = false;
     f.hide.range = 2.6; f.hide.stay = () => true;

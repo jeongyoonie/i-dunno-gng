@@ -20,7 +20,7 @@ export class Held extends Actor {
     const { player: p } = this.g, d = flat(this.pos, p.pos), k = this.hears(0.9), here = Math.abs(p.pos.y - this.pos.y) < 1.4;
     this.cool -= dt;
     if (here && d < 9) this.g.scare = Math.max(this.g.scare, (this.state === 'hunt' ? 0.75 : 0.3) * (1 - d / 10));
-    if (this.state === 'down' || this.state === 'hurt') return;
+    if (/down|hurt|fall/.test(this.state)) return;
     if (here && (k >= 1 || (d < 0.7 && !p.hidden))) {
       this.heardAt = { x: p.pos.x, z: p.pos.z }; this.heardT = this.g.time;
       if (this.state !== 'hunt') this.think(this.hunt());
@@ -64,7 +64,7 @@ export class Held extends Actor {
   }
 
   struck() {
-    if (this.dead) return;
+    if (this.dead || this.state === 'fall') return;
     this.queue = false;
     this.g.audio.any('held_hurt', 2, { at: this.headAt, vol: 0.9 });
     if (this.state === 'down') { this.finish(); return; }
@@ -74,7 +74,7 @@ export class Held extends Actor {
   *stagger() { this.state = 'hurt'; this.halt(); yield this.play('hit', { once: true, fade: 0 }); this.heardAt = { ...this.g.player.pos }; this.heardT = this.g.time; yield* this.hunt(); }
 
   *drop() {
-    this.state = 'hurt';
+    this.state = 'fall';
     this.halt();
     this.tune.set({ rate: 0.7, vol: 0.5, t: 2 });
     yield this.play('fall', { once: true, fade: 0.05 });
@@ -84,7 +84,7 @@ export class Held extends Actor {
     const crawl = this.sound('held_crawl', { loop: true, vol: 0.5 });
     yield rand(9, 14);
     crawl.stop(0.2);
-    this.state = 'hurt'; this.hp = 2;
+    this.state = 'fall'; this.hp = 2;
     yield this.play('getup', { once: true });
     this.heardAt = { ...this.g.player.pos }; this.heardT = this.g.time;
     yield* this.hunt();

@@ -211,7 +211,7 @@ export class Player {
     fl.target.updateMatrixWorld();
     const near = Math.min(6, g.level.ray(cam.position, tmp.copy(cam.position).addScaledVector(want, 6)));
     this.near = lerp(this.near ?? 3, near, ease(6, dt));                 // an eye, or a cheap lens, stopping down
-    const on = this.light && this.hasPhone && !g.phone.dead && !(g.shot && g.shot.dark), k = on ? (1 - this.covered) * g.lightHealth * clamp(0.2 + this.near * 0.27, 0.24, 1) : 0;
+    const on = this.light && this.hasPhone && !g.phone.dead && !(g.shot && g.shot.dark), k = on ? (1 - this.covered) * g.lightHealth * clamp(0.06 + this.near * this.near * 0.1, 0.13, 1) : 0;
     fl.intensity = 46 * k;
     U.flPos.value.copy(fl.position); U.flDir.value.copy(this.beam); U.flCos.value = Math.cos(fl.angle); U.flOn.value = k;
   }

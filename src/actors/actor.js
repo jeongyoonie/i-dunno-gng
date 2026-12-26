@@ -7,6 +7,12 @@ export const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 export const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const tmp = new THREE.Vector3();
 
+/** Does the straight line p→q go through this doorway? */
+function through(d, p, q) {
+  const [a, b] = d.face === 'n' || d.face === 's' ? ['z', 'x'] : ['x', 'z'], s = p[a] - d[a], t = q[a] - d[a];
+  return s * t < 0 && Math.abs(p[b] + (q[b] - p[b]) * s / (s - t) - d[b]) < d.w / 2 + 0.2;
+}
+
 /** Anybody who is not you. Put on the level with L; removed with it. */
 export class Actor {
   /** fps: step the body like a tape with frames missing. */
@@ -73,7 +79,7 @@ export class Actor {
     while (r.pts.length > 1 && flat(p, q) < 0.2) { r.pts.shift(); [q] = r.pts; }
     const dx = q.x - p.x, dz = q.z - p.z, l = Math.hypot(dx, dz);
     if (l < 0.05) { r.done = true; this.route = null; return; }
-    for (const d of this.L.doors) if (d.solid.on && Math.hypot(d.x - p.x, d.z - p.z) < 1 && (d.x - p.x) * dx + (d.z - p.z) * dz > 0 && Math.abs(d.y - p.y) < 1) { this.door?.(d); if (d.want < 1) d.set(1); if (d.solid.on) return; }
+    for (const d of this.L.doors) if (d.solid.on && Math.abs(d.y - p.y) < 1 && Math.hypot(d.x - p.x, d.z - p.z) < 1 && through(d, p, q)) { this.door?.(d); if (d.want < 1) d.set(1); if (d.solid.on) return; }
     this.toYaw = Math.atan2(dx, dz);
     const off = Math.abs(wrap(this.toYaw - this.yaw)), k = Math.min(l, r.speed * dt * Math.max(0.12, 1 - off / 1.6));
     p.x += dx / l * k; p.z += dz / l * k;

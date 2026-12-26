@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { View, U } from './render.js';
 import { Input } from './input.js';
 import { Audio } from './audio.js';
-import { UI } from './ui.js';
+import { UI, mmss } from './ui.js';
 import { Phone } from './phone.js';
 import { json } from './pack.js';
 import { LINES, SPEAKERS, TASKS } from '../story/lines.js';
@@ -150,7 +150,7 @@ export class Game {
 
   // ── Chapters, checkpoints, ends ────────────────────────────────────────────
   async goto(n, cp = 'start') {
-    this.over = true;
+    this.over = true; this.dying = false;
     this.input.enabled = false;
     this.view.fx.fade = 1;
     this.audio.silence(0.4);
@@ -226,6 +226,24 @@ export class Game {
     const s = this.save;
     Object.assign(this, { name: s.name, stats: { ...freshStats(), ...s.stats }, flags: { ...s.flags } });
     return this.goto(s.chapter, s.cp);
+  }
+
+  /** The end. id: 'unit31' | 'nfa' | 'stay' | 'caller'. by: who ended the call. */
+  finish(id, by) {
+    const s = this.stats, n = k => String(s[k]);
+    if (!this.endings.includes(id)) this.endings.push(id);
+    this.save = null;
+    this.persist();
+    this.over = true;
+    this.input.enabled = false;
+    this.input.unlock();
+    this.view.fx.fade = 1;
+    this.ui.clear();
+    this.ui.review([
+      ['Handler', this.name], ['Time to answer', `${s.answer.toFixed(1)} s`], ['Calls declined first', n('declined')], ['Call length', mmss(s.time)],
+      ['Times placed on hold', s.holds ? `${s.holds}, for ${mmss(s.held)}` : '0'], ['Disconnections', n('deaths')], ['Units stood down', `${s.units} of 3`],
+      ['Instructions followed', `${s.obeyed} of ${s.asked}`], ['Times you looked behind you', n('turns')], ['Times there was somebody there', n('turnsSomebody')], ['Call ended by', by],
+    ], () => this.quit());
   }
 
   /** The line goes dead. scene: what is seen before it does. */

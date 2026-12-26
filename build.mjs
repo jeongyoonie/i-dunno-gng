@@ -13,7 +13,7 @@ const head = Buffer.from(JSON.stringify(index)), len = Buffer.alloc(4);
 len.writeUInt32LE(head.length);
 const pack = Buffer.concat([len, head, ...parts]);
 
-const js = (await build({ entryPoints: [at('src/main.js')], bundle: true, format: 'esm', minify: !process.argv.includes('--dev'), target: 'es2022', write: false, logLevel: 'warning' })).outputFiles[0].text.replaceAll('</script', '<\\/script');
+const js = (await build({ entryPoints: [at('src/main.js')], bundle: true, format: 'esm', minify: !process.argv.includes('--dev'), target: 'es2022', define: { DEV: String(process.argv.includes('--dev')) }, write: false, logLevel: 'warning' })).outputFiles[0].text.replaceAll('</script', '<\\/script');
 const css = [['Barlow', 'barlow-semi-condensed', [400, 500, 600]], ['Plex Mono', 'ibm-plex-mono', [400, 500]]].flatMap(([name, f, ws]) => ws.map(w => `@font-face{font-family:'${name}';font-weight:${w};src:url(data:font/woff2;base64,${font(f, w)}) format('woff2')}`)).join('') + readFileSync(at('src/style.css'), 'utf8');
 const page = packTag => { const v = { BYTES: pack.length, ABOUT, CSS: css, JS: js, PACK: packTag }; return readFileSync(at('src/index.html'), 'utf8').replace(/%(BYTES|ABOUT|CSS|JS|PACK)%/g, (_, k) => v[k]); };
 

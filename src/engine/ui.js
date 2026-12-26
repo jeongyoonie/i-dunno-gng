@@ -1,9 +1,9 @@
-import { NOTES, SPEAKERS } from '../story/lines.js';
+import { NOTES } from '../story/lines.js';
 
 // Subtitles the British way: black boxes, and a colour for each voice.
 const INK = { OPERATOR: 'y', WOMAN: 'c', LEAH: 'c', 'RECORDED MESSAGE': 'g', NEIGHBOUR: 'g', CONTROL: 'g' };
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
-const mmss = s => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+export const mmss = s => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const times = n => (n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`);
 
 export class UI {
@@ -187,5 +187,3 @@ export class UI {
     this.screen('sheet review', el('h2', '', 'Call review'), t, this.button('Close the call', back));
   }
 }
-
-export { SPEAKERS, mmss, times };
