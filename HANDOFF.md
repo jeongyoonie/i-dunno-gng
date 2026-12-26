@@ -3,9 +3,7 @@
 Branch `claude/brave-feynman-tr4oi8`; everything finished is pushed there. Spec `docs/design.md`, tasks `docs/plan.md`, how to build a chapter `docs/building.md`.
 Older notes (decisions, failed attempts): `git show 24937da:HANDOFF.md`.
 
-**Done**
-- Engine, build, test kit, sound and voice files. Chapters 1, 2 and 3: `node test/play.mjs 1 2 3` passes, random play (`test/monkey.mjs`) passed.
-- Officer, held, neighbours, both units, the player's double, first-person hands: built and in the game.
+**The game is finished: six chapters, four endings.** `node test/play.mjs` plays all four from the first ring (21 to 27 minutes each, by a player that never hesitates); random play passes on every checkpoint of every chapter.
 
 ## Chapter 4
 
@@ -14,7 +12,7 @@ Older notes (decisions, failed attempts): `git show 24937da:HANDOFF.md`.
 
 ## Chapters 5 and 6 (task 7)
 
-- Chapter 5 plays from the first frame to the lift.
+- Chapter 5 is finished: `node test/play.mjs 5 --units=0|1|3`, random play seeds 1 to 4. Every scene looked at. Busiest view 153 draw calls, 220 000 triangles (all fourteen in the queue). One loud scare: every phone at once, after the log.
 - Chapter 6, `src/levels/6-door.js`, is finished: lift, ten neighbours, the flat, the three ways out, and the endings `unit31` and `nfa`
   (checkpoint `nfa`, also where hanging up on the last call leads). `node test/play.mjs 6 --ending=unit31|nfa` plays them; random play passes
   with seeds 1 to 4; standing still for minutes gets nobody stuck. Every scene looked at, light on and off.
@@ -22,7 +20,7 @@ Older notes (decisions, failed attempts): `git show 24937da:HANDOFF.md`.
 - Nothing is drawn of the flat until you are near its door (`home.visible`). `reach()` lifts the officer's right arm to a point.
 - The tape look follows the grain: `fx.grain` near 0 takes the scan lines and dark corners away (`render.js`).
 - While `g.onHang` is set the screen says "H Hold to hang up"; on touch it is a thumb button.
-- Nobody has heard any of it, played it by touch, or with a real locked pointer.
+- By touch: the flat and the last call, on three emulated phones. With a real pause: the flat and three moments of the last call.
 
 ### The last call (`src/levels/last.js`, checkpoint `lastcall`)
 
@@ -38,17 +36,17 @@ Older notes (decisions, failed attempts): `git show 24937da:HANDOFF.md`.
   - 2: on the second lap of the stairs, when they know it is a loop. From there every lap has something wrong, then the dark comes up. On the fifth floor, when the first of the held is down: from there the minutes on the phone run, and he comes.
   - 3: among the garages, when crouching works. The one without music is in garage 12, and the door comes down.
   - 4: in the bays, at the second unit, because he was only ever on camera 5. **Fixed:** out of the booth, its light is on behind you and he stands at its window; look away and he is gone. He also attends the second and third stranglings.
-- Random play on chapters 1 to 4 again after the engine changes: passes.
-- Not started: chapters 5 and 6 in the fear pass, all four endings from the first ring, README, final build, private artifact.
+  - 5: in the queue, about number eight, when they know that walking is safe. **Fixed:** he knocks at the door behind, every head turns to look past you, and he is the last in the line. Look away and it is shorter, and he is nearer. Touch him and he has you; at number one they are all gone. On the call nothing can hurt them: they have to say what was said to them in chapters 1 and 2.
+  - 6: at the third neighbour, when they see that they only talk. From there it is dark behind, they come along, and they stand in the doorway of 94. In the last call, once they see that nobody touches them; he begs from there on, and staying is the ending.
+- README: done.
 
 ## Leftovers
 
 - Dark stripes on the phone hand's fingertips in the underpass, visible only when enlarged.
-- Busiest views, in draw calls (the plan's limit is 220; half of them are shadows): chapter 1 229; chapter 2 304 in flat 52, 289 in the fifth-floor corridor; chapter 3 240; chapter 4 259. At most 217 000 triangles (limit 200 000). Middle of all views: 35 to 169 calls.
-- Checked on emulated phones only (Pixel 7, iPhone SE, chapter 1): touch. Checked in real time, once, chapter 1: the double-click file.
-- Never checked by anybody: the sound by ear, a real graphics card, a real phone.
+- Busiest views, in draw calls (the plan's limit is 220; half of them are shadows): chapter 1 229; chapter 2 304 in flat 52, 289 in the fifth-floor corridor; chapter 3 240; chapter 4 259; chapter 6 251 in the flat. At most 220 000 triangles (limit 200 000). Middle of all views: 35 to 169 calls.
+- Checked on emulated phones only (Pixel 7, iPhone SE, chapters 1 and 6): touch. Checked in real time, once, chapter 1: the double-click file.
+- Never checked by anybody: the sound by ear, a real graphics card, a real phone, how long a person takes (the README's "about an hour" is a guess), whether a person is frightened.
 
 ## Exact next steps
 
-1. `npm ci && node build.mjs --dev`.
-2. Finish whatever is marked unfinished above, in that order: chapter 4, task 7, task 8.
+Nothing is left of `docs/plan.md`. The one thing worth doing next: play it once with headphones, on a computer with a graphics card, and write down where it is too loud, too quiet or too slow.

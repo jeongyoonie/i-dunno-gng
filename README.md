@@ -1,7 +1,5 @@
 # Stay on the line
 
-**Unfinished:** three of six chapters are complete so far, and the rest of this page describes the finished game. See [HANDOFF.md](HANDOFF.md) (spoilers).
-
 A first-person horror story for the browser. About an hour, best in one sitting, with headphones, in the dark.
 
 03:06. Your phone rings. A calm voice asks which emergency service you require. You did not ring anybody. It knows your address, it says there is
@@ -49,6 +47,7 @@ Slow machine: Options → Picture → Fast (240).
     node build.mjs --dev          # also builds a test room as chapter 0
     node test/play.mjs            # plays the whole game on foot, once for each ending
     node test/play.mjs 2 --shots  # plays chapter 2 and leaves pictures in .shots/
+    node test/play.mjs 6 --ending=nfa  # plays the last chapter to one ending: unit31, nfa, stay or caller
     node test/monkey.mjs          # starts every checkpoint and leans on the keyboard
 
 The tests drive the built game in headless Chromium and need Playwright.
