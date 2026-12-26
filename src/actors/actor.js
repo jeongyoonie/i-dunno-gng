@@ -52,8 +52,10 @@ export class Actor {
 
   /** Walk to {x, z}. target may move. Returns a condition: arrived, or no way there. */
   go(target, { speed = 1, near = 0.15, clip = 'walk', rate = 1, ok, straight = false } = {}) {
-    const r = this.route = { target, speed, near, ok, straight, pts: null, at: -1, done: false };
-    if (clip) this.play(clip, { rate });
+    const c = this.c.clips[clip], pace = c?.userData?.speed;          // how fast the clip itself walks: move() keeps to it, so the feet hold the floor
+    const r = this.route = { target, speed, near, ok, straight, clip, pace, pts: null, at: -1, done: false };
+    if (pace) this.stride = c.duration * pace / 2;
+    if (clip) this.play(clip, { rate: pace ? speed / pace : rate });
     return () => r.done;
   }
   halt() { if (this.route) this.route.done = true; this.route = null; }
@@ -83,6 +85,7 @@ export class Actor {
     this.toYaw = Math.atan2(dx, dz);
     const off = Math.abs(wrap(this.toYaw - this.yaw)), k = Math.min(l, r.speed * dt * Math.max(0.12, 1 - off / 1.6));
     p.x += dx / l * k; p.z += dz / l * k;
+    if (r.pace && this.clip === r.clip) this.act.setEffectiveTimeScale(k / dt / r.pace);
     const f = this.L.groundAt(p.x, p.z, p.y);
     if (f) p.y += (f.y - p.y) * Math.min(1, dt * 12);
     this.walked += k;

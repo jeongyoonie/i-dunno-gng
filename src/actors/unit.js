@@ -74,7 +74,7 @@ export class Unit extends Actor {
     const { g } = this, { player: p } = g;
     this.says('u_there');
     let lost = 0;
-    const got = this.go(p.pos, { speed: 3.1, near: 0.95 });
+    const got = this.go(p.pos, { speed: 3.1, near: 0.95, clip: 'run' });
     for (;;) {
       yield;
       lost = this.L.sees(this.headAt, p.eye) && !p.hidden ? 0 : lost + g.dt;
