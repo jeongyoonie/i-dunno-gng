@@ -47,7 +47,7 @@ export class UI {
   }
 
   update(dt) {
-    const { g } = this, p = g.player, f = g.over ? null : p?.focus;
+    const { g } = this, p = g.player, f = g.over ? null : p?.grip ?? p?.focus;       // grip: {label, k} while your hands are busy
     for (const s of this.subs) if ((s.t -= dt) <= 0) s.p.remove();
     this.subs = this.subs.filter(s => s.t > 0);
     for (const [k, t] of [['msg', 'msgT'], ['todoBox', 'todoT'], ['rec', 'recT']]) if (this[t] > 0 && (this[t] -= dt) <= 0) this[k].classList.remove('on');
@@ -57,7 +57,7 @@ export class UI {
       this.prompt.replaceChildren(...(text ? [el('kbd', '', g.input.touch ? 'Use' : 'E'), el('span', '', text)] : []));
       this.dot.classList.toggle('on', !!text);
     }
-    this.prompt.style.setProperty('--k', f?.hold ? p.press / f.hold : 0);
+    this.prompt.style.setProperty('--k', f?.k ?? (f?.hold ? p.press / f.hold : 0));
     const air = p?.holding || p?.tired > 0;
     this.lung.classList.toggle('on', !!air && !g.over);
     if (air) this.lung.style.setProperty('--k', p.breath);

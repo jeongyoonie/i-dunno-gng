@@ -25,7 +25,7 @@ export class Player {
   reset() {
     Object.assign(this, {
       yaw: 0, pitch: 0, height: EYE, crouch: false, stamina: 1, health: 1, light: false, hasPhone: true, hammer: false, cord: false, swing: 0, frozen: false, look: true,
-      hidden: null, breath: 1, holding: false, covered: 0, loud: 0, walked: 0, bob: 0, foot: 0, tired: 0, echo: 0, moving: false, still: 0, focus: null, speed: 1, strain: 0, pulling: false, kick: new THREE.Vector3(), lean: 0, shake: 0, aim: null, turned: 0, lastYaw: 0,
+      hidden: null, breath: 1, holding: false, covered: 0, loud: 0, walked: 0, bob: 0, foot: 0, tired: 0, echo: 0, moving: false, still: 0, focus: null, speed: 1, strain: 0, pulling: false, kick: new THREE.Vector3(), lean: 0, shake: 0, aim: null, grip: null, stoop: null, turned: 0, lastYaw: 0,
     });
     this.vel.set(0, 0, 0);
   }
@@ -146,7 +146,7 @@ export class Player {
       this.noise(CARRY[mode] * (this.surf === 'carpet' ? 0.6 : 1) * (this.holding ? 0.5 : 1));
     } else if (was && this.echo) this.after();
     this.mode = mode;
-    this.eye.set(p.x, p.y + (this.height = lerp(this.height, this.crouch ? LOW : EYE, ease(9, dt))), p.z);
+    this.eye.set(p.x, p.y + (this.height = lerp(this.height, this.stoop ?? (this.crouch ? LOW : EYE), ease(9, dt))), p.z);
   }
 
   step(mode, at, vol = 1) {
@@ -251,10 +251,11 @@ export class Player {
     }
     if (best !== this.focus) { this.focus = best; this.press = 0; }
     if (!best) return;
+    const on = how => g.input[how]('use') || (best.swing && g.input[how]('swing'));       // swing: the mouse button does it too
     if (best.hold) {
-      this.press = g.input.held('use') ? this.press + g.dt : Math.max(0, this.press - g.dt * 2);
+      this.press = on('held') ? this.press + g.dt : Math.max(0, this.press - g.dt * 2);
       if (this.press >= best.hold) { this.press = 0; this.fire(best); }
-    } else if (g.input.hit('use')) this.fire(best);
+    } else if (on('hit')) this.fire(best);
   }
 
   fire(u) {

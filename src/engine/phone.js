@@ -9,7 +9,7 @@ export class Phone {
     this.x = c.getContext('2d');
     this.tex = new THREE.CanvasTexture(c);
     this.tex.colorSpace = THREE.SRGBColorSpace;
-    Object.assign(this, { clock: null, task: '', eta: null, signal: 4, dead: false, t: 1, calling: true });
+    Object.assign(this, { clock: null, task: '', eta: null, unit: 'UNIT 31', signal: 4, dead: false, t: 1, calling: true });
   }
 
   mount(mesh) {
@@ -38,7 +38,7 @@ export class Phone {
       if (this.eta !== null) {
         const hot = typeof this.eta === 'number' && this.eta < 1, on = !hot || Math.floor(g.time * 2) % 2;
         x.fillStyle = on ? '#e4f03a' : '#5c6118'; x.fillRect(12, 172, W - 24, 104);
-        x.fillStyle = '#11140a'; F(600, 30); x.fillText('UNIT 31', W / 2, 208); F(600, 52); x.fillText(this.etaText, W / 2, 260);
+        x.fillStyle = '#11140a'; F(600, 30); x.fillText(this.unit, W / 2, 208); F(600, 52); x.fillText(this.etaText, W / 2, 260);
       }
       x.fillStyle = '#c4d0cf'; F(500, 30);
       let line = '', y = 330;

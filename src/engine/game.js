@@ -76,12 +76,12 @@ export class Game {
   // ── The line ───────────────────────────────────────────────────────────────
   /**
    * Speak a line from lines.js. Without `at` it is on the phone, in turn. With `at` ({x,y,z}, live) somebody in the world says it.
-   * Returns a condition: `yield g.say('op_1_good')` waits for the end; plain `g.say(...)` does not. cut: talk over whatever is being said.
+   * Returns a condition: `yield g.say('op_1_good')` waits for the end; plain `g.say(...)` does not. cut: talk over whatever is being said. as: the name on the caption.
    */
-  say(id, { at, vol = 1, cut = false, bus, pan, gap = 0.28, lp, caption = true, rate = 1 } = {}) {
+  say(id, { at, vol = 1, cut = false, bus, pan, gap = 0.28, lp, caption = true, rate = 1, as } = {}) {
     const [who, text, o = {}] = LINES[id], dur = (this.durations[id] ?? 0.9 + text.length * 0.058) / rate;
     if (cut) this.hush();
-    const head = ['close', 'true'].includes(o.tone), start = at ? this.time : Math.max(this.time, this.freeAt), l = { id, who, text, dur, at, vol, start, end: start + dur, bus: bus ?? (at ? 'voice' : head ? 'head' : 'phone'), pan, lp, rate, caption, phone: !at };
+    const head = ['close', 'true'].includes(o.tone), start = at ? this.time : Math.max(this.time, this.freeAt), l = { id, who, text, dur, at, vol, start, end: start + dur, bus: bus ?? (at ? 'voice' : head ? 'head' : 'phone'), pan, lp, rate, caption, as, phone: !at };
     if (!at) this.freeAt = l.end + gap;
     this.lines.push(l);
     const wait = () => this.time >= l.end;
@@ -103,7 +103,7 @@ export class Game {
         l.on = true;
         if (l.phone && this.phone.dead && l.bus === 'phone') { l.mute = true; continue; }
         l.snd = this.audio.play(l.id, { at: l.at, vol: l.vol, bus: l.bus, pan: l.pan, rate: l.rate, ref: 1.8, lp: l.lp });
-        if (l.caption) this.ui.say(l.who === 'le' && this.flags.leah ? 'LEAH' : l.who === 'op' && this.flags.slip ? this.name.toUpperCase() : l.id.startsWith('of_') ? (l.who === 'op' ? 'OPERATOR' : 'OFFICER') : SPEAKERS[l.who], l.text, l.dur + 0.5);
+        if (l.caption) this.ui.say(l.as ? l.as : l.who === 'le' && this.flags.leah ? 'LEAH' : l.who === 'op' && this.flags.slip ? this.name.toUpperCase() : l.id.startsWith('of_') ? (l.who === 'op' ? 'OPERATOR' : 'OFFICER') : SPEAKERS[l.who], l.text, l.dur + 0.5);
       }
       if (l.bus === 'phone' && !l.mute) { this.opTalking = true; this.lipsync = l.who === 'op'; }
     }
@@ -168,7 +168,7 @@ export class Game {
     v.heroes.forEach(h => { Object.assign(h, { intensity: 0, decay: 1.6, distance: 30 }); });
     v.fl.distance = 26;
     v.scene.fog.color.set(0); v.scene.fog.density = 0.02; v.scene.background.set(0); v.sky.intensity = 0.05; v.sky.color.set(0x8090a0);
-    Object.assign(this.phone, { dead: false, eta: null, signal: 4, task: '' });
+    Object.assign(this.phone, { dead: false, eta: null, unit: 'UNIT 31', signal: 4, task: '' });
     U.shift.value = U.drift.value = 0;
     this.audio.muffle(20000, 0.01);
     this.player.reset();

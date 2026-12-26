@@ -97,6 +97,8 @@ void main(){
   gl_FragColor=vec4(mix(c,fadeC,fade),1.);
 }`;
 
+const FEED = [new THREE.Vector3(), new THREE.Vector3()];
+
 export class View {
   constructor(canvas) {
     const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
@@ -210,13 +212,24 @@ export class View {
     this.draw(this.tape, null);
   }
 
-  // A security camera's picture, into a small target. The caller decides how often.
-  feed(cam, target) {
-    const { r, dust } = this;
-    dust.visible = false;
+  /**
+   * A security camera's picture, into a small target (half floats: it is linear and dark). The caller decides how often.
+   * It sees in the dark by a lamp of its own, so hi-vis tape shines back at it. It does not see your hands, and it makes do with the shadows of the last frame.
+   */
+  feed(cam, target, dark = 0.8) {
+    const { r, dust, sky, scene: { fog } } = this, hands = this.cam.children.filter(o => !o.isLight && o.visible), was = [sky.intensity, fog.density, U.flCos.value, U.flOn.value];
+    const [at, dir] = FEED;
+    at.copy(U.flPos.value); dir.copy(U.flDir.value);
+    dust.visible = false; hands.forEach(o => { o.visible = false; });
+    sky.intensity = dark; fog.density *= 0.5;
+    U.flPos.value.setFromMatrixPosition(cam.matrixWorld); cam.getWorldDirection(U.flDir.value); U.flCos.value = 0.3; U.flOn.value = 0.6;
+    r.shadowMap.autoUpdate = false;
     r.setRenderTarget(target);
     r.render(this.scene, cam);
-    dust.visible = true;
+    r.shadowMap.autoUpdate = true;
+    U.flPos.value.copy(at); U.flDir.value.copy(dir);
+    [sky.intensity, fog.density, U.flCos.value, U.flOn.value] = was;
+    dust.visible = true; hands.forEach(o => { o.visible = true; });
   }
 }
 
