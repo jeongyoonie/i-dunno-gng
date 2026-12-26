@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Actor, rand, flat } from './actor.js';
 
 const GRACE = 2;     // seconds of light before the hands come down
+const side = new THREE.Vector3(), tmp = new THREE.Vector3();
 
 /**
  * The neighbours. kind: 'a' ears, 'b' eyes, 'c' mouth. They never move while you look.
@@ -23,6 +24,9 @@ export class Neighbour extends Actor {
     const s = this.solid, r = 0.17;
     Object.assign(s, { x0: this.pos.x - r, x1: this.pos.x + r, z0: this.pos.z - r, z1: this.pos.z + r, y0: this.pos.y, y1: this.pos.y + 1.7 });
     if (g.over || this.busy) return;
+    // behind a wall they are not drawn. Half a metre to either side counts, or they would come round a corner in one piece
+    const sx = (p.pos.z - this.pos.z) / d / 2, sz = (this.pos.x - p.pos.x) / d / 2, near = d < 1.5 || [0, 1, -1].some(k => L.sees(p.eye, side.copy(this.chest).add(tmp.set(sx * k, 0, sz * k))));
+    for (const m of this.c.meshes ?? []) m.visible = near;
     const seen = d < 14 && (L.seen(this.headAt) || L.seen(this.chest));
     if (d < 6 && seen) g.scare = Math.max(g.scare, 0.35 * (1 - d / 7));
     // light on the face

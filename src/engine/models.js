@@ -68,6 +68,8 @@ export async function loadChars(names) {
   await Promise.all(names.filter(n => !chars[n] && has(`char/${n}.glb`)).map(async n => { chars[n] = await parse(`char/${n}.glb`); }));
 }
 
+const REACH = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 1.9);       // as far as a body gets from where it stands, whatever it is doing: nobody is drawn for a light that cannot see them
+
 /** {obj, clips, morph(name, v), bone(name)} */
 export function char(name) {
   const src = chars[name];
@@ -83,7 +85,7 @@ export function char(name) {
     if (!m.isMesh) return;
     meshes.push(m);
     m.castShadow = m.receiveShadow = true;
-    m.frustumCulled = false;
+    m.boundingSphere = REACH;
     if (m.material.name.startsWith('reflective') && !m.material.userData.done) { reflective(m.material); m.material.userData.done = true; }
   });
   return {
