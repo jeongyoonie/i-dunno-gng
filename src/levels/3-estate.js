@@ -118,8 +118,9 @@ function build(g, cp) {
   const grille = L.solid(-1.6, 0, BANK - 0.36, 1.6, 2.4, BANK - 0.24, { clear: true }), chain = links(L, 0, 1.08, BANK - 0.22);
   const ajar = k => { leaves.forEach((q, i) => { q.rotation.y = (i ? -1 : 1) * k * 1.6; }); grille.on = k < 0.5; };
   ajar(0);
+  for (const x of [-0.75, 0.75]) L.prop('bollard', x, OUT - 0.7);      // not in with the tunnel: whatever throws a shadow there makes its ceiling throw one
   part(-2, OUT, 2, BANK, () => {
-    L.room({ x0: -1.6, z0: OUT, x1: 1.6, z1: BANK - 0.7, h: 2.5, wall: 'tile_white', floor: 'concrete_floor', ceil: 'concrete', skirt: null, sides: 'ew', surf: 'wet' });
+    L.room({ x0: -1.6, z0: OUT, x1: 1.6, z1: BANK - 0.7, h: 2.5, wall: 'tile_white', floor: 'concrete', ceil: 'concrete', skirt: null, sides: 'ew', surf: 'wet' });
     L.decal('graffiti_rang', 1.6, 1.35, -83, 'w', { w: 2, h: 1 }); L.decal('grime_edge', -1.6, 0.25, -78, 'e', { w: 8 }); L.decal('grime_edge', 1.6, 0.25, -92, 'w', { w: 8 });
     L.decal('stain_drip_2', -1.6, 1.6, -88, 'e'); L.decal('hand_prints', -1.6, 1.3, -97, 'e');
     for (const [x, z] of [[0.5, -77], [-0.6, -87.4], [0.4, -95.8], [-0.3, -104]]) L.decal('puddle', x, 0, z, 'u', { w: 1.8, h: 1.5 });
@@ -152,8 +153,8 @@ function build(g, cp) {
     L.box('wood_dark', 26.2, 0.78, -69.85, 27.7, 0.86, -69.25); for (const x of [26.24, 27.6]) L.box('wood_dark', x, 0, -69.35, x + 0.07, 0.78, -69.28);
     L.prop('toolbox', 26.5, -69.55, { y: 0.86, yaw: 0.2, solid: false });
   });
-  // the shade under the handle is spread over the whole back of the door: a black star, once you are shut in
-  lids[0].panel.traverse(m => { const c = m.material?.map && m.geometry.attributes.color; if (c) { for (let i = 0; i < c.count; i++) { const k = Math.max(0.6, c.getX(i)); c.setXYZ(i, k, k, k); } c.needsUpdate = true; } });
+  // the hollow for the handle comes through the back of the model and throws a black star on it
+  lids[0].panel.traverse(m => { const { position: at, color: c } = m.geometry?.attributes ?? {}; if (at?.count === 4) { for (let i = 0; i < 4; i++) { at.setZ(i, -0.1); c.setXYZ(i, 0.75, 0.75, 0.75); } at.needsUpdate = c.needsUpdate = true; } });
   const twelve = lids.find(q => q.n === 12);
   const over12 = L.light({ x: G12.x, y: 2, z: N_ROW + 0.75, color: 0xffc58a, i: 8, d: 10, mesh: L.prop('bulkhead_light', G12.x + 0.7, N_ROW + 0.3, { y: 2.27, face: 's', solid: false }).parts.lamp });
   haze(G12.x + 0.7, 2.27, N_ROW + 0.45, 2.6, 0xffc58a, 1.1, over12); haze(G12.x + 0.3, 1.8, N_ROW + 0.7, 10, 0xffc58a, 0.24, over12);
@@ -165,9 +166,11 @@ function build(g, cp) {
   twelve.panel.attach(L.decal('notice_a', G12.x - 0.5, 1.2, N_ROW - 0.07, 'n', { w: 0.3, h: 0.42 }));      // on the inside of the door: you see it once you are shut in
 
   // ── The underpass, inside: a tube every five metres, and a blue light where it comes out ──
-  const tubes = TUBES.map(z => strip(L, 0, 2.5, z, { along: 'x', i: 1.3, d: 5, on: false }));
-  const prints = steps(0, 9, 1).map(() => { const q = L.decal('footprints_wet', 0, 0, -75, 'u'); q.visible = false; return q; });
-  const blue = L.light({ x: 0, y: 1.6, z: OUT - 1.4, color: 0x3d6bff, i: 0, d: 13 }), help = haze(0, 1.6, OUT - 1, 6, 0x3d6bff, 1.6, { k: 0 });
+  let tubes;
+  const rack = L.part(() => { tubes = TUBES.map(z => strip(L, 0, 2.5, z, { along: 'x', i: 0.7, d: 5, on: false })); });
+  const prints = steps(0, 14, 1).map(() => { const q = L.decal('footprints_wet', 0, 0, -75, 'u', { w: 0.52, h: 2.4 }); q.visible = false; return q; }), soaked = prints[0].material.clone();
+  soaked.color.setScalar(0); soaked.roughness = 0.32; prints.forEach(q => { q.material = soaked; });
+  const blue = L.light({ x: 0, y: 1.6, z: OUT - 2.4, color: 0x3d6bff, i: 0, d: 14 }), help = haze(0, 1.6, OUT - 1, 6, 0x3d6bff, 1.6, { k: 0 });
 
   // Lamps. From each you can make out the next
   const yard = [post(-3, -7, E, { kind: 'dying' }), post(3, -19.5, -E)];
@@ -281,7 +284,7 @@ function build(g, cp) {
     // the loud one
     jammed = true;
     a.play('door_slam', { at, vol: 1.7, ref: 5 }); a.play('shutter', { at, vol: 1.5, ref: 5, rate: 1.2 }); g.sting('sub_drop', 0.8);
-    g.quake = 0.45; g.tween(g, 'quake', 0, 1.6); v.fx.glitch = 0.9; g.lightHealth = 0; g.scare = 1;
+    g.quake = 0.45; g.tween(g, 'quake', 0, 1.6); v.fx.glitch = 0.9; g.lightHealth = 0; g.fear = 1;
     yield 0.8;
     // nobody can see out
     for (const q of lids) if (q !== twelve) q.k = 1;
@@ -364,13 +367,14 @@ function build(g, cp) {
   // Somebody gets up, next to you
   function* standing() {
     yield 1.3;
-    p.echo = 2;
+    p.echo = 0;                                  // the one step too many is his now
     him.side = p.pos.x > 0.35 ? -1 : p.pos.x < -0.35 ? 1 : -1;
     a.play('of_coat', { at: him.headAt, vol: 0.9 });
     him.breath = a.play('of_breath', { at: him.headAt, loop: true, vol: 0.5, ref: 0.6, fade: 4 });
     yield g.tween(him, 'up', 1, 3.4);
+    g.phone.eta = 0;
     yield 1.2;
-    g.say('op_3_dontturn2');
+    if (!turned) g.say('op_3_dontturn2');
   }
   Object.assign(him, { up: 0, off: 0.75, side: -1 });
 
@@ -382,23 +386,30 @@ function build(g, cp) {
     you.pos.set(x, 0, z); you.yaw = you.toYaw = p.yaw + Math.PI;
     him.pos.set(clamp(x + him.side * him.off, -1.35, 1.35), 0, z + (one ? 0 : 0.2)); him.yaw = him.toYaw = Math.PI;
     him.obj.scale.set(him.side > 0 ? -1 : 1, Math.max(0.01, k), 1);
-    const clip = p.moving ? 'walk' : p.still > 1.8 && !one ? 'stand_listen' : 'idle';
-    if (him.clip !== clip) him.play(clip, { once: clip === 'stand_listen', fade: 0.7, rate: 1.2 });
+    // you stop, and he takes one step more; you stay, and he bends down to you
+    const step = him.up > 0.9 && k && (p.moving ? p.foot < foot : p.still > 0.42 && p.still - dt <= 0.42), clip = p.moving || p.still < 0.45 ? 'walk' : p.still > 1.6 && !one ? 'stand_listen' : 'idle';
+    foot = p.foot;
+    if (step) a.any('of_step', 4, { at: him.pos, vol: 0.55, delay: 0.09 });
+    if (him.clip !== clip) { him.play(clip, { once: clip === 'stand_listen', fade: 0.6, rate: 1.2 }); him.breath?.set({ vol: clip === 'stand_listen' ? 1.1 : 0.5, t: 1.5 }); }
     s.position.set(clamp((x + him.pos.x) / 2, -0.9, 0.9), 3.4, TUBES[lamp] + 0.4); s.target.position.set(s.position.x, 0, TUBES[lamp] - 13); s.target.updateMatrixWorld();
-    s.color.set(0xd6f0d8); s.angle = 0.72; s.penumbra = 0.5; s.decay = 0.9; s.distance = 45; s.intensity = 26 * tubes[lamp].k;
-    if (him.up && !one) {
+    s.color.set(0xd6f0d8); s.angle = 0.78; s.penumbra = 0.5; s.decay = 0.9; s.distance = 45; s.intensity = (38 + 10 * north) * tubes[lamp].k;
+    // and the same lamp the other way, for when you look round
+    shine.position.copy(s.position); shine.target.position.set(0, 0, TUBES[lamp] + 13); shine.target.updateMatrixWorld(); shine.color.copy(s.color); shine.angle = 0.78; shine.decay = 0.9; shine.distance = 45; shine.intensity = north < 0.6 ? 40 * tubes[lamp].k : 0;
+    tubes[lamp].i = north < 0.6 ? 3 : 0.7;
+    if (him.up) {
       g.scare = Math.max(g.scare, 0.55 + 0.35 * him.up);
       if (there && north < 0.2) {
         there = false; turned++; g.stats.turnsSomebody++;
-        prints.forEach((q, i) => { q.position.set(x + Math.sin(i * 1.7) * 0.05, 0.006, z + 1.32 + i * 2); q.visible = q.position.z < BANK - 1; });
+        prints.forEach((q, i) => { q.position.set(x + Math.sin(i * 1.7) * 0.05, 0.006, z + 1.5 + i * 2.4); q.visible = q.position.z < BANK - 1; });
         him.breath?.set({ vol: 0, t: 0.05 }); g.hush();
-        if (turned === 1) g.run(function* () { yield 1.4; g.say('op_3_asked'); }, L); else if (lamp - turned >= -1) tubes[turned - 2].on = false;
+        if (turned === 1) g.run(function* () { yield 1.4; g.say('op_3_asked'); }, L); else if (turned - 2 < lamp) { tubes[turned - 2].on = false; a.play('light_pop', { at: tubes[turned - 2].pos, vol: 1, ref: 4 }); }
       } else if (!there && north > 0.6) { there = true; near = Math.max(0.42, near - 0.1); him.breath?.set({ vol: 0.6, t: 1 }); }
     }
   };
 
   L.start = at => {
     p.light = true; show(0);
+    rack.traverse(o => { o.castShadow = false; });      // each would throw the next one's shadow down the tunnel
     if (at === 'start') return out();
     v.fx.fade = 0;
     show(3); swing(0);
@@ -439,7 +450,7 @@ function build(g, cp) {
       if (q.solid.on !== q.k < 0.75) { q.solid.on = q.k < 0.75; L.navs.clear(); for (const h of L.actors) if (h.route) h.route.pts = null; }      // whoever was on the way in or out has to think again
     }
     const by12 = gap(G12, p.pos) < 15 && z < S_ROW + 1;
-    over12.on = twelve.k > 0.7; shine.intensity = by12 && (jammed || twelve.k > 0) ? 34 : 0;
+    over12.on = twelve.k > 0.7; if (lamp < 0) shine.intensity = by12 && (jammed || twelve.k > 0) ? 34 : 0;
     ajar(gates.k);
     const beat = Math.max(0, Math.sin(g.time * 1.9)) ** 3;
     blue.i = at === 'tunnel' ? 9 * beat : 0; help.visible = at === 'tunnel'; help.material.color.copy(BLUE).multiplyScalar((0.12 + beat) * 1.1);
@@ -453,7 +464,7 @@ function build(g, cp) {
     if (swinging > 0) swings.parts.swing_l.rotation.x = Math.sin(g.time * 2.1) * 0.5 * swinging;
     lit.material.color.setScalar(1.35 * Math.exp(-Math.max(4, -z) * 0.022));
   };
-  let bright = 1, turnAt = 0, swinging = 1, got = false, jammed = false, cut = false, groan = 0, lamp = -1, one = false, there = true, turned = 0, near = 0.75;
+  let bright = 1, turnAt = 0, swinging = 1, got = false, jammed = false, cut = false, groan = 0, lamp = -1, one = false, there = true, turned = 0, near = 0.75, foot = 0;
   const gates = { k: 0 }, BLUE = new THREE.Color(0x3d6bff);
   twelve.k = 0.93;
   const HOME = V(0, 6, 0);
