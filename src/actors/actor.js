@@ -71,7 +71,7 @@ export class Actor {
     if (flat(p, t) <= r.near) { r.done = true; this.route = null; return; }
     if (r.straight) r.pts = [t];
     else if (!r.pts || (this.g.time - r.at > 0.6 && (r.tx === undefined || Math.hypot(t.x - r.tx, t.z - r.tz) > 0.5))) {
-      r.pts = this.L.path(p, t, r.ok ?? (this.L.doors.some(d => d.shut) ? (x, z) => !this.L.doors.some(d => d.shut && Math.hypot(d.x - x, d.z - z) < 0.6) : undefined));
+      r.pts = this.L.path(p, t, r.ok ?? (this.L.doors.some(d => d.shut) ? (x, z) => !this.L.doors.some(d => d.shut && Math.hypot(d.x - x, d.z - z) < 0.5) : undefined));
       r.at = this.g.time; r.tx = t.x; r.tz = t.z;
       if (!r.pts) { r.done = r.lost = true; this.route = null; return; }
     }

@@ -239,6 +239,8 @@ function build(g, cp) {
 
   const turns = [0, 0, 0], wheels = ['w1', 'w2', 'w3'].map(k => safe.parts[k]);
   let solved = false;
+  // the case behind the wheels, cut down until they show: whole, it is a box that hangs in the way of the keys
+  safe.parts.door.traverse(m => { const q = m.geometry?.attributes.position; for (let i = 0; i < q?.count; i++) if (Math.abs(q.getY(i)) > 0.05) q.setY(i, Math.sign(q.getY(i)) * 0.03); });
   wheels.forEach((w, i) => {
     const at = w.getWorldPosition(V());
     safe.parts.door.attach(w);
@@ -309,8 +311,8 @@ function build(g, cp) {
     if (phase < 2 && x < 0.1 && down > 0 && down < 1 && ((k === SEVEN && down > 0.6) || (phase && k === FIVE && down < 0.4))) {
       const n = k === SEVEN ? 1 : -1;
       phase = 1;
-      if (!moved) { moved = true; wrong[laps + 1]?.(); }
       L.slip(n);
+      if (!moved) { moved = true; wrong[laps + 1]?.(); }      // after the slip, or it goes up with everything else
     }
     if (moved && z > NEAR && Math.abs(h - y(SEVEN)) < 0.2) { moved = false; laps++; }
     mirror(dt);
@@ -526,7 +528,7 @@ function build(g, cp) {
     g.todo('run');
     yield () => p.pos.z < -8.5 || g.time > t0 + 13;
     siren.stop(0.3); murmur.stop(0.1); g.bed(null);
-    yield () => p.pos.z < -12.4 || g.time > t0 + 16;
+    yield () => p.pos.z < -11.2 || g.time > t0 + 16;
     // he did not knock
     const s = v.heroes[0];
     s.color.set(0xdfe8ff); s.angle = 0.7; s.penumbra = 0.4; s.position.set(-2.4, F + 2, -14.8); s.target.position.set(1.5, F + 0.9, -14.5); s.target.updateMatrixWorld(); s.intensity = 40;
@@ -536,9 +538,10 @@ function build(g, cp) {
     a.play('mus_chase', { bus: 'mus', loop: true, vol: 0.6 }); g.bed('amb_other', 0.5, 0.5);
     g.say('op_2_run', { cut: true });
     let away = false;
-    g.run(function* () { yield () => !away && gap(o.pos, p.pos) < 0.95 && L.sees(o.headAt, p.eye); o.take(); }, L);
+    g.run(function* () { yield 1.15; yield () => !away && gap(o.pos, p.pos) < 0.95 && L.sees(o.headAt, p.eye); o.take(); }, L);
     g.run(function* () {
-      yield 0.55;                                // whoever keeps running gets past him
+      o.go({ x: -0.42, z: his.z }, { speed: 4, near: 0.05, straight: true, clip: 'stalk' });
+      yield 1.15;                                // out into the doorway, in plain view. Whoever keeps running gets past him
       o.go(p.pos, { speed: 3.4, near: 0.4, clip: 'stalk' });
       yield () => p.pos.z < -22.55;
       d5.set(0, { speed: 7 });
