@@ -35,6 +35,24 @@ export function terminal(w, h) {
   return t;
 }
 
+/** A lift in a wall that faces west, its doors at x. .open is 0..1, yield* .move(0..1, secs), .cab is its light. */
+export function lift(L, x, z) {
+  const { g } = L, q = { open: 0 }, set = k => { q.open = k; doors.l.position.x = -0.55 * k; doors.r.position.x = 0.55 * k; };
+  L.hole({ x: x + 0.08, z, y: 0, face: 'w', w: 1.1, h: 2.1, jamb: 'metal_brushed' });
+  const doors = L.prop('lift_doors', x, z, { face: 'w', live: true, solid: false }).parts;
+  q.cab = L.light({ x: x + 0.8, y: 2, z, color: 0xfff0d2, i: 2.6, d: 9, mesh: L.prop('lift_car', x + 0.88, z, { face: 'w', solid: false }).parts.lamp });
+  for (const [x0, z0, x1, z1] of [[1.54, -0.75, 1.7, 0.75], [0.1, -0.75, 1.7, -0.64], [0.1, 0.64, 1.7, 0.75]]) L.solid(x + x0, 0, z + z0, x + x1, 2.2, z + z1, { wall: true });
+  L.floors.push({ x0: x, z0: z - 0.7, x1: x + 1.7, z1: z + 0.7, y: 0.015, surf: 'metal' });
+  const shut = L.solid(x - 0.04, 0, z - 0.55, x + 0.06, 2.1, z + 0.55, { wall: true });
+  q.move = function* (to, secs) {
+    g.audio.play('lift_doors', { at: V(x, 1.2, z), vol: 0.9 });
+    shut.on = true;
+    for (const t0 = g.time, from = q.open; q.open !== to;) { set(from + (to - from) * Math.min(1, (g.time - t0) / secs)); yield; }
+    shut.on = to < 1;
+  };
+  return q;
+}
+
 /** Whom you stood down in the car park. */
 export const down = g => { const d = (g.flags.down ?? []).map(u => u.n); return d.length === g.stats.units ? d : [12, 7, 22].slice(0, g.stats.units); };
 

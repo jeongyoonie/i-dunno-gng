@@ -10,9 +10,10 @@ export class UI {
   constructor(g) {
     this.g = g;
     const root = this.root = document.getElementById('ui');
-    for (const k of ['todoBox', 'rec', 'dot', 'prompt', 'lung', 'foot', 'over']) root.append(this[k] = el('div', k));
+    for (const k of ['todoBox', 'rec', 'dot', 'prompt', 'hang', 'lung', 'foot', 'over']) root.append(this[k] = el('div', k));
     this.foot.append(this.msg = el('div', 'msg'), this.replies = el('div', 'replies'), this.caps = el('div', 'caps'));
     this.caps.setAttribute('aria-live', 'polite');
+    this.hang.append(el('kbd', '', 'H'), el('span', '', 'Hold to hang up'));
     this.subs = [];
     addEventListener('keydown', e => {
       if (e.target.tagName === 'INPUT') return;
@@ -60,6 +61,8 @@ export class UI {
       this.dot.classList.toggle('on', !!text);
     }
     this.prompt.style.setProperty('--k', f?.k ?? (f?.hold ? p.press / f.hold : 0));
+    this.hang.classList.toggle('on', !!g.onHang && !g.over);
+    this.hang.style.setProperty('--k', (g.hanging ?? 0) / 1.2);
     const air = p?.holding || p?.tired > 0;
     this.lung.classList.toggle('on', !!air && !g.over);
     if (air) this.lung.style.setProperty('--k', p.breath);

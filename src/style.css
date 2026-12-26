@@ -16,6 +16,9 @@ kbd { font: 500 .82em/1 'Plex Mono', monospace; display: inline-block; min-width
 .dot.on { opacity: .75; }
 .prompt { position: absolute; left: 50%; top: calc(50% + 34px); transform: translateX(-50%); display: flex; gap: .55em; align-items: center; font-weight: 500; font-size: 19px; text-shadow: 0 0 6px #000, 0 0 2px #000; white-space: nowrap; }
 .prompt::after { content: ''; position: absolute; left: 0; bottom: -9px; height: 3px; width: calc(var(--k, 0) * 100%); background: var(--vis); }
+.hang { position: absolute; left: 4vw; bottom: 7vh; display: none; gap: .55em; align-items: center; font-weight: 500; background: #000c; padding: .3em .65em; }
+.hang.on { display: flex; } #ui:has(~ #thumbs) .hang { display: none; }
+.hang::after { content: ''; position: absolute; left: 0; bottom: 0; height: 3px; width: calc(var(--k, 0) * 100%); background: var(--vis); }
 .lung { position: absolute; left: 50%; bottom: 7%; width: 180px; height: 3px; margin-left: -90px; background: #0008; opacity: 0; transition: opacity .3s; }
 .lung.on { opacity: 1; }
 .lung::after { content: ''; position: absolute; inset: 0; background: var(--ink); transform: scaleX(var(--k, 1)); }

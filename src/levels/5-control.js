@@ -6,7 +6,7 @@ import { Officer } from '../actors/officer.js';
 import { Held } from '../actors/held.js';
 import { LINES } from '../story/lines.js';
 import { strip, clock } from './nightjar.js';
-import { office, hero, down, hms, SEAT, INK } from './desk.js';
+import { office, lift, hero, down, hms, SEAT, INK } from './desk.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const HIS = { x: -2.9, z: -23.2 }, FAR = { x: 0.2, z: -31.6 }, STEP = 1.2, CORNER = 3.5;
@@ -56,20 +56,14 @@ function build(g, cp) {
   L.use({ at: [-3.3, 1.6, -17.8], r: 0.4, label: 'Read the notice', act: () => ui.read('league') });
 
   // ── The room, and the lift on the far side of it ──
-  let o, lift, cab;
+  let o, up;
   const back = L.part(() => {
     o = office(L);
     L.room({ x0: 8.16, z0: -43.95, x1: 14.9, z1: -42.05, ...plain });
-    L.hole({ x: 8.08, z: -43, y: 0, face: 'w', w: 1.7, h: 2.3 }); L.hole({ x: 14.98, z: -43, y: 0, face: 'w', w: 1.1, h: 2.1, jamb: 'metal_brushed' });
-    lift = L.prop('lift_doors', 14.9, -43, { face: 'w', live: true, solid: false });
-    cab = L.light({ x: 15.7, y: 2, z: -43, color: 0xfff0d2, i: 2.6, d: 9, on: false, mesh: L.prop('lift_car', 15.78, -43, { face: 'w', solid: false }).parts.lamp });
-    for (const [x0, z0, x1, z1] of [[16.44, -43.75, 16.6, -42.25], [15, -43.75, 16.6, -43.64], [15, -42.36, 16.6, -42.25]]) L.solid(x0, 0, z0, x1, 2.2, z1, { wall: true });
-    L.floors.push({ x0: 14.9, z0: -43.7, x1: 16.6, z1: -42.3, y: 0.015, surf: 'metal' });
+    L.hole({ x: 8.08, z: -43, y: 0, face: 'w', w: 1.7, h: 2.3 });
+    up = lift(L, 14.9, -43); up.cab.on = false;
     L.decal('notice_b', 11.6, 1.5, -43.944, 's');
   });
-  lift.shut = L.solid(14.86, 0, -43.55, 14.96, 2.1, -42.45, { wall: true });
-  lift.move = (to, secs) => { a.play('lift_doors', { at: V(14.9, 1.2, -43), vol: 0.9 }); if (to < 1) lift.shut.on = true; g.run(function* () { yield g.tween(lift, 'open', to, secs); lift.shut.on = to < 1; }, L); };
-  lift.open = 0;
 
   // ── The line ──
   const line = LINE.map(s => { const h = new Held(L, { ...s, queue: true }); h.loops.forEach(l => l.stop(0)); h.c.meshes.forEach(m => { m.castShadow = false; }); h.body = L.solid(s.x - 0.2, 0, s.z - 0.2, s.x + 0.2, 1.7, s.z + 0.2, { body: true }); return h; });
@@ -107,7 +101,6 @@ function build(g, cp) {
   L.tick = () => {
     front.visible = p.pos.z > -29.6 || inn.open > 0; back.visible = p.pos.z < -29 || inn.open > 0; him.obj.visible = him.pos.y > -9;
     for (const h of line) { h.obj.visible = back.visible; const d = gap(h.pos, p.pos); h.watch = waiting ? clamp((3.3 - d) / 1.4 + stirred, 0, 1) : 0; }
-    lift.parts.l.position.x = -0.55 * lift.open; lift.parts.r.position.x = 0.55 * lift.open;
     him.voice = talking() ? 0.15 + 0.7 * Math.abs(Math.sin(g.time * 11) * Math.sin(g.time * 4.3)) : 0;
   };
   /** Eyes getting used to it. */
@@ -315,7 +308,7 @@ function build(g, cp) {
     him.pos.set(FAR.x, 0, FAR.z); him.yaw = him.toYaw = Math.PI; him.play('idle', { fade: 0 }); him.loops[0].set({ vol: 0.5 }); him.deaf = true;
     g.falsePause = () => behind();
     yield 1.8;
-    cab.on = true; a.play('lift_ding', { at: V(14.6, 1.8, -43), vol: 1.6, ref: 5 }); lift.move(1, 2.2);
+    up.cab.on = true; a.play('lift_ding', { at: V(14.6, 1.8, -43), vol: 1.6, ref: 5 }); g.run(up.move(1, 2.2), L);
     hero(g, 0, 260, 0xfff0d2, [16.4, 2.05, -43], [6, 0.2, -43], 0.3);              // across the carpet, as the doors open
     g.todo('lift');
     yield 2.4;
@@ -337,7 +330,7 @@ function build(g, cp) {
       yield 0.1;
     }
   }
-  L.zone([15.05, -43.7, 16.5, -42.3], () => { if (lift.open > 0.6) inside = true; }, { once: false });
+  L.zone([15.05, -43.7, 16.5, -42.3], () => { if (up.open > 0.6) inside = true; }, { once: false });
 
   /** You have put them on hold. He comes to see. */
   function* behind() {
@@ -368,7 +361,7 @@ function build(g, cp) {
     g.falsePause = null; g.did();
     p.frozen = true; p.aim = { at: V(14.4, 1.5, -43), speed: 6 };
     him.think(function* () { yield him.go({ x: 14.52, z: -43.32 }, { speed: 3.55, clip: 'stalk', near: 0.05 }); him.play('idle', { fade: 0.4 }); him.turn('e'); }());     // his ear comes to the glass
-    lift.move(0, 2); g.tween(v.heroes[0], 'intensity', 5, 1.4);
+    g.run(up.move(0, 2), L); g.tween(v.heroes[0], 'intensity', 5, 1.4);
     yield 2.3;
     bells.set({ vol: 0.3, lp: 500, t: 0.4 });
     p.aim = null; p.frozen = false;
@@ -381,7 +374,7 @@ function build(g, cp) {
     const hum = a.play('lift_move', { bus: 'sfx', loop: true, vol: 0.7, fade: 1 });
     g.quake = 0.05; him.remove();
     yield 2.6;
-    cab.kind = 'dying';
+    up.cab.kind = 'dying';
     yield 1.6;
     g.phone.dead = g.noLight = false; g.phone.clock = '03:16'; g.phone.signal = 1; g.phone.eta = null;
     a.play('interference', { bus: 'phone', vol: 0.25 });
