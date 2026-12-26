@@ -990,6 +990,10 @@ def solve(rig, c):
     G = {'pelvis': rot(*c('pelvis')), 'spine_03': rot(*c('chest'))}
     G['spine_01'], G['spine_02'] = (between(G['pelvis'], G['spine_03'], k) for k in (.35, .7))
     D['neck_01'], D['head'] = rot(*c('neck')), rot(*c('head'))
+    *a, k = c('face', (0,) * 4)
+    if k > 0:                                                                                     # the neck and the head share the way there
+        q = G['spine_03'].T @ rot(*a); h = between(np.eye(3), q, .55)
+        D['neck_01'], D['head'] = between(D['neck_01'], h, k), between(D['head'], h.T @ q, k)
     for s in 'lr':
         D['clavicle_' + s] = rot(*c('clav_' + s))
 
@@ -1021,7 +1025,8 @@ def solve(rig, c):
         hinge = unit(np.cross(u1, u2))
         flat = between(G['spine_03'], rot(z=c('chest')[2]), c('limp', (1,))[0])                   # gravity's frame, or the chest's
         t = math.radians(22) * m
-        up = flat @ rot(*c('arm_' + s)) @ _aim(u1, hinge, np.array([0, 0, -1.]), np.array([-math.cos(t), math.sin(t), 0]))
+        back, out, about = c('arm_' + s)
+        up = flat @ rot(back, -m * out, m * about) @ _aim(u1, hinge, np.array([0, 0, -1.]), np.array([-math.cos(t), math.sin(t), 0]))
         lo = up @ turn(hinge, c('elbow_' + s, (0,))[0] - math.degrees(math.acos(u1 @ u2)))
         flex, dev, twist = c('hand_' + s)
         across = unit(H[i('index_01_' + s)] - H[i('pinky_01_' + s)]) * m
@@ -1065,7 +1070,7 @@ def clip(rig, secs, keys={}, loop=False, speed=0., morphs={}, **add):
     Axes: +x its left, -y ahead, +z up. Angles are rot(x, y, z) in degrees: + bends forward, tilts left, turns left.
     hips    metres from the rest place          foot_l/r  x, y, z, pitch, yaw from the rest place; pitch + lifts the heel, - the toes
     pelvis, chest   in the room                 knee_l/r  knee out, degrees
-    neck, head, clav_l/r   on their parent      arm_l/r   in the room, 0 = hanging straight; elbow_l/r bend; hand_l/r palmwards, thumbwards, twist
+    neck, head, clav_l/r   on their parent      face  x, y, z, k: the head, held in the room whatever the body does      arm_l/r   back, out, twisted out, 0 = hanging straight; elbow_l/r bend; hand_l/r palmwards, thumbwards, twist
     fist_l/r  0-1, < 0 spreads                  reach_l/r x, y, z, k: the big knuckle goes there; pole_l/r  where the elbow points
     limp    1: arms hang by gravity, 0: carried by the chest             any bone's name: extra rotation
     The hips sink by themselves when a foot would not reach the floor."""
@@ -1077,6 +1082,8 @@ def clip(rig, secs, keys={}, loop=False, speed=0., morphs={}, **add):
     c = {}
     for k in {k for p in keys.values() for k in p} | set(add):
         own = sorted((a, p[k]) for a, p in keys.items() if k in p)
+        if own and own[0][0] > 0:                                                                 # nothing said at the start: it comes from rest
+            v = own[0][1]; own.insert(0, (0, (*v[:3], 0) if len(v) == 4 else [0] * len(v)))
         c[k] = _curve(own, t, secs, loop) if own else 0.
         if k in add:
             c[k] = c[k] + np.array([add[k](x) for x in t], float).reshape(len(t), -1)
@@ -1148,47 +1155,57 @@ def skirt(rig, g, top, hem, vent=0., n=8):
     return n
 
 
-def sway(rig, c, n=8, thick=(.095, .075), stiff=30., drag=2.6, sub=6):
-    """Let the skirt hang through a clip: weight, the knees pushing it out, and the air of walking. Baked into c."""
+def sway(rig, c, n=8, thick=(.125, .105, .10), swing=1.5, damp=.4, sub=8):
+    """Let the skirt hang through a clip: gravity, the legs pushing it out, its own swing, the air of walking. Baked into c.
+    thick: how far it keeps from the hip, knee and ankle. It goes round both legs as one shape, never between them."""
     i = rig.i; pel = i('pelvis'); b0 = [i(f'skirt_{k}_0') for k in range(n)]; b1 = [b + 1 for b in b0]
     a0, m0, e0 = rig.head[b0], rig.head[b1], rig.tail[b1]
-    l1, l2 = np.linalg.norm(m0 - a0, axis=1), np.linalg.norm(e0 - m0, axis=1)
+    leg = [[i(b + s) for b in ('thigh_', 'calf_', 'foot_')] for s in 'lr']
     F = len(c.t) - 1 if c.loop else len(c.t)
-    limb = [(i('thigh_' + s), i('calf_' + s), i('foot_' + s)) for s in 'lr']
-    frames = [0] * 45 + (list(range(F)) * 3 if c.loop else list(range(F)))
-    rest = lambda f, q: (q - rig.head[pel]) @ c.G[f, pel].T + c.P[f, pel]
-    p = np.stack([rest(0, m0), rest(0, e0)]); v = np.zeros_like(p)
-    dt, out = 1 / FPS / sub, []
-    wind = np.array([0, c.speed, 0])
-    for q, f in enumerate(frames):
-        f0 = frames[q - 1] if q else f
-        for u in range(sub):
-            h = (u + 1) / sub
-            at = lambda x: rest(f0, x) * (1 - h) + rest(f, x) * h
-            joint = lambda b: c.P[f0, b] * (1 - h) + c.P[f, b] * h
-            a, was = at(a0), p.copy()
-            v += dt * ([0, 0, -9.8] + stiff * (np.stack([at(m0), at(e0)]) - p) * [[[1.6]], [[1.]]] - drag * (v - wind * .5))
-            p = p + dt * v
-            for _ in range(4):
-                for T, K, A in limb:
-                    for x, y, r0, r1 in ((T, K, *thick), (K, A, thick[1], thick[1] * .8)):
-                        s, e = joint(x), joint(y) - joint(x)
-                        t = np.clip(((p - s) @ e) / (e @ e), 0, 1)[..., None]
-                        d = p - s - t * e; L = np.linalg.norm(d, axis=-1, keepdims=True); r = r0 + (r1 - r0) * t
-                        p = p + np.where(L < r, d / np.maximum(L, 1e-6) * (r - L), 0)
-                d = p[0] - a; p[0] = a + d * (l1 / np.linalg.norm(d, axis=1))[:, None]
-                d = p[1] - p[0]; p[1] = p[0] + d * (l2 / np.linalg.norm(d, axis=1))[:, None]
-            v = (p - was) / dt
-        out.append((rest(f, a0), p.copy()))
-    out = out[-F:]
-    if c.loop:
-        out.append(out[0])                                                                        # three rounds in, it repeats itself
-    for f, (a, q) in enumerate(out):
+
+    def clear(p, J, home):
+        """Points moved out of the legs, sideways only."""
+        x = [np.stack([np.interp(p[:, 2], L[::-1, 2], w) for w in (L[::-1, 0], L[::-1, 1], thick[::-1])], -1) for L in J]      # both legs at that height
+        o, e = x[0][:, :2], x[1][:, :2] - x[0][:, :2]
+        t = np.clip(((p[:, :2] - o) * e).sum(-1) / np.maximum((e * e).sum(-1), 1e-9), 0, 1)[:, None]
+        r = x[0][:, 2:] * (1 - t) + x[1][:, 2:] * t; d = p[:, :2] - o - t * e
+        return p[:, :2] + home * np.maximum(-(d * home).sum(-1, keepdims=True) + np.sqrt(np.maximum(r * r - (d * d).sum(-1, keepdims=True) + (d * home).sum(-1, keepdims=True) ** 2, 0)), 0) * (np.linalg.norm(d, axis=-1, keepdims=True) < r)
+
+    def hang_(f, off):
+        """Two offsets in plan per chain -> joints below the waist, the cloth keeps its length."""
+        a = (a0 - rig.head[pel]) @ c.G[f, pel].T + c.P[f, pel]
+        home = unit(((a0 - a0.mean(0)) @ c.G[f, pel].T)[:, :2]); p, out = a, []
+        for r, q in zip((m0 - a0, e0 - m0), off):
+            l = np.linalg.norm(r, axis=1, keepdims=True)
+            for _ in range(3):
+                h = np.linalg.norm(q, axis=1, keepdims=True); q = q * np.minimum(1, .9 * l / np.maximum(h, 1e-9))
+                x = np.c_[p[:, :2] + q, p[:, 2:] - np.sqrt(l * l - (q * q).sum(1, keepdims=True))]
+                q = clear(x, c.P[f, leg], home) - p[:, :2]
+            h = np.linalg.norm(q, axis=1, keepdims=True); q = q * np.minimum(1, .9 * l / np.maximum(h, 1e-9))
+            p = np.c_[p[:, :2] + q, p[:, 2:] - np.sqrt(l * l - (q * q).sum(1, keepdims=True))]; out.append((p, q))
+        return a, out
+
+    still = []
+    for f in range(F):                                                                            # where it would hang if he stopped there
+        G = c.G[f, pel]; y = math.degrees(math.atan2(G[1, 0], G[0, 0])); R = between(rot(z=y), G, .25)
+        flat = [(r @ R.T)[:, :2] + [0, .06 * c.speed ** 1.2 * np.linalg.norm(r, axis=1).mean()] for r in (m0 - a0, e0 - m0)]
+        still.append([q for _, q in hang_(f, flat)[1]])
+    still, top = np.array(still), c.P[:F, pel, :2]                                                # frame, joint, chain, xy
+    acc = (np.roll(top, -1, 0) - 2 * top + np.roll(top, 1, 0)) * FPS ** 2 if c.loop else np.pad(np.diff(top, 2, axis=0), ((1, 1), (0, 0))) * FPS ** 2
+    w, dt = 2 * np.pi * swing, 1 / FPS / sub
+    q, v, got = still[0].copy(), 0 * still[0], []
+    for f in list(range(F)) * (4 if c.loop else 1):
+        got.append(q.copy())
+        for _ in range(sub):
+            v = v + dt * (w * w * (still[f] - q) - 2 * damp * w * v - np.clip(acc[f], -12, 12) * .5); q = q + dt * v
+    got = got[-F:] + ([got[-F]] if c.loop else [])
+    for f, q in enumerate(got):
+        a, ((m, _), (e, _)) = hang_(f, q)
         for k in range(n):
             R = c.G[f, pel]
-            for b, x, y, r0 in ((b0[k], a[k], q[0, k], m0[k] - a0[k]), (b1[k], q[0, k], q[1, k], e0[k] - m0[k])):
-                u, w = unit(R @ r0), unit(y - x)
-                R = turn(np.cross(u, w), np.degrees(np.arccos(np.clip(u @ w, -1, 1)))) @ R if u @ w < 1 - 1e-9 else R
+            for b, x, y, r0 in ((b0[k], a[k], m[k], m0[k] - a0[k]), (b1[k], m[k], e[k], e0[k] - m0[k])):
+                u, z = unit(R @ r0), unit(y - x)
+                R = turn(np.cross(u, z), np.degrees(np.arccos(np.clip(u @ z, -1, 1)))) @ R if u @ z < 1 - 1e-9 else R
                 c.G[f, b], c.P[f, b] = R, x
     return c
 

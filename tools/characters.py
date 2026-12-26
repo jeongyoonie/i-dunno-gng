@@ -153,8 +153,10 @@ def leg_part(p, s, *bones):
 def boot(p, s):
     """A heavy boot around the bare foot, sole on the floor."""
     f, c = leg_part(p, s, 'foot', 'ball'), leg_part(p, s, 'calf')
-    m = f.mean(0); f = m + (f - m) * [1.16, 1.10, 1.08]
-    f = np.r_[f[f[:, 2] < .115], f[f[:, 2] < .04] * [1, 1, 0]]
+    m = f.mean(0); f = m + (f - m) * [1.16, 1.02, 1.08]
+    u = smooth(-(f[:, 1] - m[1]), .06, .14)                       # a steel toe: broad, high and blunt
+    f = m + (f - m) * np.stack([1 + .30 * u, 1 - .10 * u, 1 + 0 * u], 1)
+    f = np.r_[f[f[:, 2] < .115], f[f[:, 2] < .04] * [1, 1, 0], f[(u > .5) & (u < .97)] * [1, 1, 0] + [0, 0, .062]]
     c = c[(c[:, 2] > .07) & (c[:, 2] < .33)]; o = c.mean(0) * [1, 1, 0]
     shaft = tube([np.c_[o[0] + np.cos(t) * .058, o[1] + .004 + np.sin(t) * .068, np.full(20, z)] for z in np.linspace(.34, .05, 9) for t in [np.linspace(0, 2 * np.pi, 20, endpoint=False)]])
     g = voxel([hull(f), cap(shaft)], .008)
@@ -230,8 +232,8 @@ def officer_collar(p, coat):
     tree = BVHTree.FromPolygons(coat.v.tolist(), coat.tris().tolist())
     tip = smooth(np.abs(f), 1.4, 2.35)
     rows = []
-    for dr, dz, rest in ((-.004, -.02, None), (.002, .030, None), (.016, .037, None), (.044, 0, .012), (.074, 0, .007)):
-        r = r0 + dr + (tip * .045 if dr > .07 else 0)
+    for dr, dz, rest in ((-.004, -.02, None), (.001, .024, None), (.012, .029, None), (.030, 0, .011), (.046, 0, .006)):
+        r = r0 + dr + (tip * .022 if dr > .04 else 0)
         x, y = np.sin(f) * r, c[1] + np.cos(f) * r
         z = z0 + dz
         if rest is not None:
@@ -425,25 +427,38 @@ def coat_paint(t, b):
 
 
 # ── Clips ────────────────────────────────────────────────────────────────────
-LAID = dict(neck=(2, -46, 0), head=(4, -40, -4), chest=(5, -5, 0), clav_r=(0, 15, 0), clav_l=(0, 3, 0), elbow_l=(9,), elbow_r=(12,), arm_l=(0, 6, 0), arm_r=(0, -5, 0), fist_l=(.12,), fist_r=(.3,))
-UP = dict(neck=(8, 0, 0), head=(-9, 0, 0), chest=(1, 0, 0), clav_r=(0, 0, 0), clav_l=(0, 0, 0), elbow_l=(3,), elbow_r=(3,), arm_l=(0, 4, 0), arm_r=(0, -4, 0), fist_l=(-.1,), fist_r=(-.1,))
+LAID = dict(face=(8, -88, -4, 1), chest=(5, -5, 0), clav_r=(0, 15, 0), clav_l=(0, 3, 0), arm_l=(-3, 10, 0), arm_r=(-4, 9, 0), elbow_l=(9,), elbow_r=(12,), hand_l=(6, 0, 20), hand_r=(4, 0, 30), fist_l=(.12,), fist_r=(.45,))
+UP = dict(face=(2, 0, 0, 1), chest=(3, 0, 0), clav_r=(0, 0, 0), clav_l=(0, 0, 0), arm_l=(0, 9, 0), arm_r=(0, 9, 0), elbow_l=(3,), elbow_r=(3,), hand_l=(0, 0, 20), hand_r=(0, 0, 20), fist_l=(-.1,), fist_r=(-.1,))
+
+
+KNOCK = (43, 14, 3), 140                                         # his right knuckles meet a door 0.35 m in front of him
 
 
 def officer_clips(r):
-    c = {}
-    c['idle'] = clip(r, 6, {0: LAID, 1.6: dict(chest=(7, -5.6, 0)), 3.1: dict(chest=(5, -5, 0)), 4.6: dict(chest=(7, -5.6, 0))}, loop=True)
-    T = 51 / 30
-    c['walk'] = clip(r, T, {0: LAID}, loop=True, speed=.85, hips=lambda t: wave(T, (.022, 0, 0), 1, .31)(t) + wave(T, (0, 0, .012), 2, .33)(t),
-                     pelvis=lambda t: wave(T, (0, 0, -5), 1, 0)(t) + wave(T, (0, -2.5, 0), 1, .3)(t), chest=lambda t: wave(T, (0, 0, 3), 1, .05)(t) + wave(T, (1.5, 0, 0), 2, .08)(t),
-                     arm_l=wave(T, (9, 0, 0), 1, 0), arm_r=wave(T, (-4, 0, 0), 1, .04), head=wave(T, (0, -2, 0), 2, .12), **gait(T, .85, duty=.64, lift=.05, strike=10, off=32))
-    c['listen'] = clip(r, 3, {0: LAID, 1.2: dict(chest=(24, -8, 38), hips=(0, .06, -.05))})
-    c['knock'] = clip(r, 2.2, {0: {**LAID, 'reach_r': (-.12, -.30, 1.70, .6)}, .30: dict(reach_r=(-.12, -.22, 1.72, 1)), .45: dict(reach_r=(-.12, -.36, 1.70, 1), fist_r=(1,)), .62: dict(reach_r=(-.12, -.24, 1.72, 1)), .842: dict(reach_r=(-.12, -.36, 1.70, 1)),
-                                1.02: dict(reach_r=(-.12, -.24, 1.72, 1)), 1.221: dict(reach_r=(-.12, -.36, 1.70, 1))})
-    c['snap'] = clip(r, 1, {0: LAID, .03: LAID, .17: UP})
+    c, both = {}, lambda *f: lambda t: sum(g(t) for g in f)
+    raps = lambda at, k, a, b: {round(x, 3): {k: v} for t in at for x, v in ((t - .10, a), (t, b), (t + .10, a))}     # quick there, quick back
+    # stands and listens to nothing. Once in a while the fist goes through it, small, against the thigh
+    c['idle'] = clip(r, 6, {0: LAID, 1.7: dict(chest=(7, -5.6, 0)), 3.1: dict(chest=(5, -5, 0)), 4.6: dict(chest=(7, -5.6, 0)), **raps((3.5, 3.9, 4.3), 'hand_r', (-6, 0, 30), (22, 0, 30))}, loop=True)
+    T = 51 / 30                                                   # the head keeps still in the room and the body walks under it
+    c['walk'] = clip(r, T, {0: LAID}, loop=True, speed=.85, hips=both(wave(T, (.024, 0, 0), 1, .31), wave(T, (0, 0, .012), 2, .33)),
+                     pelvis=both(wave(T, (0, 0, -5), 1, 0), wave(T, (0, -3, 0), 1, .3)), chest=both(wave(T, (0, 0, 3), 1, .05), wave(T, (1.5, 0, 0), 2, .08)),
+                     arm_l=wave(T, (8, 0, 0), 1, .02), arm_r=wave(T, (-4, 0, 0), 1, .05), **gait(T, .85, duty=.64, lift=.05, strike=10, off=32))
+    # his weight goes on to the ear
+    c['listen'] = clip(r, 3, {0: LAID, .4: dict(chest=(8, -7, 10)), 1.3: dict(face=(12, 0, 90, 1), chest=(36, -43, 50), pelvis=(11, -13, 20), hips=(0, .19, -.03), clav_r=(0, 4, 0), arm_l=(-2, 4, 0), arm_r=(0, 6, 0), fist_r=(.2,))})
+    # elbow low, only the forearm works. The fist stays on the door
+    hit, up = dict(elbow_r=(KNOCK[1],), hand_r=(12, 0, 0)), dict(elbow_r=(KNOCK[1] + 15,), hand_r=(-14, 0, 0))
+    c['knock'] = clip(r, 2.2, {0: {**LAID, 'arm_r': KNOCK[0], 'elbow_r': (KNOCK[1] - 10,), 'fist_r': (1,)}, .30: dict(elbow_r=(KNOCK[1] + 21,), hand_r=(-20, 0, 0)), .45: hit, .66: up, .842: hit, 1.04: up, 1.221: hit})
+    # the tell: up in four frames, and then nothing moves at all
+    c['snap'] = clip(r, 1, {0: LAID, .04: LAID, .17: UP})
     T = 19 / 30
-    c['stalk'] = clip(r, T, {0: UP}, loop=True, speed=3.65, hips=wave(T, (.015, 0, 0), 1, .25), pelvis=lambda t: wave(T, (0, 0, -9), 1, 0)(t) + wave(T, (0, -4, 0), 1, .25)(t), **gait(T, 3.65, duty=.5, lift=.10, strike=18, off=48))
-    c['grab'] = clip(r, 1.4, {0: UP, .18: dict(chest=(34, 0, 0), neck=(18, 0, 0), head=(-30, 0, 0), reach_l=(.12, -.62, 1.62, 1), reach_r=(-.12, -.62, 1.62, 1), fist_l=(.25,), fist_r=(.25,))}, morphs=dict(scream={0: 0, .25: 0, .8: 1}))
-    c['stand_listen'] = clip(r, 2.4, {0: LAID, 1.4: dict(chest=(12, -48, 0), pelvis=(0, -16, 0), hips=(.10, .05, -.1), neck=(5, -24, 0), head=(4, -20, 0))})
+    c['stalk'] = clip(r, T, {0: {**UP, 'chest': (9, 0, 0)}}, loop=True, speed=3.65, hips=both(wave(T, (.012, 0, 0), 1, .25), wave(T, (0, 0, .02), 2, .42)), pelvis=both(wave(T, (0, 0, -10), 1, 0), wave(T, (0, -4, 0), 1, .25)),
+                      **gait(T, 3.65, duty=.46, lift=.12, strike=20, off=52))
+    # down to your face; a moment of nothing; then the mouth
+    shake = lambda t: np.array([1.2 * math.sin(t * 71), 1.6 * math.sin(t * 57 + 1), 1.2 * math.sin(t * 83), 0]) * smooth(t, .5, .6)
+    near = dict(chest=(62, 0, 0), pelvis=(19, 0, 0), hips=(0, .335, 0), face=(-2, -7, 0, 1), reach_l=(.17, -.62, 1.60, 1), reach_r=(-.17, -.62, 1.62, 1), pole_l=(.8, .3, -.5), pole_r=(.8, .3, -.5), hand_l=(-10, 0, -60), hand_r=(-10, 0, -60), fist_l=(.18,), fist_r=(.18,))
+    c['grab'] = clip(r, 1.4, {0: UP, .17: near, .5: near, .64: dict(face=(-16, -9, 0, 1)), 1.4: dict(face=(-12, -22, 0, 1))}, morphs=dict(scream={0: 0, .5: 0, .62: .9, 1.4: 1}), face=shake)
+    # folds sideways at the waist until the ear is level with whatever you are in
+    c['stand_listen'] = clip(r, 2.4, {0: LAID, .5: dict(chest=(8, -20, 0), pelvis=(0, -4, 0), hips=(.02, 0, 0)), 1.7: dict(face=(6, -96, 0, 1), chest=(14, -80, 0), pelvis=(4, -28, 0), hips=(.16, .03, -.14), clav_r=(0, 0, 0), arm_l=(-14, 0, 0), arm_r=(-10, 6, 0), foot_l=(.10, 0, 0, 0, 10), foot_r=(-.10, 0, 0, 0, -10), knee_l=(8,), knee_r=(8,))})
     for k in c.values():
         sway(r, k)
     return c
