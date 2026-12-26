@@ -291,9 +291,7 @@ function build(g, cp) {
     a.play('door_slam', { at, vol: 1.7, ref: 5 }); a.play('shutter', { at, vol: 1.5, ref: 5, rate: 1.2 }); g.sting('sub_drop', 0.8);
     g.quake = 0.45; g.tween(g, 'quake', 0, 1.6); v.fx.glitch = 0.9; g.lightHealth = 0; g.fear = 1;
     yield 0.8;
-    // nobody can see out
-    for (const q of lids) if (q !== twelve) q.k = 1;
-    [[8, -1], [11, -1], [4, 1]].forEach(([n, d], i) => { const q = lids.find(o => o.n === n); if (wait3[i].queue) place(wait3[i], q.x + 0.3 * d, q.z - 1.5 * -q.s, q.s < 0 ? 0 : Math.PI); });
+    others();                                    // nobody can see out
     for (const h of crowd) if (!h.dead && (h === crowd[3] || h.pos.z < N_ROW)) { h.mind?.stop(); h.halt(); h.state = 'idle'; h.play('idle'); place(h, h === crowd[3] ? 19.4 : h.home.x, h === crowd[3] ? N_ROW - 2.6 : h.home.z, 0); }
     for (const k of [0.4, 0, 0.7, 0.2, 1]) { g.lightHealth = k; yield 0.11; }
     yield 0.9;
@@ -312,6 +310,10 @@ function build(g, cp) {
     yield () => !jammed;
     yield* back();
   }
+  const others = () => {
+    for (const q of lids) if (q !== twelve) q.k = 1;
+    [[8, -1], [11, -1], [4, 1]].forEach(([n, d], i) => { const q = lids.find(o => o.n === n); if (wait3[i].queue) place(wait3[i], q.x + 0.3 * d, q.z - 1.5 * -q.s, q.s < 0 ? 0 : Math.PI); });
+  };
   const bare = () => {
     a.play('cloth', { at: sheet.at, vol: 1.3, rate: 0.7 });
     for (const [k, to] of [['y', 0.05], ['x', 1.7], ['z', 1.7]]) g.tween(sheet.obj.scale, k, to, 0.45);
@@ -322,6 +324,7 @@ function build(g, cp) {
 
   // ── The way back, between open doors, and the chain ──
   function* back() {
+    g.checkpoint('cutters', cp === 'cutters');
     g.todo('underpass');
     g.bed('amb_fog', 0.55, 6);
     g.run(function* () {
@@ -430,6 +433,7 @@ function build(g, cp) {
     g.bed('amb_fog', 0.55);
     if (at === 'box') { p.put(BOX.x, 0, BOX.z + 0.95, 0, -0.12); return tel.talk(true); }
     if (at === 'garages') { p.put(0, 0, BANK + 1.4, 0); return chained(); }
+    if (at === 'cutters') { p.put(G12.x - 0.6, 0, N_ROW + 1.9, 1.3); got = true; tool.obj.visible = last.queue = false; others(); return back(); }
     p.put(0, 0, BANK - 3, 0);
     return under();
   };
