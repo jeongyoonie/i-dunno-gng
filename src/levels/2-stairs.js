@@ -61,6 +61,8 @@ function build(g, cp) {
     for (let i = 0; i <= n; i++) { const q = p0.clone().lerp(p1, i / n); bar(q, q.clone().setY(q.y + 1), i % n ? 0.014 : 0.036); }
     bar(p0.clone().setY(p0.y + 1), p1.clone().setY(p1.y + 1), 0.05, 0.03);
   };
+  // Gloss paint to the height of a shoulder, all the way down, and the pipes in the corners
+  const paint = (x, h, z, u, len, up = 0) => L.sheet('corridor', V(x, h + up, z), u, V(0, 1, 0), [0, len / 2, len], [0, 0.5, 1.27 - up], (_, b) => (b ? 0.95 : 0.6), { other: 'wall' }, (p, q) => [p, q + up]);
   const well = L.part(() => {
     for (let k = TOP; k <= END; k++) {
       const h = y(k), slab = (top, z0, z1) => L.box({ side: 'concrete', top: 'terrazzo' }, -1.1, top - 0.2, z0, 2.3, top, z1, { solid: false, floor: true, under: true, other: 'floor' });
@@ -71,6 +73,11 @@ function build(g, cp) {
       rail(V(0.075, h, NEAR), V(0.075, h - 1.4, FAR)); rail(V(1.125, h - H, NEAR), V(1.125, h - 1.4, FAR));
       rail(V(0.075, h, NEAR + 0.03), V(1.125, h, NEAR + 0.03)); rail(V(0.075, h - 1.4, FAR - 0.03), V(1.125, h - 1.4, FAR - 0.03));
       if (k && k !== FIVE) { L.hole({ x: 0.6, z: -22.08, y: h, face: 'n', w: 0.94, h: 2.07 }); L.prop('fire_door', 1.06, -22.08, { y: h, face: 'n', solid: false }); L.solid(0.1, h, -22.1, 1.1, h + 2.05, -22, { wall: true }); }
+      const land = NEAR + 22.16, half = FAR + 27.4, run = NEAR - FAR, W = V(0, 0, -1), Q = V(0, 0, 1), fall = -1.4 / run;
+      paint(-1.096, h, -22.16, W, -land); paint(2.296, h, NEAR, Q, -land); paint(-1.096, h - 1.4, FAR, W, half); paint(2.296, h - 1.4, -27.4, Q, half); paint(-1.1, h - 1.4, -27.396, V(1, 0, 0), 3.4);
+      paint(-1.096, h, NEAR, V(0, fall, -1), run, 0.2); paint(2.296, h - 1.4, FAR, V(0, fall, 1), run, 0.2);
+      paint(2.3, h, -22.164, V(-1, 0, 0), 1.18); paint(0.08, h, -22.164, V(-1, 0, 0), 1.18);
+      for (const [x, z, w] of [[2.23, -22.26, 0.1], [2.1, -22.22, 0.035], [-1.03, -27.3, 0.12]]) { bar(V(x, h, z), V(x, h + H, z), w); bar(V(x, h + 0.7, z), V(x, h + 0.76, z), w + 0.03); }
       const b = L.prop('bulkhead_light', 0.6, -22.16, { y: h + 2.34, face: 'n', solid: false });
       lamps.push(L.light({ x: 0.6, y: h + 2.3, z: -22.5, color: 0xffc98a, i: 3.4, d: 4.6, mesh: b.parts.lamp }));
     }
@@ -95,6 +102,7 @@ function build(g, cp) {
     number('7', h);
     L.decal('puddle', 0.75, h, -22.95, 'u', { w: 0.9, h: 1.1 }); L.decal('stain_damp', 0.75, h + H - 0.201, -22.9, 'd', { w: 1.3, h: 1.3 });
     L.decal('graffiti_tag', 0.7, h + 0.1, -27.395, 's');
+    L.decal('stain_drip_1', 2.295, h - 0.1, -26.5, 'w', { w: 1.2, h: 2.2 }); L.decal('litter', 1.5, h - 1.4, -26.9, 'u'); L.decal('mould', -1.095, h + 2, -22.9, 'e', { w: 1.2, h: 1 });
   }));
   // Your own footprints, out of the puddle and on down: one more line of them on every landing. On the last landing somebody has gone up.
   const prints = [1, 2, 3].map(k => [0, 1, 2, 3, 4].map(j => L.decal('footprints_wet', -0.12 - j * 0.05, y(k), -22.86 - j * 0.13 % 0.31, 'u', { h: 1.5, rot: Math.PI / 2 + [0.1, 0.24, -0.04, 0.17, 0.3][j] })));
@@ -286,10 +294,21 @@ function build(g, cp) {
     if ((trod += p.moving ? Math.hypot(p.vel.x, p.vel.z) * dt : 0) > 0.74) { trod = 0; a.any('step_concrete', 4, { at: you.position.clone(), vol: 0.7, ref: 4, delay: 0.09 }); }
   };
 
+  // The lamp you are nearest to is the one that throws the shadows of the rails
+  const key = Object.assign(v.heroes[1], { angle: 1.12, penumbra: 0.9, distance: 14 });
+  let keyY = 99;
+  key.color.set(0xffc98a);
+  const rails = (dt, on) => {
+    const n = Math.min(END, Math.max(TOP, Math.round(-p.pos.y / H))), want = y(n) + 2.24, here = Math.abs(want - keyY) < 0.1;
+    if (!here && key.intensity < 0.5) { keyY = want; key.position.set(0.6, want, -22.56); key.target.position.set(0.6, want - 1.9, -25.6); key.target.updateMatrixWorld(); }
+    key.intensity += ((on && here ? 15 * lamp(n).k : 0) - key.intensity) * Math.min(1, dt * 7);
+    for (const l of lamps) l.i = Math.abs(l.pos.y - keyY) < 0.2 ? 3.4 - 2 * Math.min(1, key.intensity / 15) : 3.4;
+  };
+
   /** Moves the player, and all they could see that is not the building, n storeys up. Nothing in the picture may change. */
   L.slip = n => {
     const dy = n * H, was = lamps.map(l => l.fade);
-    p.pos.y += dy; U.drift.value += dy;
+    p.pos.y += dy; U.drift.value += dy; keyY += dy; key.position.y += dy; key.target.position.y += dy; key.target.updateMatrixWorld();
     lamps.forEach((l, i) => { l.fade = was[i + n] ?? 0; });
     v.points.forEach(q => { const i = lamps.indexOf(q.userData.l); if (i >= 0) q.userData.l = lamps[i - n] ?? null; });
     L.actors.forEach(b => { b.pos.y += dy; });
@@ -311,7 +330,7 @@ function build(g, cp) {
   L.tick = dt => {
     const at = area(), { x, z } = p.pos, h = p.pos.y;
     if (at !== L.space && phase < 4) { L.space = at; a.space(at); g.bed('amb_' + at, 0.45, 2); }
-    v.scene.fog.density += ((at === 'stairs' ? 0.115 : 0.04) - v.scene.fog.density) * Math.min(1, dt * 1.5);
+    v.scene.fog.density += ((at === 'stairs' ? 0.095 : 0.04) - v.scene.fog.density) * Math.min(1, dt * 1.5);
     const down = (NEAR - z) / (NEAR - FAR), k = Math.floor(-h / H + 0.02);
     if (phase < 2 && x < 0.1 && down > 0 && down < 1 && ((k === SEVEN && down > 0.6) || (phase && k === FIVE && down < 0.4))) {
       const n = k === SEVEN ? 1 : -1;
@@ -320,7 +339,7 @@ function build(g, cp) {
       if (!moved) { moved = true; wrong[laps + 1]?.(); }      // after the slip, or it goes up with everything else
     }
     if (moved && z > NEAR && Math.abs(h - y(SEVEN)) < 0.2) { moved = false; laps++; }
-    mirror(dt);
+    mirror(dt); rails(dt, at === 'stairs' && phase < 3);
     for (const d of [nine.doors.stairs, d5]) if (d.want && phase < 4 && p.pos.distanceTo(d.at) > 2.5 && !L.actors.some(b => b.pos.distanceTo(d.at) < 2)) d.set(0, { speed: 1 });       // further than an arm can open it from
     if (held && !met) held.queue = held.state === 'idle' && !(within(f54, p.pos) && p.pos.z > -10.9);      // it hears nobody through the wall until you have been in there
     if (held && !drawn && held.pos.z < CURTAIN && within(f54, held.pos)) draw(1);

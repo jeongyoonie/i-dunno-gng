@@ -219,7 +219,7 @@ export class View {
     cam.fov = fx.fov;
     cam.updateProjectionMatrix();
     U.wet.value = fx.wet;
-    for (const { intensity, shadow: s } of [this.fl, ...this.heroes]) s.autoUpdate = intensity > 0 || !s.map;     // a lamp that is off casts nothing
+    for (const { intensity, shadow: s } of [this.fl, ...this.heroes]) s.autoUpdate = intensity > 0.02 || !s.map;     // a lamp that is off casts nothing
     r.setRenderTarget(rt);
     r.render(this.scene, cam);
     if (this.sleeping) return;
