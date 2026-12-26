@@ -89,9 +89,10 @@ void main(){
   Y+=(g*.6+g2*.4)*grain*(.55+1.1*(1.-Y));C+=g2*grain*.35;
   Y+=glitch*bar*(h(vec2(gp.x*.3,ln))-.45)*.7*step(.45,h(vec2(floor(gp.x*.06),ln)));
   vec3 c=vec3(Y+.956*C.x+.621*C.y,Y-.272*C.x-.647*C.y,Y-1.106*C.x+1.703*C.y);
-  c*=.93+.07*sin(u.y*res.y*6.2831);
+  float tp=min(1.,grain*8.);                   // no grain, no tape: by day the lines and the dark corners go with it
+  c*=1.-.07*tp*(1.-sin(u.y*res.y*6.2831));
   float vg=smoothstep(1.15,.18,r2*1.9+hurt*.35+pulse*.12);
-  c*=mix(.12,1.,vg);
+  c*=mix(1.,mix(.12,1.,vg),tp);
   c=mix(c,vec3(dot(c,vec3(.33)))*vec3(1.,.42,.38),hurt*.75*(1.-vg*.6))*rim;
   c*=step(0.,u.x)*step(u.x,1.)*step(0.,u.y)*step(u.y,1.);
   gl_FragColor=vec4(mix(c,fadeC,fade),1.);

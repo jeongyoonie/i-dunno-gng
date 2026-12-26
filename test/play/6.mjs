@@ -31,7 +31,7 @@ export default async (h, o = {}) => {
     await h.use(/notice/);
     await pic('notice');
     await h.page.click('.put');
-    await h.walk(9, 0);
+    await h.walk(12, 0);
     await h.run(6);
     await h.page.waitForFunction(() => { G.tick(1 / 30); return document.querySelector('.calls .red'); }, null, { timeout: 20000 });
     await pic('it_rings');

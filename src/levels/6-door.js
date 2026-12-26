@@ -11,6 +11,7 @@ const THEIRS = [
   ['a', W, -19.2, 'n1_telly'], ['c', E, -17.2, 'n4_floor'], ['b', W, -15.2, 'n2_rung'], ['a', E, -13.4, 'n3_involved'], ['c', W, -11.6, 'n5_up'],
   ['a', E, -9.8, 'n1_spyhole'], ['b', W, -8.6, 'n2_coat'], ['a', E, -5.2, 'n3_someone'], ['c', W, -3.4, 'n4_stopped'], ['c', E, -1.4, 'n5_seventeen'],
 ];
+const CROWD = [[0.62, -0.62], [0.12, -0.95], [1.06, -1.02], [0.6, -1.45], [0, -1.8], [1.25, -1.85]];
 
 export const door = { card: '“Open the door”', clock: '03:16', build };
 
@@ -57,11 +58,21 @@ function build(g, cp) {
   L.use({ at: tel, r: 0.25, label: 'Answer the phone', when: () => waiting, act: () => { chosen = answering; } });
 
   function* inside() {
-    if (cp === 'start') { yield () => p.pos.z > 1; f.front.locked = 'never'; people.forEach(n => { n.creep = 0.8; }); }
-    f.front.set(0, { speed: 0.7 });
+    if (cp === 'start') {
+      yield () => p.pos.z > 1;
+      f.front.locked = 'never'; f.hallLight.on = true;
+      // They have come to see you in. Look round, or do not: it shuts.
+      let t = g.time + 6;
+      yield () => !L.seen(outside, 0.5) || g.time > t;
+      if (g.time < t) CROWD.forEach(([x, z], i) => { const n = people.at(-1 - i); n.creep = 0; n.pos.set(x, 0, z); n.yaw = n.toYaw = (0.6 - x) * 0.4; });
+      t = g.time + 2.5;
+      yield () => L.seen(outside, 0) || g.time > t;
+      yield 0.5;
+    }
+    f.front.set(0, { speed: 0.4 });
     f.hallLight.on = true; p.speed = 0.8;
     g.checkpoint('flat', cp === 'flat');
-    yield 1.2;
+    yield () => !f.front.open;
     people.splice(0).forEach(n => { n.solid.on = false; n.remove(); }); nine.lights.forEach(l => { l.on = false; });
     g.bed('amb_flat', 0.35);
     yield 1;
@@ -106,6 +117,20 @@ function build(g, cp) {
 
   // ── Unit 31 ──
   let worn = false;
+  const arm = ['upperarm_r', 'lowerarm_r', 'hand_r'].map(n => him.c.bone(n)), at = b => b.getWorldPosition(V());
+  const swing = (b, end, to) => {
+    const o = at(b), P = b.parent.getWorldQuaternion(new THREE.Quaternion()), q = new THREE.Quaternion().setFromUnitVectors(at(end).sub(o).normalize(), to.clone().sub(o).normalize());
+    b.quaternion.premultiply(P.clone().invert().multiply(q).multiply(P));
+    b.updateWorldMatrix(false, true);
+  };
+  const reach = to => {
+    him.obj.updateMatrixWorld(true);
+    const [u, l, h] = arm, s = at(u), a = at(l).distanceTo(s), b = at(h).distanceTo(at(l)), d = to.clone().sub(s), D = Math.min(d.length(), a + b - 0.01), x = (a * a - b * b + D * D) / 2 / D;
+    d.normalize();
+    const out = V(-0.5, -1, 0); out.addScaledVector(d, -out.dot(d)).normalize();               // the elbow hangs down and out
+    swing(u, l, s.clone().addScaledVector(d, x).addScaledVector(out, Math.sqrt(Math.max(0, a * a - x * x))));
+    swing(l, h, s.addScaledVector(d, D));
+  };
   L.tick = () => {
     if (!worn) return;
     him.pos.set(p.pos.x + Math.sin(p.yaw) * 0.14, 0, p.pos.z + Math.cos(p.yaw) * 0.14); him.yaw = him.toYaw = p.yaw + Math.PI;
@@ -150,16 +175,20 @@ function build(g, cp) {
     g.bed('amb_corridor', 0.3);
     g.fade(0, 3);
     let foot = p.foot;
-    yield () => { if (p.foot !== foot) { foot = p.foot; a.any('of_step', 4, { bus: 'head', vol: 0.5 }); } return p.pos.z > -1.05; };
+    yield () => { if (p.foot !== foot) { foot = p.foot; a.any('of_step', 4, { bus: 'head', vol: 0.5 }); } return p.pos.z > -1; };
     p.frozen = true;
-    p.aim = { at: V(0.6, 1.5, 0), speed: 2.5 };
-    g.tween(p.pos, 'x', 0.6, 0.8);
+    p.aim = { at: V(0.56, 1.72, 0), speed: 2.5 };
+    g.tween(p.pos, 'x', 0.6, 0.8); g.tween(p.pos, 'z', -0.76, 1.4);
+    hero(g, 0, 9, 0xf4efd2, [0.02, 2.3, -1.75], [0.46, 1.6, -0.35], 0.36, 1);
     p.grip = { label: 'Knock', k: 0 };
     yield 0.4;
     yield () => g.input.hit('use');
     p.grip = null; worn = 'knocking';
     him.play('knock', { once: true, fade: 0.3 });
-    yield 0.75;
+    const up = { k: 0 }, first = g.time + 0.8;
+    him.pose = () => reach(V(0.34, 1.1, -0.7).lerp(V(0.47, 1.68, -0.2 - 0.09 * Math.abs(Math.sin(Math.PI / 0.378 * Math.max(-0.19, Math.min(0.756, g.time - first))))), up.k));       // three, in time with the sound
+    g.tween(up, 'k', 1, 0.65);
+    yield 0.8;
     breath.stop(0.02);
     a.play('knock_hard', { bus: 'head', vol: 0.8 }); g.hear('three knocks');
     yield 3.6;
@@ -167,6 +196,7 @@ function build(g, cp) {
     yield 0.7;
     yield g.say('op_c_thatllbe', { at: her, vol: 0.7, lp: 1100, as: g.name.toUpperCase() });
     yield 1.4;
+    g.tween(up, 'k', 0, 1.6);
     a.play('chain_on', { at: outside, vol: 0.7, rate: 0.85 }); yield 1.7;
     a.play('door_unlock', { at: outside, vol: 0.7 }); yield 1;
     f.front.set(0.3, { speed: 0.4 });
@@ -190,16 +220,18 @@ function build(g, cp) {
 function morning(g) {
   const L = new Level(g), { audio: a, player: p, view: v, ui } = g, steps = (x0, x1, d) => Array.from({ length: Math.round((x1 - x0) / d) + 1 }, (_, i) => x0 + i * d);
   L.space = 'out'; L.quiet = true;
-  L.ground('paving', -14, -1.7, 22, 1.7); L.ground('asphalt', -30, -10, 40, -1.7); L.ground('grass', -30, 1.7, 40, 14); L.ground('grass', -30, -16, 40, -10);
-  L.box('concrete', -30, 0, -1.82, 40, 0.06, -1.7, { solid: false }); L.box('concrete', -30, 0, -10.1, 40, 0.06, -9.98, { solid: false });
-  L.solid(-14, 0, 1.55, 22, 3, 1.7, { clear: true }); L.solid(-14, 0, -1.7, 22, 3, -1.55, { clear: true }); L.solid(-11, 0, -2, -10.8, 3, 2, { clear: true }); L.solid(16, 0, -2, 16.2, 3, 2, { clear: true });
-  L.sheet('facade', V(10, 0, 14), V(-1, 0, 0), V(0, 1, 0), steps(-15, 15, 3), steps(0, 42, 2.8), () => 1);
-  L.sheet('facade', V(0, 0, -16), V(1, 0, 0), V(0, 1, 0), steps(-30, 42, 3), steps(0, 8.4, 2.8), () => 1);
+  L.ground('paving', -44, -1.7, 56, 1.7); L.ground('asphalt', -44, -10, 56, -1.7); L.ground('grass', -44, 1.7, 56, 60, { surf: 'grass' }); L.ground('paving', -44, -16, 56, -10);
+  L.box('concrete', -44, 0, -1.82, 56, 0.06, -1.7, { solid: false }); L.box('concrete', -44, 0, -10.1, 56, 0.06, -9.98, { solid: false });
+  for (const [x0, z0, x1, z1] of [[-13, -9.8, -12.8, 8], [16, -9.8, 16.2, 8], [-13, -10, 16, -9.8], [-13, 8, 16, 8.2]]) L.solid(x0, 0, z0, x1, 3, z1, { clear: true });
+  const block = (x, z, u, n, floors) => L.sheet('facade', V(x, 0, z), u, V(0, 1, 0), steps(0, n * 3, 3), steps(0, floors * 2.8, 2.8), () => 1);
+  block(25, 14, V(-1, 0, 0), 10, 16); block(-44, -16, V(1, 0, 0), 33, 3); block(-8, 38, V(-1, 0, 0), 12, 5); block(56, -16, V(0, 0, 1), 18, 4); block(-44, 38, V(0, 0, -1), 18, 2);
   L.decal('sign_nightjar', 7.2, 1.85, 13.99, 'n');
-  L.prop('car_a', -4.6, -8.6, { yaw: Math.PI / 2 }); L.prop('car_b', 9.5, -3.2, { yaw: -Math.PI / 2 }); L.prop('car_a', 19, -8.5, { yaw: Math.PI / 2 + 0.03 });
-  for (const x of [-7, 5, 17]) L.prop('lamp_post', x, -1.45, { yaw: Math.PI, solid: false });
-  for (const [x, z, s] of [[-5, 6.4, 1], [2.4, 8.8, 0.85], [15.5, 5.6, 1.1], [-12, -13, 1], [6, -13.4, 1.15]]) L.prop('tree_bare', x, z, { yaw: x, scale: s, solid: false });
-  L.prop('bench', -1.6, 2.5, { face: 'n', solid: false }); L.prop('bin', -0.4, 2.4); L.prop('wheelie_bin', 11.6, 2.4, { yaw: 0.2 }); L.prop('wheelie_bin', 12.4, 2.5, { yaw: -0.1 });
+  const stand = (name, x, z, o, w, d) => { L.prop(name, x, z, o); L.decal('blob', x, 0, z, 'u', { w, h: d }); };
+  stand('car_a', -4.6, -8.6, { yaw: Math.PI / 2 }, 5.4, 2.6); stand('car_b', 11.5, -3.2, { yaw: -Math.PI / 2 }, 5.4, 2.6); stand('car_a', 23, -8.5, { yaw: Math.PI / 2 + 0.03 }, 5.4, 2.6);
+  for (const x of [-22, -7, 6, 20]) stand('lamp_post', x, -1.45, { yaw: Math.PI }, 0.8, 0.8);
+  for (const [x, z, s] of [[-5, 6.4, 1], [1.4, 9.8, 0.85], [15, 6, 1.1], [-19, 5, 1.1], [27, 4.5, 0.9], [-12, -12, 1], [7, -12.4, 1.15]]) stand('tree_bare', x, z, { yaw: x, scale: s }, 1.7, 1.7);
+  stand('bench', -1.6, 2.5, { face: 'n' }, 2.2, 1); stand('bin', -0.4, 2.4, {}, 0.9, 0.9); stand('wheelie_bin', 13.6, 2.4, { yaw: 0.2 }, 1, 1.1); stand('wheelie_bin', 14.4, 2.5, { yaw: -0.1 }, 1, 1.1);
+  stand('phone_box', 9.2, 2.5, { face: 'n' }, 1.7, 1.7);                                      // it does not ring
   L.decal('leaves', 1.5, 0, 0.6, 'u'); L.decal('puddle', -3.4, 0, -3.4, 'u', { w: 2, h: 1.2 }); L.decal('leaves', 8, 0, -1.2, 'u');
   // DID YOU SEE OR HEAR ANYTHING?
   L.box('metal_paint', 4.18, 0, 2.08, 4.24, 1.45, 2.16, { solid: false }); L.box('metal_paint', 4.96, 0, 2.08, 5.02, 1.45, 2.16, { solid: false }); L.box('metal_paint', 4.16, 0.3, 2.06, 5.04, 1.48, 2.1);
@@ -213,18 +245,17 @@ function morning(g) {
     yield 1;
     yield g.say('op_1_good', { bus: 'head' });
     yield 2.5;
-    Object.assign(v.fx, { sat: 1, grain: 0.05, air: 0, ao: 1, bloom: 0.25 });
-    v.scene.background.setRGB(0.5, 0.55, 0.6); v.scene.fog.color.setRGB(0.5, 0.55, 0.6); v.scene.fog.density = 0.011;
+    Object.assign(v.fx, { sat: 1, grain: 0.025, air: 0, ao: 1, bloom: 0.25 });
+    v.scene.background.setRGB(0.5, 0.55, 0.6); v.scene.fog.color.setRGB(0.5, 0.55, 0.6); v.scene.fog.density = 0.016;
     v.sky.color.set(0xd5dde6); v.sky.intensity = 2;
     v.heroes[0].distance = 0; hero(g, 0, 2600, 0xfff0dc, [-26, 22, -20], [2, 0, 0], 0.7, 0.3);
     p.put(-8.6, 0, 0.1, -Math.PI / 2);
-    p.speed = 0.85; g.noRun = true;
     a.play('amb_dawn', { bus: 'amb', loop: true, vol: 0.8, fade: 3 });
     g.fade(0, 3.5);
     const t0 = g.time;
     yield 9;
     a.play('cat', { at: V(12, 0.6, 3.6), vol: 0.5, ref: 3 });
-    yield () => !ui.paper && (p.pos.x > 8 || g.time > t0 + 50);
+    yield () => !ui.paper && (p.pos.x > 11.5 || g.time > t0 + 50);
     a.fadeBus('amb', 0, 3.4);
     yield g.fade(1, 3.4);
     p.frozen = true;
