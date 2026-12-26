@@ -4,7 +4,7 @@ import { mat } from '../engine/materials.js';
 import { Actor, flat as gap } from '../actors/actor.js';
 import { Officer } from '../actors/officer.js';
 import { Unit } from '../actors/unit.js';
-import { landline } from './nightjar.js';
+import { landline, clock } from './nightjar.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), BLUE = 0x2a62ff, UP = 2.75, CODE = '1711';
 
@@ -79,6 +79,15 @@ function build(g, cp) {
   // four lots, so that a torch only has to light the one it points at
   for (const lot of [[['b', -12.3, -8, 0], ['a', -7.6, -7.7, Math.PI]], [['a', -0.9, -7.8, 0.03], ['b', 1.7, -8, Math.PI], ['a', 6.7, -7.7, 0.02], ['a', 12.5, -7.9, Math.PI]],
     [['a', -8.4, -18.2, 0], ['b', -1.2, -18.4, Math.PI]], [['b', 6.2, -18.3, -0.04], ['a', 12.3, -18.2, Math.PI]]]) L.part(() => { for (const [n, x, z, yaw] of lot) L.prop('car_' + n, x, z, { yaw }).solid.wall = true; });
+
+  // white lines, and what people leave
+  for (const [z0, xs] of [[-10.4, [-13.6, -11, -8.9, -6.3, -4.1, -2.2, 0.4, 3, 5.4, 8, 11.2, 13.7]], [-20.7, [-12.3, -9.7, -7.1, -4.8, -2.5, 0.1, 2.5, 4.9, 7.5, 11, 13.6]]]) for (const x of xs) L.box('flat_b9b5a6', x - 0.05, 0, z0, x + 0.05, 0.003, z0 + 4.8, { solid: false });
+  L.prop('pushchair', 13.2, -12.7, { yaw: -1.9 }); L.prop('wheelie_bin', 13.2, -25.3, { yaw: 0.1 }); L.prop('wheelie_bin', 12.4, -25.4, { yaw: -0.2 });
+  L.prop('cone', -2.4, 12.6); L.prop('cone', 0.5, 12.9); L.prop('ticket_machine', 2.6, 4.4, { face: 'w' });
+  for (const [n, x, z, w, h, rot = 0] of [['oil', 9.3, -18.3, 1.3, 1.3], ['oil', -4.2, -8.2, 1.1, 1.1, 2], ['tyre', 0.2, -13.3, 0.5, 4, 1.5], ['puddle', -2.6, -3.6, 1.8, 1.5], ['puddle', 5.2, -13.6, 1.4, 1.9, 1], ['litter', -12.9, -24.9, 1, 1], ['puddle', -1.7, 10.6, 2, 2.4], ['leaves', -0.4, 14.6, 1.4, 1.4]]) L.decal(n, x, 0.003, z, 'u', { w, h, rot });
+  L.decal('graffiti_rang', 9.3, 1.5, -25.995, 's', { w: 1.9, h: 0.95 }); L.decal('graffiti_heard', -13.995, 1.5, -13.2, 'e', { w: 2.6, h: 1.04 });       // where 7 stands with a torch, and where 22 does
+  L.decal('stain_damp', 6, UP - 0.004, -13, 'd', { w: 2, h: 2 }); L.decal('stain_drip_2', 13.995, 1.7, -8.8, 'w'); L.decal('stain_drip_1', -9.4, 1.75, -25.995, 's');
+  L.decal('calendar', 7.395, 1.5, 2.5, 'w'); L.decal('notice_b', 4.1, 1.5, 3.695, 'n'); clock(L, 5.6, 1.95, 3.7, 'n');
 
   // ── The way out, and the stairs behind it ──
   const exit = L.door({ x: -11.6, z: -26.08, face: 's', prop: 'fire_door', w: 0.92, h: 2.05, swing: -1, locked: 'never', metal: true });
@@ -187,10 +196,10 @@ function build(g, cp) {
 
   // ── The door out of the booth: a code, and a telephone cord wound round the handle ──
   L.box('metal_paint', 4.47, 0, 0.16, 4.52, 2.4, 0.21, { solid: false });
-  const wound = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Array.from({ length: 170 }, (_, i) => {
-    const t = i / 169, w = t * 14 * Math.PI, c = Math.min(1, Math.max(0, (t - 0.7) / 0.3));      // seven turns round the handle and the pipe, and a tail
-    return V(4.4 + Math.cos(w) * 0.115 * (1 - c), 1.05 + Math.sin(w) * 0.035 + Math.sin(i * 2.2) * 0.012 - c * 0.42 + t * 0.05, 0.225 + Math.sin(w * 0.5) * 0.02 + Math.cos(i * 2.2) * 0.012);
-  })), 340, 0.0055, 5), new THREE.MeshStandardMaterial({ color: 0x8d8872, roughness: 0.5 }));
+  const wound = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Array.from({ length: 320 }, (_, i) => {
+    const t = Math.min(1, i / 150), w = t * 10.5 * Math.PI, c = Math.max(0, (i - 150) / 169), k = c * 95, r = Math.min(1, c * 8) * 0.011;      // five turns round the handle and the pipe, and a tail that has kept its curl
+    return V(4.41 + Math.cos(w) * 0.105 + c * 0.03 + Math.sin(c * 5) * 0.03 + Math.cos(k) * r, 0.985 + t * 0.115 + Math.sin(w * 0.37 + 1) * 0.012 - c * 0.55, 0.215 + Math.sin(w) * 0.04 + Math.sin(k) * r);
+  })), 1100, 0.0062, 5), new THREE.MeshStandardMaterial({ color: 0x8d8872, roughness: 0.5 }));
   wound.castShadow = true;
   L.group.add(wound);
   const pad = V(4.74, 1.36, 0.19);
