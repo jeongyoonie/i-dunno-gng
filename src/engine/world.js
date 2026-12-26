@@ -280,8 +280,8 @@ export class Level {
 
   // ── Light ──────────────────────────────────────────────────────────────────
   /** i: candela. kind: steady | tube | dying | tv | beacon. mesh: a prop part that glows with it. */
-  light({ x, y, z, color = 0xffd9a0, i = 6, d = 10, kind = 'steady', on = true, mesh, glow = 2.2, buzz = false }) {
-    const l = { pos: V(x, y, z), color: new THREE.Color(color), i, d, kind, on, k: on ? 1 : 0, fade: 0, seed: rnd() * 100, mesh: mesh && [], glow };
+  light({ x, y, z, color = 0xffd9a0, i = 6, d = 10, kind = 'steady', on = true, mesh, glow = 2.2, buzz = false, air = 1 }) {      // air: how much of it hangs in the air
+    const l = { pos: V(x, y, z), color: new THREE.Color(color), i, d, kind, on, k: on ? 1 : 0, fade: 0, seed: rnd() * 100, mesh: mesh && [], glow, air };
     mesh?.traverse(m => { if (m.isMesh && m.material.emissive) { if (!m.userData.own) m.material = m.material.clone(); m.material.emissive.copy(l.color); l.mesh.push(m.material); } });
     if (buzz) l.buzz = this.g.audio.play('buzz_light', { at: l.pos, vol: 0.12, loop: true, ref: 0.8 });
     this.lights.push(l);

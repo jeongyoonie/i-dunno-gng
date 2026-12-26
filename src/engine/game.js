@@ -161,10 +161,10 @@ export class Game {
     this.level = null;
     old?.dispose();
     this.tasks.length = 0; this.lines.length = 0; this.freeAt = 0; this.asking = null;
-    Object.assign(this.view.fx, { glitch: 0, hurt: 0, pulse: 0, expo: 1, sat: 0.72, air: 0.05, bloom: 0.5, ao: 1.5, fov: 62, grain: 0.13, lens: 0 });
+    Object.assign(this.view.fx, { glitch: 0, hurt: 0, pulse: 0, expo: 1, sat: 0.72, air: 0.05, bloom: 0.5, ao: 1.5, fov: 62, grain: 0.13, lens: 0, haze: 0.003, wet: 0 });
     Object.assign(this, { shot: null, amb: null, noBreath: false, fear: 0, scare: 0, quake: 0, lightHealth: 1, noLight: false, noRun: false, falsePause: null, onHang: null });
     const { view: v } = this;
-    v.tint.set(1, 1, 1);
+    v.tint.set(1, 1, 1); v.glow.set(0, 0, 0);
     v.heroes.forEach(h => { Object.assign(h, { intensity: 0, decay: 1.6, distance: 30 }); });
     v.fl.distance = 26;
     v.scene.fog.color.set(0); v.scene.fog.density = 0.02; v.scene.background.set(0); v.sky.intensity = 0.05; v.sky.color.set(0x8090a0);

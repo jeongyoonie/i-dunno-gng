@@ -5,6 +5,7 @@ import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 export const U = {
   time: { value: 0 }, shift: { value: 0 }, shiftAt: { value: new THREE.Vector3() },
   drift: { value: 0 },             // how far the world has been moved under the player: what hangs in the air has to come along
+  wet: { value: 0 },               // rain on whatever faces up, 0..1
   flPos: { value: new THREE.Vector3() }, flDir: { value: new THREE.Vector3(0, 0, -1) }, flCos: { value: 0.8 }, flOn: { value: 0 },
 };
 
@@ -16,10 +17,13 @@ mix(mix(h13(i+e.yyx),h13(i+e.xyx),f.x),mix(h13(i+e.yxx),h13(i+e.xxx),f.x),f.y),f
 `;
 
 const VERT = 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}';
-const pass = (uniforms, fragmentShader) => new FullScreenQuad(new THREE.ShaderMaterial({
-  uniforms, fragmentShader: 'varying vec2 vUv;\n' + fragmentShader, vertexShader: VERT, depthTest: false, depthWrite: false,
+// The camera stops down when much of the picture is burnt out: how far, from the bloom, once a frame.
+const METER = `varying vec2 vUv;varying float ex;uniform sampler2D tBloom;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);vec3 s=vec3(0);
+for(int i=0;i<48;i++)s+=min(texture2D(tBloom,vec2(float(i%8)+.5,float(i/8)+.5)/vec2(8.,6.)).rgb,vec3(1.));ex=1./(1.+dot(s,vec3(.3,.59,.11))*.05);}`;
+const pass = (uniforms, fragmentShader, vertexShader = VERT) => new FullScreenQuad(new THREE.ShaderMaterial({
+  uniforms, fragmentShader: 'varying vec2 vUv;\n' + fragmentShader, vertexShader, depthTest: false, depthWrite: false,
 }));
-const v = value => ({ value });
+const v = value => ({ value }), vecs = n => Array.from({ length: n }, () => new THREE.Vector3());
 
 const BRIGHT = `uniform sampler2D t;uniform vec2 px;void main(){vec3 c=vec3(0);
 for(int i=0;i<4;i++){vec2 o=(vec2(i&1,i>>1)-.5)*px*2.;c+=min(texture2D(t,vUv+o).rgb,vec3(12.));}c*=.25;
@@ -28,16 +32,25 @@ const BLUR = `uniform sampler2D t;uniform vec2 d;void main(){vec3 c=texture2D(t,
 for(int i=1;i<5;i++){float w=i==1?.195:i==2?.122:i==3?.054:.016;c+=(texture2D(t,vUv+d*float(i)*1.4).rgb+texture2D(t,vUv-d*float(i)*1.4).rgb)*w;}
 gl_FragColor=vec4(c,1.);}`;
 
-// Low-res: contact shadow from depth, the phone's beam hanging in the air, bloom, exposure, tape-ish grade.
+// Low-res: contact shadow from depth, floors that shine back (alpha = 1 - how wet, see materials.js), light hanging in the air round lamps
+// and in the phone's beam, bloom, exposure, tape-ish grade.
 const GRADE = NOISE + /* glsl */`
-uniform sampler2D tCol,tDep,tBloom;uniform mat4 iproj,camW;uniform vec2 pscale;
-uniform vec3 lp,ld,tint,beamC;uniform float lcos,lint,time,aoK,bloomK,expo,sat,air,lift;
+varying float ex;uniform sampler2D tCol,tDep,tBloom;uniform mat4 iproj,camW,proj;uniform vec2 pscale,hK[2];
+uniform vec3 up,sky,glow,pP[6],pC[6],hP[2],hD[2],hC[2];uniform float haze;
+uniform vec3 lp,ld,tint,beamC;uniform float lcos,lint,time,aoK,bloomK,expo,sat,air,lift,aspect,dark;
 float ign(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
 vec3 vp(vec2 u){vec4 p=iproj*vec4(vec3(u,texture2D(tDep,u).r)*2.-1.,1.);return p.xyz/p.w;}
+// What hangs in the air from o along d, as far as L: round every lamp, and in the cones of the two that matter.
+vec3 air3(vec3 o,vec3 d,float L,float j){vec3 s=vec3(0);
+  for(int i=0;i<6;i++){vec3 k=o-pP[i];float b=dot(d,k),q=inversesqrt(max(dot(k,k)-b*b,.006));float x=q*(atan((L+b)*q)-atan(b*q));s+=pC[i]*x*(.12+.5*x)*smoothstep(.1,3.4,length(k));}
+  for(int i=0;i<2;i++)if(hC[i].r>0.){vec3 k=hP[i]-o;float b=dot(d,k),D=sqrt(max(dot(k,k)-b*b,.09)),A=atan(-b/D),B=atan((min(L,30.)-b)/D),q=0.;
+    for(int n=0;n<8;n++)q+=smoothstep(hK[i].x,hK[i].y,dot(normalize(d*(b+D*tan(mix(A,B,(float(n)+j)/8.)))-k),hD[i]));
+    s+=hC[i]*q*(B-A)/(8.*D)*smoothstep(.1,3.4,length(k));}
+  return s*haze;}
 vec3 film(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
 void main(){
-  vec3 c=texture2D(tCol,vUv).rgb,p=vp(vUv);
-  float j=ign(gl_FragCoord.xy+fract(time)*61.),z=-p.z;
+  vec4 tc=texture2D(tCol,vUv);vec3 c=tc.rgb,p=vp(vUv),V=normalize(p);
+  float j=ign(gl_FragCoord.xy+fract(time)*61.),z=-p.z,W=1.-tc.a;
   if(z>.55&&z<30.){
     vec3 n=normalize(cross(dFdx(p),dFdy(p)));float s=0.;
     for(int i=0;i<9;i++){float a=float(i)*2.4+j*6.283,q=(float(i)+.5)/9.;
@@ -45,16 +58,31 @@ void main(){
       s+=max(0.,dot(n,d/l)-.15)*(1.-smoothstep(0.,.8,l));}
     c*=1.-min(.85,s/9.*aoK);
   }
+  if(W>.03&&z<60.){
+    vec3 wp=(camW*vec4(p,1.)).xyz,N=normalize(up+(vec3(vn(wp*7.),vn(wp*7.+31.),vn(wp*7.+57.))-.5)*(.05+.16*(1.-W))),R=reflect(V,N),r=sky+glow*exp(-7.*max(dot(R,up),0.));
+    float t=.03*z+.05+.05*j,far=40.;
+    for(int i=0;i<24;i++){vec3 q=p+R*t;vec4 h=proj*vec4(q,1.);vec2 u=h.xy/h.w*.5+.5;
+      if(q.z>-.05||u.x<0.||u.x>1.||u.y>1.||u.y<0.)break;
+      float dz=vp(u).z-q.z;
+      if(dz>0.&&dz<.2+t*.4){vec3 h=texture2D(tCol,u).rgb;if(h.g<1.8){vec2 e=smoothstep(0.,.12,min(u,1.-u));r=mix(r,min(h,vec3(.6)),e.x*e.y);far=t;break;}}      // the lamps themselves are too thin to hit: air3 has them
+      t*=1.2+.12*j;}
+    float F=.05+.95*pow(1.-max(-dot(V,N),0.),4.);
+    c=mix(c,r+air3(p,R,far,j)*1.6,min(1.,F*W*1.15));
+  }
   if(lint>0.){
-    vec3 d=normalize(p);float L=min(length(p),9.),st=L/12.,s=0.;
-    for(int i=0;i<12;i++){vec3 q=d*(float(i)+j)*st,w=q-lp;float l=length(w);
-      float k=smoothstep(lcos,mix(lcos,1.,.6),dot(w/l,ld));
-      vec3 wp=(camW*vec4(q,1.)).xyz;
-      s+=k/(.35+l*l)*(.35+1.3*vn(wp*2.1+vec3(time*.13,-time*.07,time*.1)));}
+    float L=min(length(p),10.),st=L/12.,s=0.;
+    for(int i=0;i<12;i++){vec3 q=V*(float(i)+j)*st,w=q-lp;float l=length(w);
+      float k=smoothstep(lcos,1.,dot(w/l,ld));
+      vec3 wp=(camW*vec4(q,1.)).xyz+vec3(time*.13,-time*.07,time*.1);
+      s+=k*k/(.6+l*l)*(.1+2.2*vn(wp*1.4)*vn(wp*3.7+9.));}
     c+=beamC*s*st*lint*air;
   }
+  c+=air3(vec3(0),V,min(length(p),70.),j)+glow*exp(-7.*max(dot(V,up),0.))*(1.-exp(-z*z*.0012));
   c+=texture2D(tBloom,vUv).rgb*bloomK;
-  c=film(c*expo);
+  vec2 e=(vUv-.5)*vec2(aspect,1.);
+  c*=expo*ex*mix(1.,pow(mix(.12,1.,smoothstep(1.15,.18,dot(e,e)*1.9)),1.6),dark);      // the lens: before the film, so that a lamp in the corner stays a lamp
+  float m=max(c.r,max(c.g,c.b))+1e-5;
+  c=mix(c/m*film(vec3(m)),film(c),.5);         // and keeps some of its colour
   float y=dot(c,vec3(.3,.59,.11));
   c=mix(vec3(y),c,sat)*tint;
   c=pow(max(c,0.),vec3(.4545))+lift*(1.-y);
@@ -63,7 +91,7 @@ void main(){
 
 // Full-res: a tape of it. Chroma lags and smears, luma rings, lines jitter, heads clog when it is near.
 const TAPE = NOISE + /* glsl */`
-uniform sampler2D t;uniform vec2 res;uniform float time,glitch,grain,hurt,pulse,fade,aspect,lens,fov;uniform vec3 fadeC;
+uniform sampler2D t;uniform vec2 res;uniform float time,glitch,grain,hurt,pulse,fade,aspect,lens,fov,dark;uniform vec3 fadeC;
 float h(vec2 p){return h13(vec3(p,floor(time*24.)));}
 vec3 yiq(vec3 c){return vec3(dot(c,vec3(.299,.587,.114)),dot(c,vec3(.596,-.274,-.322)),dot(c,vec3(.211,-.523,.312)));}
 void main(){
@@ -86,13 +114,13 @@ void main(){
   vec2 C=vec2(0);for(int i=0;i<6;i++)C+=yiq(texture2D(t,u-vec2(px.x*(float(i)*1.5-1.5+glitch*9.),0)).rgb).yz;C/=6.;
   vec2 gp=floor(u*res);
   float g=h(gp)-.5,g2=h(floor(gp*vec2(.25,1.))+77.)-.5;
-  Y+=(g*.6+g2*.4)*grain*(.55+1.1*(1.-Y));C+=g2*grain*.35;
+  float sq=sqrt(clamp(Y,0.,1.));Y+=(g*.6+g2*.4)*grain*(.35+2.*sq*(1.-Y));C+=g2*grain*(.12+.3*sq);      // black stays black
   Y+=glitch*bar*(h(vec2(gp.x*.3,ln))-.45)*.7*step(.45,h(vec2(floor(gp.x*.06),ln)));
   vec3 c=vec3(Y+.956*C.x+.621*C.y,Y-.272*C.x-.647*C.y,Y-1.106*C.x+1.703*C.y);
   float tp=min(1.,grain*8.);                   // no grain, no tape: by day the lines and the dark corners go with it
   c*=1.-.07*tp*(1.-sin(u.y*res.y*6.2831));
   float vg=smoothstep(1.15,.18,r2*1.9+hurt*.35+pulse*.12);
-  c*=mix(1.,mix(.12,1.,vg),tp);
+  c*=mix(1.,mix(.12,1.,vg),tp)/mix(1.,mix(.12,1.,smoothstep(1.15,.18,r2*1.9)),dark);
   c=mix(c,vec3(dot(c,vec3(.33)))*vec3(1.,.42,.38),hurt*.75*(1.-vg*.6))*rim;
   c*=step(0.,u.x)*step(u.x,1.)*step(0.,u.y)*step(u.y,1.);
   gl_FragColor=vec4(mix(c,fadeC,fade),1.);
@@ -111,8 +139,9 @@ export class View {
     this.scene.add(this.cam);
     this.lines = 360;
     // What the rest of the game is allowed to turn.
-    this.fx = { glitch: 0, grain: 0.13, hurt: 0, pulse: 0, fade: 1, expo: 1, sat: 0.72, air: 0.05, bloom: 0.5, ao: 1.5, bright: 0, fov: 62, lens: 0 };
+    this.fx = { glitch: 0, grain: 0.13, hurt: 0, pulse: 0, fade: 1, expo: 1, sat: 0.72, air: 0.05, bloom: 0.5, ao: 1.5, bright: 0, fov: 62, lens: 0, haze: 0.003, wet: 0 };      // haze: how much of a lamp hangs in the air
     this.tint = new THREE.Color(1, 1, 1);
+    this.glow = new THREE.Color(0, 0, 0);                    // over the horizon, out of doors
     this.fadeColor = new THREE.Color(0, 0, 0);
     this.scene.fog = new THREE.FogExp2(0x000000, 0.02);
     this.scene.background = new THREE.Color(0);
@@ -150,14 +179,18 @@ export class View {
 
     this.bright = pass({ t: v(null), px: v(new THREE.Vector2()) }, BRIGHT);
     this.blur = pass({ t: v(null), d: v(new THREE.Vector2()) }, BLUR);
+    const aspect = v(1), dark = v(1);
     this.grade = pass({
+      aspect, dark,
       tCol: v(null), tDep: v(null), tBloom: v(null), iproj: v(new THREE.Matrix4()), camW: v(new THREE.Matrix4()), pscale: v(new THREE.Vector2()),
       lp: v(new THREE.Vector3()), ld: v(new THREE.Vector3()), tint: v(this.tint), beamC: v(new THREE.Color(0.8, 0.88, 1)),
+      proj: v(new THREE.Matrix4()), up: v(new THREE.Vector3()), sky: v(new THREE.Color()), glow: v(this.glow), haze: v(0),
+      pP: v(vecs(6)), pC: v(vecs(6)), hP: v(vecs(2)), hD: v(vecs(2)), hC: v(vecs(2)), hK: v([new THREE.Vector2(), new THREE.Vector2()]),
       lcos: v(0), lint: v(0), time: U.time, aoK: v(1), bloomK: v(1), expo: v(1), sat: v(1), air: v(0), lift: v(0),
-    }, GRADE);
+    }, GRADE, METER);
     this.tape = pass({
       t: v(null), res: v(new THREE.Vector2()), time: U.time, glitch: v(0), grain: v(0), hurt: v(0), pulse: v(0),
-      fade: v(1), aspect: v(1), lens: v(0), fov: v(1), fadeC: v(this.fadeColor),
+      fade: v(1), aspect, dark, lens: v(0), fov: v(1), fadeC: v(this.fadeColor),
     }, TAPE);
     addEventListener('resize', () => this.resize());
     this.resize();
@@ -185,6 +218,7 @@ export class View {
     r.info.reset();
     cam.fov = fx.fov;
     cam.updateProjectionMatrix();
+    U.wet.value = fx.wet;
     for (const { intensity, shadow: s } of [this.fl, ...this.heroes]) s.autoUpdate = intensity > 0 || !s.map;     // a lamp that is off casts nothing
     r.setRenderTarget(rt);
     r.render(this.scene, cam);
@@ -203,8 +237,15 @@ export class View {
     m.pscale.value.set(cam.projectionMatrix.elements[0] / 2, cam.projectionMatrix.elements[5] / 2);
     m.lp.value.copy(U.flPos.value).applyMatrix4(cam.matrixWorldInverse);
     m.ld.value.copy(U.flDir.value).transformDirection(cam.matrixWorldInverse);
+    const eye = cam.matrixWorldInverse;
+    m.proj.value.copy(cam.projectionMatrix); m.up.value.set(0, 1, 0).transformDirection(eye); m.sky.value.copy(this.scene.background); m.haze.value = fx.haze;
+    this.points.forEach((q, i) => { m.pP.value[i].copy(q.position).applyMatrix4(eye); m.pC.value[i].setFromColor(q.color).multiplyScalar(q.intensity * (q.userData.l?.air ?? 1)); });
+    this.heroes.forEach((q, i) => {
+      m.hP.value[i].copy(q.position).applyMatrix4(eye); m.hD.value[i].copy(q.target.position).sub(q.position).transformDirection(eye); m.hC.value[i].setFromColor(q.color).multiplyScalar(q.intensity / (1 + q.intensity / 60));
+      m.hK.value[i].set(Math.cos(q.angle), Math.cos(q.angle * (1 - q.penumbra)) + 1e-3);
+    });
     m.lcos.value = U.flCos.value; m.lint.value = U.flOn.value;
-    m.aoK.value = fx.ao; m.bloomK.value = fx.bloom; m.expo.value = fx.expo * (1 + fx.bright); m.sat.value = fx.sat; m.air.value = fx.air; m.lift.value = fx.bright * 0.05;
+    m.aoK.value = fx.ao; m.bloomK.value = fx.bloom; m.expo.value = fx.expo * (1 + fx.bright); m.sat.value = fx.sat; m.air.value = fx.air; m.lift.value = fx.bright * 0.05; m.dark.value = fx.lens ? 0 : Math.min(1, fx.grain * 8);
     this.draw(this.grade, this.g);
     m = this.tape.material.uniforms;
     m.t.value = this.g.texture;
@@ -239,7 +280,7 @@ function cookie() {
   const c = document.createElement('canvas'), x = c.getContext('2d'), n = c.width = c.height = 256;
   x.fillStyle = '#000'; x.fillRect(0, 0, n, n);
   const g = x.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2);
-  for (const [o, l] of [[0, 255], [0.18, 235], [0.4, 150], [0.62, 95], [0.72, 105], [0.78, 60], [0.93, 14], [1, 0]]) g.addColorStop(o, `rgb(${l},${l},${l})`);
+  for (const [o, l] of [[0, 255], [0.14, 224], [0.32, 140], [0.55, 82], [0.7, 66], [0.76, 74], [0.82, 38], [0.94, 9], [1, 0]]) g.addColorStop(o, `rgb(${l},${l},${l})`);
   x.fillStyle = g; x.fillRect(0, 0, n, n);
   x.globalCompositeOperation = 'multiply';
   for (let i = 0; i < 26; i++) {

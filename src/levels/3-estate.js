@@ -11,17 +11,18 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z), clamp = (x, a, b) => Math.min
 const SIDE = 12, STREET = -24, PLAY = -36, APRON = -56, BANK = -70, OUT = -110.6, BOX = V(3.3, 1.36, -33.2), RED = V(9, 64, -190);
 const N_ROW = -64.5, S_ROW = -57.5, G0 = 13, GW = 2.6, G12 = V(27.7, 1, N_ROW), COURT = 29.6;
 const TUBES = [0, 1, 2, 3, 4, 5, 6].map(i => BANK - 4.6 - i * 5);
-const SODIUM = 0xffc890, FOG = new THREE.Color(0x37342d);
-const AIR = { out: [0.15, 1, 0.34], corridor: [0.09, 0.3, 0.07], tunnel: [0.04, 0.05, 0.035] };      // by reverb: fog, how bright it is, skylight. corridor: garage 12
+const SODIUM = 0xffc182, FOG = new THREE.Color(0x27323c);
+const GLOW = new THREE.Color(0.05, 0.032, 0.016);
+const AIR = { out: [0.13, 0.36, 0.24, 0.85], corridor: [0.08, 0.2, 0.07, 0], tunnel: [0.04, 0.05, 0.035, 1] };      // by reverb: fog, how bright it is, skylight, how wet the ground. corridor: garage 12
 
 export const estate = { card: '“Help is on its way”', clock: '03:10', build };
 
 function build(g, cp) {
-  const L = new Level(g), { audio: a, player: p, view: v, ui } = g, eye = v.cam.position, soft = blur(), hazes = [];
+  const L = new Level(g), { audio: a, player: p, view: v, ui } = g, eye = v.cam.position, soft = blur(), hazes = [], posts = [];
   L.space = 'out';
-  v.fx.air = 0.022;
+  v.fx.air = 0.022; v.fx.haze = 0.0036;
   v.fl.distance = 17;
-  v.sky.color.set(0xa89878);
+  v.sky.color.set(0x7d90a4);
 
   // ── Light in fog ──
   /** What the fog makes of a lamp: seen further off than the lamp itself, and whoever stands in front of it is cut out of it. */
@@ -35,13 +36,17 @@ function build(g, cp) {
     const q = L.prop('lamp_post', x, z, { yaw, solid: false }), at = q.parts.lamp.getWorldPosition(V());
     L.solid(x - 0.1, 0, z - 0.1, x + 0.1, 3, z + 0.1, { clear: true });
     const l = L.light({ x: at.x, y: at.y - 0.3, z: at.z, color: SODIUM, i: 38, d: 16, mesh: q.parts.lamp, ...o });
-    haze(at.x, at.y, at.z, 3.2, SODIUM, 1.1, l); haze(at.x, 3.2, at.z, 12, SODIUM, thick, l);
+    haze(at.x, at.y, at.z, 3.2, SODIUM, 1.1, l); haze(at.x, 3.2, at.z, 12, SODIUM, thick * 0.4, l);
+    posts.push(l); l.full = l.i;
     return l;
   };
 
   // ── The ground, and what keeps you on it ──
   const lay = (tex, x0, z0, x1, z1) => L.ground(tex, x0, z0, x1, z1, { surf: tex === 'grass' ? 'grass' : 'wet' });
   const wall = (x0, z0, x1, z1, h = 2.1, tex = 'brick', y = 0) => L.box(tex, x0, y, z0, x1, h, z1, { wall: true });
+
+  const trees = (...at) => at.forEach(([x, z, s]) => { L.prop('tree_bare', x, z, { yaw: x, scale: s, solid: false }); L.solid(x - 0.15, 0, z - 0.15, x + 0.15, 3, z + 0.15); });
+  L.group.add(beyond());
 
   // ── The tower ──
   const parts = [], part = (x0, z0, x1, z1, fn) => { const o = L.part(fn); parts.push({ o, x0, z0, x1, z1 }); return o; };
@@ -56,7 +61,7 @@ function build(g, cp) {
     L.decal('stain_drip_1', -3.4, 1.6, 0, 'n'); L.decal('puddle', 0.5, 0, -2.3, 'u');
     lay('paving', -2.4, STREET, 2.4, 0.5); lay('grass', -SIDE, STREET, -2.4, 0); lay('grass', 2.4, STREET, SIDE, 0);
     for (let z = -1.2; z > STREET; z -= 2.4) { L.prop('fence_panel', -SIDE, z, { face: 'e' }); L.prop('fence_panel', SIDE, z, { face: 'w' }); }
-    for (const [x, z, s] of [[-7.6, -9.5, 1], [8.2, -16, 0.9]]) { L.prop('tree_bare', x, z, { yaw: x, scale: s, solid: false }); L.solid(x - 0.15, 0, z - 0.15, x + 0.15, 3, z + 0.15); }
+    trees([-7.6, -9.5, 1], [8.2, -16, 0.9]);
     L.prop('bench', -3.2, -13.4, { face: 'e' }); L.prop('bin', -3.1, -15.2);
     // DID YOU SEE OR HEAR ANYTHING?
     L.box('metal_paint', 1.05, 0, -8.34, 1.11, 1.45, -8.26, { solid: false }); L.box('metal_paint', 1.83, 0, -8.34, 1.89, 1.45, -8.26, { solid: false });
@@ -70,6 +75,12 @@ function build(g, cp) {
   haze(-1.4, 2.1, -0.5, 4, 0xd6f0d8, 0.12, porch);
   const swing = k => { door.obj.rotation.y = Math.PI + k * 1.75; shutIt.on = k < 0.4; };
 
+  // Somebody's washing
+  for (const x of [-10.6, -5.4]) L.box('metal_paint', x - 0.03, 0, -5.63, x + 0.03, 2.1, -5.57);
+  L.box('metal_paint', -10.6, 2.04, -5.605, -5.4, 2.05, -5.595, { solid: false });
+  const wash = new THREE.Mesh(sheets([[-9.6, 1.5, 1.35], [-7.9, 1.6, 1.2], [-6.3, 1.1, 1.4]]), mat('fabric_sheet', { side: THREE.DoubleSide }));
+  wash.position.set(0, 2.04, -5.6); wash.castShadow = wash.receiveShadow = true; L.group.add(wash);
+
   // Every window. 0 dark, 1 lit with somebody in each, 2 lit with nobody, 3 dark again
   const lit = windows();
   L.group.add(lit);
@@ -81,6 +92,7 @@ function build(g, cp) {
     lay('asphalt', -SIDE, -31, SIDE, STREET); lay('paving', -SIDE, PLAY, SIDE, -31);
     L.box('concrete', -SIDE, 0, -31.12, SIDE, 0.05, -30.95, { solid: false }); L.box('concrete', -SIDE, 0, STREET - 0.05, SIDE, 0.05, STREET + 0.12, { solid: false });
     for (let z = STREET - 1.2; z > PLAY; z -= 2.4) for (const s of [-1, 1]) L.prop('fence_panel', s * SIDE, z, { face: s < 0 ? 'e' : 'w' });
+    for (let x = -10.5; x < 11; x += 4.2) L.box('flat_77746a', x, 0, -27.6, x + 1.9, 0.006, -27.48, { solid: false });
     L.prop('car_a', -6.2, -25.6, { yaw: E }); L.prop('car_b', 7.6, -29.3, { yaw: -E - 0.06 });
     L.decal('oil', -3.2, 0, -26, 'u'); L.decal('tyre', 1.8, 0, -27.6, 'u', { rot: 1.2 }); L.decal('puddle', -0.7, 0, -29.6, 'u'); L.decal('leaves', 5.1, 0, -32.4, 'u');
     L.prop('bollard', -1.6, -31.7); L.prop('bollard', 1.4, -31.7);
@@ -95,6 +107,7 @@ function build(g, cp) {
     lay('grass', -SIDE, APRON, -1.2, PLAY); lay('paving', -1.2, APRON, 1.2, PLAY); lay('asphalt', 1.2, APRON, SIDE, PLAY);
     wall(-SIDE - 0.3, APRON, -SIDE, PLAY); wall(SIDE, S_ROW, SIDE + 0.3, PLAY);
     L.decal('sign_noball', -SIDE, 1.5, -41, 'e'); L.decal('graffiti_tag', SIDE, 1.2, -47, 'w');
+    trees([-9.4, -40.2, 1.05], [10.3, -38.6, 0.9], [9.7, -54, 1.1], [-9, -45.2, 0.8]);
     L.prop('climbing_frame', -5.2, -53.6); L.prop('bench', 9.6, -48.5, { face: 'w' }); L.prop('bin', -1.8, -38);
     L.decal('leaves', -3, 0, -41, 'u'); L.decal('puddle', 4.4, 0, -47.5, 'u', { w: 2.2, h: 1.9 }); L.decal('litter', 1.9, 0, -53, 'u');
   });
@@ -157,7 +170,7 @@ function build(g, cp) {
   lids[0].panel.traverse(m => { const { position: at, color: c } = m.geometry?.attributes ?? {}; if (at?.count === 4) { for (let i = 0; i < 4; i++) { at.setZ(i, -0.1); c.setXYZ(i, 0.75, 0.75, 0.75); } at.needsUpdate = c.needsUpdate = true; } });
   const twelve = lids.find(q => q.n === 12);
   for (const q of lids) if (q !== twelve) q.panel.traverse(m => { if (m.geometry?.attributes.position.count < 60) m.castShadow = false; });      // only this one has to keep light out
-  const over12 = L.light({ x: G12.x, y: 2, z: N_ROW + 0.75, color: 0xffc58a, i: 8, d: 10, mesh: L.prop('bulkhead_light', G12.x + 0.7, N_ROW + 0.3, { y: 2.27, face: 's', solid: false }).parts.lamp });
+  const over12 = L.light({ x: G12.x, y: 2, z: N_ROW + 0.75, color: 0xffc58a, i: 8, d: 10, air: 0.12, mesh: L.prop('bulkhead_light', G12.x + 0.7, N_ROW + 0.3, { y: 2.27, face: 's', solid: false }).parts.lamp });
   haze(G12.x + 0.7, 2.27, N_ROW + 0.45, 2.6, 0xffc58a, 1.1, over12); haze(G12.x + 0.3, 1.8, N_ROW + 0.7, 10, 0xffc58a, 0.24, over12);
   L.sign('GARAGES 1–12', SIDE - 0.02, 1.75, -57, 'w', { w: 1.3, h: 0.3, fg: '#c9c4b2', bg: '#26302c' });
   // from 12: the lamp outside shines in, for as long as the door lets it
@@ -409,7 +422,7 @@ function build(g, cp) {
     if (step) a.any('of_step', 4, { at: him.pos, vol: 0.55, delay: 0.09 });
     if (him.clip !== clip) { him.play(clip, { once: clip === 'stand_listen', fade: 0.6, rate: 1.2 }); him.breath?.set({ vol: clip === 'stand_listen' ? 1.1 : 0.5, t: 1.5 }); }
     s.position.set(clamp((x + him.pos.x) / 2, -0.9, 0.9), 3.4, TUBES[lamp] + 0.4); s.target.position.set(s.position.x, 0, TUBES[lamp] - 13); s.target.updateMatrixWorld();
-    s.color.set(0xd6f0d8); s.angle = 0.78; s.penumbra = 0.5; s.decay = 0.9; s.distance = 45; s.intensity = (38 + 10 * north) * tubes[lamp].k;
+    s.color.set(0xd6f0d8); s.angle = 0.78; s.penumbra = 1; s.decay = 0.2; s.distance = 45; s.intensity = (11.5 + 3 * north) * tubes[lamp].k;
     // and the same lamp the other way, for when you look round
     shine.position.copy(s.position); shine.target.position.set(0, 0, TUBES[lamp] + 13); shine.target.updateMatrixWorld(); shine.color.copy(s.color); shine.angle = 0.78; shine.decay = 0.9; shine.distance = 45; shine.intensity = north < 0.6 ? 40 * tubes[lamp].k : 0;
     tubes[lamp].i = north < 0.6 ? 3 : 0.7;
@@ -442,6 +455,7 @@ function build(g, cp) {
     if (at !== L.space) { L.space = at; a.space(at); }
     f.density += (q[0] - f.density) * e; bright += (q[1] - bright) * e; v.sky.intensity += (q[2] - v.sky.intensity) * e;
     f.color.copy(FOG).multiplyScalar(bright); v.scene.background.copy(f.color);
+    v.fx.wet += (q[3] - v.fx.wet) * e; open += ((at === 'out') - open) * e; v.glow.copy(GLOW).multiplyScalar(open);
     for (const { o, x0, z0, x1, z1 } of parts) o.visible = Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(z0 - z, 0, z - z1)) < 15;
     for (const h of hazes) { const k = (h.lamp?.k ?? 1) * Math.min(1, eye.distanceTo(h.s.position) / 7) * Math.exp(-eye.distanceToSquared(h.s.position) / 480); h.s.visible = k > 0.04; h.s.material.color.copy(h.c).multiplyScalar(k); }
     // the red light, on a building nobody could see from here
@@ -457,7 +471,13 @@ function build(g, cp) {
     if (lamp < 0) {
       you.obj.visible = on;
       if (on) { s.position.set(0, 5.4, -0.6); s.target.position.set(0, 0, -24); s.target.updateMatrixWorld(); s.color.set(0xffd9a0); s.angle = 0.75; s.penumbra = 0.6; }
-      s.intensity += ((on ? 420 : 0) - s.intensity) * Math.min(1, dt * 14);
+      // or the street lamp you are nearest to: it is the one that throws shadows, yours too
+      const best = posts.reduce((m, l) => (gap(l.pos, p.pos) < gap(m.pos, p.pos) ? l : m)), post = !on && at === 'out' && gap(best.pos, p.pos) < 13 ? best : null;
+      if (!on && s.intensity < 1 && post) { near6 = post; s.position.copy(post.pos); s.target.position.set(post.pos.x + 0.01, 0, post.pos.z); s.target.updateMatrixWorld(); s.color.set(SODIUM); s.angle = 0.98; s.penumbra = 0.9; s.distance = 16; }
+      if (on) { near6 = null; s.distance = 30; }
+      s.intensity += ((on ? 420 : post && post === near6 ? 95 * post.k : 0) - s.intensity) * Math.min(1, dt * (on ? 14 : 5));
+      for (const l of posts) l.i = l === near6 ? l.full * (1 - 0.7 * Math.min(1, s.intensity / 95)) : l.full;
+      if (near6) you.obj.visible = true;
     } else shade(dt);
     // garage doors, the gate under the road
     if (jammed) {
@@ -481,6 +501,7 @@ function build(g, cp) {
     if (!last.queue && sheet.solid.on) bare();   // you hit it
     if (wait3.some(h => !h.queue)) wait3.forEach(h => { h.queue = false; });
     for (const h of wait3) if (h.queue) { const d = gap(h.pos, p.pos); h.watch = clamp((6 - d) / 2, 0, 1); if (d < 1.4) h.queue = false; }
+    wash.rotation.x = Math.sin(g.time * 0.7) * 0.07 + Math.sin(g.time * 1.9) * 0.025; wash.visible = z > -26;
     // a swing with nobody on it, and a roundabout with somebody
     turnAt += dt * 0.32; if (round.parts.top) round.parts.top.rotation.y = turnAt;
     const rider = crowd[0], { x: cx, z: cz } = round.obj.position;
@@ -488,7 +509,7 @@ function build(g, cp) {
     if (swinging > 0) swings.parts.swing_l.rotation.x = Math.sin(g.time * 2.1) * 0.5 * swinging;
     lit.material.color.setScalar(1.35 * Math.exp(-Math.max(4, -z) * 0.022));
   };
-  let bright = 1, turnAt = 0, swinging = 1, got = false, jammed = false, cut = false, groan = 0, lifted = 0, lamp = -1, one = false, there = true, turned = 0, near = 0.75, foot = 0;
+  let bright = 1, open = 0, near6 = null, turnAt = 0, swinging = 1, got = false, jammed = false, cut = false, groan = 0, lifted = 0, lamp = -1, one = false, there = true, turned = 0, near = 0.75, foot = 0;
   const gates = { k: 0 }, BLUE = new THREE.Color(0x3d6bff);
   twelve.k = 0.93;
   const HOME = V(0, 6, 0);
@@ -496,6 +517,31 @@ function build(g, cp) {
   red.scale.setScalar(7); L.group.add(red);
   const creak = a.play('swing_creak', { at: V(5.6, 1.6, -42.6), loop: true, vol: 0.9, ref: 2.2 });
   return L;
+}
+
+/** Washing on a line: [x, width, length] each, hung from y 0. */
+function sheets(list) {
+  return mergeGeometries(list.map(([x, w, h], k) => {
+    const q = new THREE.PlaneGeometry(w, h, 14, 5).translate(x, -h / 2, 0), at = q.attributes.position, c = new Float32Array(at.count * 3);
+    for (let i = 0; i < at.count; i++) { const d = -at.getY(i) / h, f = Math.sin(at.getX(i) * 9 + k) * 0.6 + Math.sin(at.getX(i) * 17 + k * 2) * 0.4; at.setZ(i, f * 0.05 * (0.4 + d)); at.setY(i, at.getY(i) - 0.05 * Math.sin((at.getX(i) - x) / w * Math.PI + E) * (1 - d)); c.fill(0.72 + f * 0.2, i * 3, i * 3 + 3); }
+    q.setAttribute('color', new THREE.BufferAttribute(c, 3)); q.computeVertexNormals();
+    return q;
+  }));
+}
+
+/** Other towers, too far off to be seen: only the windows where somebody is up. */
+function beyond() {
+  const list = [];
+  for (const [x, z, n] of [[-46, -26, 12], [-58, -74, 13], [50, -22, 11], [58, -88, 13], [-30, 46, 13], [36, 44, 12], [-22, -150, 9]]) for (let i = 0; i < 9; i++) for (let j = 2; j < n; j++) {
+    const r = Math.abs(Math.sin(x * 12.99 + i * 78.2 + j * 37.7 + z) * 43758.5) % 1, turn = Math.atan2(-x, -50 - z);
+    if (r > 0.2) continue;
+    const q = new THREE.PlaneGeometry(1.7, 1.15).translate((i - 4) * 3, j * 2.8, 0).rotateY(turn).translate(x, 0, z), c = new THREE.Color(r < 0.05 ? 0xc4d4c0 : 0xffc58a).multiplyScalar(0.02 + r * 0.42);
+    q.setAttribute('color', new THREE.Float32BufferAttribute([0, 1, 2, 3].flatMap(() => c.toArray()), 3));
+    list.push(q);
+  }
+  const o = new THREE.Mesh(mergeGeometries(list), new THREE.MeshBasicMaterial({ vertexColors: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+  o.frustumCulled = false;
+  return o;
 }
 
 /** A soft round glow. */

@@ -9,7 +9,7 @@ async function tex(path, srgb, repeat = true) {
   const t = new THREE.Texture(await image(path));
   if (srgb) t.colorSpace = THREE.SRGBColorSpace;
   if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.anisotropy = 4;
+  t.anisotropy = 8;
   t.needsUpdate = true;
   return t;
 }
@@ -42,7 +42,29 @@ export function mat(name, { other, color, rough = 1, side, alpha } = {}) {
   if (name === 'chainlink') Object.assign(m, { alphaTest: 0.5, side: THREE.DoubleSide });
   if (name === 'wired_glass' || alpha) Object.assign(m, { transparent: true, side: THREE.DoubleSide, depthWrite: false });
   if (other && sets[OTHER[other]]) peel(m, s, sets[OTHER[other]]);
+  else if (!m.transparent) shine(m);
   return cache[key] = m;
+}
+
+// What faces up and is smooth says so in alpha, which nothing solid needs: the grade pass puts the room's reflection there. U.wet: rain, standing in puddles.
+const SHINE = [['#include <common>', `#include <common>\n${NOISE}varying vec3 vWP;uniform float uWet;float wetA;`],
+  ['#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+    float upw=smoothstep(.75,.98,inverseTransformDirection(nonPerturbedNormal,viewMatrix).y);
+    float pud=uWet*upw*smoothstep(.44,.6,vn(vec3(vWP.xz*.45,3.))*.65+vn(vec3(vWP.xz*1.6,7.))*.35);
+    diffuseColor.rgb*=1.-.55*max(pud,uWet*upw*.6);roughnessFactor=mix(roughnessFactor*(1.-.35*uWet*upw),.06,pud);
+    normal=normalize(mix(normal,nonPerturbedNormal,pud*.85));
+    wetA=upw*max(pud,smoothstep(.62,.2,roughnessFactor)*.75);`],
+  ['#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directSpecular=min(reflectedLight.directSpecular,vec3(.7));'],      // a lamp in a shiny wall, not a hole burnt in the picture
+  ['#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.a=1.-wetA;']];
+function shine(m) {
+  m.customProgramCacheKey = () => 'shine';
+  m.onBeforeCompile = s => {
+    s.uniforms.uWet = U.wet;
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvWP=(modelMatrix*vec4(transformed,1.)).xyz;');
+    for (const [a, b] of SHINE) s.fragmentShader = s.fragmentShader.replace(a, b);
+  };
+  return m;
 }
 
 // The wall tears outward from U.shiftAt. Paper lifts and darkens just ahead of the front.
@@ -73,7 +95,7 @@ function plain(name) {
   }
   const color = parseInt(hex, 16);
   if (kind === 'emit') return new THREE.MeshStandardMaterial({ color: 0x222222, emissive: color, emissiveIntensity: 0, roughness: 0.6, vertexColors: true });
-  return new THREE.MeshStandardMaterial({ color, roughness: { flat: 0.75, gloss: 0.22, metal: 0.42 }[kind], metalness: kind === 'metal' ? 0.85 : 0, vertexColors: true, userData: { name } });
+  return shine(new THREE.MeshStandardMaterial({ color, roughness: { flat: 0.75, gloss: 0.22, metal: 0.42 }[kind], metalness: kind === 'metal' ? 0.85 : 0, vertexColors: true, userData: { name } }));
 }
 
 // Hi-vis tape sends light back where it came from, and the phone is where you are: so it glows at any distance.
@@ -117,6 +139,7 @@ export function decal(name, w, h) {
   const m = cache['d:' + name] ??= new THREE.MeshStandardMaterial({
     map: d.tex, transparent: true, depthWrite: false, roughness: name === 'puddle' ? 0.03 : wet ? 0.18 : 0.85, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
     ...(glow && { emissive: 0xffffff, emissiveMap: d.tex, emissiveIntensity: 0.35 }),
+    ...(wet && { blending: THREE.CustomBlending, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor }),        // it makes the floor shine (see shine)
   });
   const o = new THREE.Mesh(quad, m);
   o.scale.set(w ?? d.size?.[0] ?? 1, h ?? d.size?.[1] ?? 1, 1);
