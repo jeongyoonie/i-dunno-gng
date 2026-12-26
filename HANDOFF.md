@@ -30,7 +30,7 @@ Cry of Fear, Silent Hill and Manhunt. One HTML file, plus a private artifact. Th
 
 The numbers are the tasks in `docs/plan.md`, which holds the decisions for each.
 
-1. **Characters.** The officer needs a light on him in chapter 1's wardrobe scene: through the slats he is only a black outline. The held's last changes (darker, longer handset) were stopped midway: the model works, whether it is finished is open.
+1. **Characters.** The held's last changes (darker, longer handset) were stopped midway: the model works, whether it is finished is open.
 2. **Sound.** Every file exists: 8.91 of 9 MB. A last pass over 16 of them (stings, sirens, swings and others) was stopped midway; what was done is merged.
 3. **Chapter 2.** Done. Could be tuned: the hanging receivers go pure white close to the light.
 4. **Neighbours, units, first-person hands, the player's double.** All capsules or missing. Without the hands the phone is invisible, and so are its timer and countdown.
@@ -87,20 +87,10 @@ Commit at every milestone. Before reporting, rebase onto the branch and run `tes
 
 ## Exact next step
 
-Everything is on this branch. Nothing is left anywhere else, no agent is running.
+**Running since 09:33 UTC on 26 December, three subagents in worktrees under `.claude/worktrees/`:** task 4 (all people and the first-person hands), task 5 (chapter 3), task 6 (chapter 4). They commit in their worktrees and never push. If this session is gone, so are they: start again from the plan, one agent each.
 
-**Task 4 of `docs/plan.md`: neighbours, units, hands, the player's double.** Read only that task, the contract for characters in `docs/assets.md` (section with the table of `officer`, `held` …), and `tools/characters.py`.
+1. When one reports: look at its pictures and its diff, cherry-pick onto this branch, `node build.mjs --dev`, run the play tests of every chapter that exists, push.
+2. As soon as chapter 3 or 4 is in: one agent for task 7 (chapters 5 and 6 and `desk.js`).
+3. Then task 8: all four endings with `node test/play.mjs`, the fear pass, README, final build, private artifact (`dist/web/`, both files).
 
-```sh
-git checkout claude/brave-feynman-tr4oi8 && npm ci && node build.mjs --dev
-node test/play.mjs 1 & node test/play.mjs 2 & wait      # must both say ok, about 10 s
-sh tools/setup.sh /tmp/tc                         # about a minute, 1.7 GB
-MPFB_DATA=/tmp/tc/anny/anny/data/mpfb2 /tmp/tc/bl/bin/python tools/characters.py held      # rebuilds one, to see that the tools work
-```
-
-1. **`hands` first**: on screen for the whole game, and without it the phone, its timer and its countdown are invisible.
-2. **`neighbour_a`, `_b`, `_c`.** Chapter 2 shows them in the doorways of 51 and 53, behind the glass on the third seven, and outside 52 when he knocks.
-3. **`you`.** Chapter 2 shows it from above in the stairwell on the last seven, as a head and shoulders against its own light.
-4. **`unit_para`, `unit_pc`.** First needed in chapter 3.
-
-Rough versions of all of them before polishing any. After each, look at it in the game with `--shots`, and commit.
+Two or three agents at a time. What to tell them is above, plus what chapter 2 taught: walk it from the first frame, photograph every scare from where the player's eyes are, play every chase as a runner, a walker and somebody who freezes for a second.
