@@ -10,7 +10,7 @@ Older notes (decisions, failed attempts): `git show 24937da:HANDOFF.md`.
 ## Chapter 4
 
 - Finished. `node test/play.mjs 4 --units=0|1|3` and random play pass. Every scene looked at.
-- Fairness, by a player made of code: careful or hesitant gets behind all three every time; spotted at three metres and running within a second mostly gets away (units go where they last saw or heard you, not where you are); walking up to a face is caught.
+- Fairness, by a player made of code: careful or hesitant gets behind all three every time; spotted at three metres and running, 5 of 12 get away when they react in 0.4 s, 4 of 12 in 1 s, none in 1.6 s (units go where they last saw or heard you, not where you are); walking up to a face is caught.
 
 ## Chapters 5 and 6 (task 7)
 
@@ -22,9 +22,10 @@ Older notes (decisions, failed attempts): `git show 24937da:HANDOFF.md`.
 
 ## Leftovers
 
-- Black patches on the phone hand's fingertips in the underpass. The neighbours' `reveal` was seen only in the test room.
-- Busiest views: 304 draw calls in flat 52, 289 in the fifth-floor corridor, 259 at the start of chapter 4 (the plan's limit is 220; half of them are shadows), at most 217 000 triangles (limit 200 000). Everywhere else is inside the limit.
-- Never checked by anybody: the sound by ear, a real graphics card, touch.
+- Dark stripes on the phone hand's fingertips in the underpass, visible only when enlarged.
+- Busiest views, in draw calls (the plan's limit is 220; half of them are shadows): chapter 1 229; chapter 2 304 in flat 52, 289 in the fifth-floor corridor; chapter 3 240; chapter 4 259. At most 217 000 triangles (limit 200 000). Middle of all views: 35 to 169 calls.
+- Checked on emulated phones only (Pixel 7, iPhone SE, chapter 1): touch. Checked in real time, once, chapter 1: the double-click file.
+- Never checked by anybody: the sound by ear, a real graphics card, a real phone.
 
 ## Exact next steps
 
