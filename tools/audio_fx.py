@@ -1810,7 +1810,7 @@ def stomp(r):
     put(y, tear(r, .15, (90, 800), 380, 4200), .006, .4)
     put(y, squelch(r, .3, 240, 1500, 70, (1.2, 8), 2.9), .012, .8)
     put(y, clack(r, .8, .7, .4, .5), .004, .5); put(y, clack(r, .72, .6), .041, .25)      # the receiver
-    put(y, squelch(r, .24, 300, 1900, 34, (1.2, 6), 3, True), .5, .42)          # the boot comes away
+    put(y, squelch(r, .24, 300, 1900, 34, (1.2, 6), 3, True), .5, .24)          # the boot comes away
     put(y, thump(r, 88, .08), .76, .16); put(y, strike(r, ring(r, [160, 310, 520], [.04, .03, .02]), 3, .1), .76, .12)
     return fade(drive(norm(y), 2.1), 0, .1)
 
@@ -1870,6 +1870,283 @@ def whispers(r):
         put(y, x, k / 17 * 10.4 + r.uniform(-.3, .3), near ** 1.2, True)
         if near == 1: put(y, lips(r, 2, .03), k / 17 * 10.4 + r.uniform(0, 1.5), .22, True)
     return y + .02 * noise(r, n, 250, 4000, -5)
+
+
+# ── Small, dull, real ───────────────────────────────────────────────────────
+
+@fx(1, 2, lufs=-22)
+def drip(r, i):
+    """One: a bathroom sink. Two: a bucket somebody put there once."""
+    y = np.zeros(S(.5)); mm = (1.75, 3.1)[i - 1]
+    put(y, noise(r, .012, 1200, 9000) * np.exp(-T(.012) / .0014), 0, .22)
+    for t, k, g in (((.009, 1, 1), (.031, .62, .28), (.052, .8, .16)), ((.014, 1, 1), (.047, .55, .4), (.071, .7, .2), (.12, .4, .12)))[i - 1]:
+        put(y, bubbles(r, .02, 1, (mm * k, mm * k * 1.02), None, 1., .16), t, g)
+    if i == 1: put(y, strike(r, ring(r, [318, 742, 1290], [.09, .06, .03], [1, .6, .3]), 1.5, 0), .002, .12)
+    else: put(y, strike(r, ring(r, [212, 463, 871, 1390], [.3, .24, .14, .08], [1, .8, .5, .25]), 2, 0), .003, .3)
+    return fade(y, 0, .06)
+
+
+@fx(lufs=-24, loop=True, kbps=40)
+def fridge(r):
+    """The motor turns a little slower than the mains, so it leans on the hum about three times a second. Something in the door touches something else."""
+    s = 7.; n = S(s); t = T(n); f = 340 / 7                             # whole turns, whole cycles
+    sway = 1 + wander(r, n, .7, .1, True)
+    y = sum(a * np.sin(2 * np.pi * f * k * t + p) for k, a, p in ((1, .55, 0), (2, 1, .7), (3, .34, 2), (4, .42, 1.1), (5, .16, .3), (6, .24, 2.4), (8, .13, 1.9), (10, .08, .5), (12, .06, 2.8))) * sway
+    y += sum(a * np.sin(2 * np.pi * 100 * k * t + p) for k, a, p in ((1, .6, 0), (2, .22, 1.4), (3, .1, .6)))
+    y = norm(y) + .2 * norm(noise(r, n, 160, 2200, -5) * (1 + .4 * np.sin(2 * np.pi * f * t)) * (1 + wander(r, n, 1.1, .25, True)))
+    jar = ring(r, [1730, 2940, 4470, 6120], [.05, .04, .03, .016], [1, .7, .5, .3]); shake = np.clip(wander(r, n, .55, 1, True) - .35, 0, None)
+    for k in np.flatnonzero(r.random(int(s * f)) < .8):
+        put(y, strike(r, jar * r.uniform(.9, 1.1), .15, .1), k / f + r.normal(0, .0012), .05 * shake[int(k / f * SR) % n] * r.uniform(.3, 1.4), True)
+    return y + .035 * np.resize(bubbles(r, s, 70, (1.5, 5), np.clip(wander(r, n, .4, 1, True), 0, None) + .02, 2.2), n)
+
+
+@fx(lufs=-27, loop=True, kbps=48)
+def clock(r):
+    """Quartz: a coil kicks a plastic wheel, the wheel kicks back. The minute hand is loose, so no two are the same weight."""
+    y = np.zeros(S(6.)); dial = np.array([560, 1130, 1870, 2950, 4600])
+    for k in range(6):
+        g = (.95, .74, 1, .82, .9, .7)[k]; body = ring(r, dial * r.uniform(.985, 1.015), [.016, .014, .01, .006, .004], np.array([.6, 1, .9, .6, .4]) * r.uniform(.7, 1.3, 5))
+        put(y, strike(r, body, .25, .35, (2500, 9000), .3), k + .01, g)
+        put(y, strike(r, body * .9, .3, .2, (2500, 8000), .3), k + .01 + r.uniform(.0165, .0195), g * r.uniform(.3, .5))
+        put(y, thump(r, 185, .03, .1), k + .01, .18 * g)
+    return y + .0012 * noise(r, y, 200, 5000, -4)
+
+
+@fx(lufs=-22, loop=True, kbps=40)
+def washer(r):
+    """Forty degrees, no hurry. The wet things climb the drum and fall off the top of it, and there is a zip."""
+    s = 9.6; n = S(s); t = T(n); y = np.zeros(n); turn = s / 8
+    motor = sum(a * np.sin(2 * np.pi * f * t + 1.1 * np.sin(2 * np.pi * t / turn + p)) for f, a, p in ((100, 1, 0), (200, .5, 1), (237.5, .6, 2), (475, .35, .4), (712.5, .16, 2.2), (41.25, .5, 1)))
+    y += .3 * norm(motor * (1 + .16 * np.sin(2 * np.pi * t / turn)) * (1 + wander(r, n, 2, .06, True)))
+    belt = noise(r, n, 700, 3200, -4) * (1 + .5 * np.sin(2 * np.pi * 5 * t / turn + 1)) * (1 + wander(r, n, 6, .2, True)); y += .045 * norm(belt)
+    for k in range(8):
+        at = k * turn + r.normal(.35, .035); g = r.uniform(.6, 1)
+        put(y, strike(r, ring(r, [58, 97, 154, 243, 390], [.13, .1, .08, .05, .03], [1, 1, .7, .4, .2]), 16, .05, (400, 2000), 6), at, .8 * g, True)       # the lump
+        put(y, strike(r, ring(r, [66, 109, 171], [.1, .08, .05]), 14, 0), at + r.uniform(.1, .2), .35 * g, True)
+        wave = curve(.62, (0, 0), (.1, 1), (.3, .5), (.62, 0)) * np.clip(1 + wander(r, .62, 13, .4), 0, None)
+        put(y, norm(sweep(noise(r, .62, 140, 5000, -5), 320 + 900 * wave, .9, 'lp') * wave) + .5 * norm(bubbles(r, .62, 60, (1.5, 9), wave, 1.6)[:S(.62)]), at - .08, .3 * g, True)
+        for q, w in ((.18, 1), (.77, .6)):                              # once against the glass, once against the drum
+            if r.random() < .8: put(y, tick(r, (2100, 5600), .15, (.01, .04)), at + q + r.normal(0, .02), .13 * w * r.uniform(.4, 1), True)
+    return y
+
+
+@fx(lufs=-21, loop=True, kbps=40)
+def swing_creak(r):
+    """An empty swing. Two metres of chain, so two and three-quarter seconds there and back; the shackle on the left is dry."""
+    P = 2.84; y = np.zeros(S(3 * P)); iron = lambda k: ring(r, np.array([415, 760, 1180, 1760, 2690, 3900]) * k, [.06, .055, .045, .03, .02, .012], [.4, .8, 1, .9, .6, .35])
+    for i in range(3):
+        for half, (rate, k, d, g) in enumerate((((38, 88, 61), 1., .78, 1), ((57, 31, 14), .84, .62, .7))):
+            at = i * P + half * P / 2 + r.normal(.22, .03); d *= r.uniform(.88, 1.1); g *= r.uniform(.75, 1.05)
+            c = curve(d, (0, rate[0]), (d * .45, rate[1]), (d, rate[2])) * r.uniform(.93, 1.07)
+            e = curve(d, (0, .15), (d * .3, 1), (d * .7, .7), (d, 0)) * np.clip(1 + wander(r, d, 9, .2), .1, None); body = iron(k * r.uniform(.985, 1.015))
+            put(y, creak(r, body, c, .08, .14, .45, e), at, .5 * g, True)
+            put(y, creak(r, body, 7.3 * c * (1 + wander(r, d, 12, .015)), .025, .05, .2, e ** 1.6), at, (.42, .2)[half] * g, True)       # and over the top of it, the squeal
+            for _ in range(r.integers(1, 4)): put(y, link(r), at + d + r.uniform(-.1, .3), .1 * r.uniform(.3, 1), True)
+            put(y, strike(r, ring(r, [92, 187, 311], [.12, .09, .05], [.7, 1, .5]), 5, 0), at + .02, .16 * g, True)       # the crossbar takes the weight
+    return y + .012 * noise(r, y, 120, 1500, -5)
+
+
+@fx(lufs=-19)
+def bottle(r):
+    """Kicked, not dropped. It goes round and round and stops against something."""
+    y = np.zeros(S(2.5)); f = np.array([1610, 2730, 3890, 5480, 7700])
+    def clink(t, g, k=1.): put(y, strike(r, ring(r, f * k * r.uniform(.995, 1.005), np.array([.16, .13, .1, .06, .03]), r.uniform(.3, 1, 5)), .13, .15, (3500, 12000), .25), t, g)
+    clink(0, 1); put(y, ring(r, [196], .11), .001, .22); clink(.031, .35)     # the air in it says one low note
+    d = 1.8; spin = curve(d, (0, 7.5), (.5, 5.6), (1.2, 2.6), (d, .6)); ph = np.cumsum(spin) / SR
+    glass_ = ring(r, f * .996, [.05, .04, .03, .02, .01], [.7, 1, .8, .5, .3])
+    skin = (r.random(S(d)) < (120 + 60 * spin) / SR) * r.pareto(2.6, S(d)) * (spin / 7.5) ** 1.2 * (.45 + .55 * np.cos(2 * np.pi * ph) ** 2)
+    put(y, norm(sg.fftconvolve(skin, glass_)[:S(d)]), .05, .2); put(y, norm(filt(sg.fftconvolve(skin, ring(r, [210, 390], [.03, .02]))[:S(d)], 120, 900)), .05, .12)
+    for t in np.flatnonzero(np.diff(np.floor(ph)) > 0) / SR: clink(.05 + t + r.normal(0, .006), .22 * r.uniform(.5, 1), .997)       # the seam
+    clink(1.83, .5, 1.002); clink(1.874, .2); put(y, thump(r, 170, .04), 1.83, .15)
+    return fade(y, 0, .15)
+
+
+@fx(lufs=-14, kbps=80)
+def glass(r):
+    """A pane. One crack, a breath of nothing, then all of it on the floor."""
+    y = np.zeros(S(2.)); put(y, strike(r, ring(r, [420, 730, 1240, 2150, 3560, 5900], [.05, .05, .04, .03, .02, .012], [.5, .8, 1, 1, .8, .5]), .12, .8, (1500, 13000), .9), 0, 1); put(y, thump(r, 128, .06), 0, .4)
+    for t in np.concatenate([r.exponential(.014, 26), .16 + r.gamma(1.6, .085, 74), .42 + r.exponential(.3, 26)]):
+        if t < 1.7: put(y, strike(r, glass_ting(r, np.exp(r.uniform(-.75, .75)), r.uniform(.03, .16), 6), .09, .35, (4000, 14000), .2), t, .42 * r.uniform(.12, 1) ** 1.5 * (1 if t < .5 else .45))
+    put(y, grit(r, curve(1.1, (0, .2), (.12, .3), (.2, 1), (.4, .5), (1.1, 0)), 1500, 3000, 12000, (.3, 2.5)), .01, .16)
+    put(y, strike(r, ring(r, [240, 410, 690], [.05, .04, .02]), 2, .1), .19, .25)
+    return fade(drive(norm(y), 1.4), 0, .15)
+
+
+@fx(lufs=-25, kbps=48)
+def above_steps(r):
+    """Whoever lives up there has got up for a glass of water."""
+    y = np.zeros(S(5.)); at = 0.
+    for k in range(7):
+        g = (.8, 1, .85, .95, .8, .6, .42)[k]; floor = lambda q: ring(r, np.array([54, 81, 117, 168, 239, 352]) * q, [.17, .14, .1, .075, .05, .03], [.8, 1, .9, .6, .35, .15])
+        put(y, strike(r, floor(r.uniform(.97, 1.04)), 13, 0), at, g); put(y, strike(r, floor(1.1), 19, 0), at + r.uniform(.09, .13), .38 * g)
+        if k in (1, 4): put(y, creak(r, ring(r, [260, 410, 690], [.03, .025, .015], [1, .7, .3]), curve(.4, (0, 16), (.2, 34), (.4, 11)), .3, .3, 1.2, curve(.4, (0, 0), (.15, 1), (.4, 0))), at + .1, .12)
+        at += r.uniform(.56, .7) * (1.25 if k == 4 else 1)
+    put(y, strike(r, ring(r, [139, 262, 470], [.07, .05, .03]), 3, 0), at + .28, .3); put(y, strike(r, ring(r, [144, 268, 481], [.07, .05, .03]), 3, 0), at + .39, .14)      # the glass goes down
+    return fade(filt(y, hi=520, o=2) + .1 * filt(y, hi=1300, o=1), 0, .2)
+
+
+@fx(lufs=-24, kbps=48)
+def dog_far(r):
+    """Four gardens away. It barks because another one did."""
+    y = np.zeros(S(4.6))
+    def bark(hz, d, wild):
+        a = curve(d, (0, 0), (.012, 1), (d * .45, .8), (d, 0)); v = voice(r, hz * curve(d, (0, .72), (d * .25, 1.12), (d, .62)) * (1 + wander(r, d, 30, .03)), a, curve(d, (0, 480), (d * .3, 980), (d, 560)), curve(d, (0, 1050), (d * .3, 1500), (d, 1000)), 2600, .42, .03, .35, wild, .35, size=.82)
+        return norm(v)
+    for t, hz, d, g in ((0, 455, .15, .9), (.27, 470, .16, 1), (1.02, 440, .15, .8), (1.27, 465, .14, .85), (1.51, 430, .19, .95), (2.75, 420, .17, .7)): put(y, bark(hz * r.uniform(.96, 1.04), d * r.uniform(.9, 1.15), r.uniform(.2, .5)), t, g)
+    y = filt(y, 240, 1500, 1)
+    out = y.copy()
+    for t, g in ((.083, .3), (.171, .22), (.262, .2), (.43, .12)): put(out, filt(y, hi=900, o=1), t, g)       # fences, a garage, the flats
+    return fade(out + .5 * norm(sg.fftconvolve(y, noise(r, 1.4, 200, 1300, -5) * np.exp(-6.91 * T(1.4) / 1.2))[:len(y)]) * np.abs(out).max() * .35, 0, .5)
+
+
+@fx(lufs=-20)
+def cat(r):
+    """Biscuit would like to know where everybody is."""
+    s = .92; t = T(s)
+    f0 = curve(s, (0, 430), (.1, 560), (.34, 690), (.6, 640), (.8, 500), (s, 410)) * (1 + .012 * np.sin(2 * np.pi * 6.5 * t) + wander(r, s, 9, .012))
+    a = curve(s, (0, 0), (.05, .35), (.16, .55), (.36, 1), (.62, .8), (.82, .3), (s, 0))
+    v = voice(r, f0, a, curve(s, (0, 420), (.2, 760), (.45, 1420), (.72, 1000), (s, 560)), curve(s, (0, 2500), (.2, 2700), (.45, 2350), (.72, 1700), (s, 1150)), 4300, .5, .014, curve(s, (0, .1), (.3, 0), (.75, .25), (s, .6)), .05, .3, .05,
+              curve(s, (0, .2), (.1, .5), (.2, 5), (.8, 5), (s, .6)), .97, curve(s, (0, .5), (.35, 1.4), (s, .6)), .5, .95)
+    return fade(norm(v) + .04 * norm(noise(r, s, 2500, 9000) * a), .004, .06)
+
+
+# ── Things with a plug ──────────────────────────────────────────────────────
+
+@fx(lufs=-24, loop=True, kbps=56)
+def telly_static(r):
+    """No signal. A set hisses in bursts: the picture is noise too, and it leaks into the sound fifty times a second."""
+    s = 5.; n = S(s); t = T(n)
+    y = noise(r, n, 180, 9500, 2.5) * (1 + wander(r, n, 2.6, .1, True) + wander(r, n, 45, .16, True))
+    spit = twice(lambda a: sg.fftconvolve(a, ring(r, [900, 2300, 4100, 6800], [.004, .003, .002, .0015]))[:len(a)], (r.random(n) < 55 / SR) * r.pareto(1.9, n) * r.choice((-1, 1), n))
+    frame = np.maximum(0, np.sin(2 * np.pi * 50 * t)) ** 18 * noise(r, n, 700, 6000)
+    y = norm(y) + .3 * np.clip(spit / np.abs(spit).std() / 60, -1, 1) + .1 * norm(frame) + .05 * np.sin(2 * np.pi * 100 * t) + .02 * np.sin(2 * np.pi * 50 * t + 1)
+    box = lambda v: filt(v, 160, 7200, 1) + sum(g * sg.lfilter(*sg.iirpeak(f, q, fs=SR), v) for f, q, g in ((235, 5, .8), (620, 6, .5), (1450, 5, .5), (3100, 6, .5)))
+    return twice(box, y)
+
+
+@fx(lufs=-20, loop=True, kbps=40)
+def radio_noise(r):
+    """A set clipped to somebody's chest, squelch open. There is a carrier in there, and it keeps nearly being a voice."""
+    s = 6.4; n = S(s); t = T(n)
+    held = np.clip(.75 + wander(r, n, 1.4, .5, True), 0, 1)              # how much of a signal: noise falls as it rises
+    hiss = noise(r, n, 350, 3400, 3) * (1 - .62 * held) * (1 + wander(r, n, 60, .2, True))
+    who = np.zeros(n)
+    for at, text in ((.5, "n'VTIN On D@ gr'aUnd fl'O."), (3.4, "s'eI @g'en, k@ntr'@Ul.")):
+        put(who, say(r, text, 122, 1.15, 1.), at, 1, True)
+    fade_ = np.clip(wander(r, n, 7, 1.1, True) + .1, 0, 1) * held        # flutter: it goes behind buildings
+    het = np.sin(cum(1080 + 160 * wander(r, n, .8, 1, True))) * np.clip(wander(r, n, 1.1, 1, True) - .5, 0, 1)
+    pops = (r.random(n) < 26 / SR) * r.pareto(2.2, n)
+    y = norm(hiss) + .5 * norm(who * fade_) + .07 * het + .25 * np.clip(twice(lambda a: sg.fftconvolve(a, ring(r, [780, 1650, 2700], .003))[:len(a)], pops), -1, 1)
+    return twice(lambda v: phone(v, 2.2), y)
+
+
+@fx(lufs=-17)
+def radio_blip(r):
+    """Press to talk, let go of it: a click, a chirp, and the tail."""
+    s = .34; t = T(s); y = np.zeros(S(s))
+    y += noise(r, s, 350, 3400, 2) * curve(s, (0, .55), (.02, .3), (.055, .06), (.175, .05), (.182, .9), (.27, .7), (.285, 0), (s, 0)) * (1 + wander(r, s, 70, .2)) * .5
+    pip = np.where(t < .11, 1210, 1525); y += .5 * np.sin(cum(pip)) * curve(s, (0, 0), (.052, 0), (.056, 1), (.105, 1), (.11, .5), (.116, 1), (.165, 1), (.172, 0), (s, 0))
+    y = phone(y, 1.9); put(y, tick(r, (700, 3000), .4, low=240), 0, .6); put(y, tick(r, (900, 3200), .3), .279, .35)
+    return fade(y, 0, .03)
+
+
+def piezo(r, hz, d):
+    """A disc of brass in a plastic case. It has one note it likes, and everything else is thin."""
+    t = T(d); y = np.sin(2 * np.pi * hz * t) + .22 * np.sin(2 * np.pi * 3 * hz * t + .7) + .1 * np.sin(2 * np.pi * 2 * hz * t)
+    return y * np.minimum(1, t / .0025) * np.minimum(1, (d - t) / .004)
+
+
+@fx(lufs=-20)
+def keypad(r):
+    """A rubber dome under a steel button, and a beep to say that somebody noticed."""
+    y = np.zeros(S(.2)); put(y, tick(r, (900, 3400), .4, low=190), 0, .7); put(y, piezo(r, 1975, .072), .014, .42)
+    put(y, tick(r, (1200, 4200), .3), .115, .3)
+    return fade(y, 0, .03)
+
+
+@fx(lufs=-17)
+def keypad_ok(r):
+    """Two beeps, and the bolt goes back."""
+    y = np.zeros(S(.95)); put(y, piezo(r, 1975, .09), 0, .4); put(y, piezo(r, 2637, .15), .11, .4)
+    put(y, tick(r, (1500, 5200), .2, low=300), .3, .35)
+    put(y, latch(r, 1.5), .33, 1); put(y, thump(r, 118, .08), .33, .7); put(y, strike(r, plate_steel(r, 52, .02, .25), .9, .12), .331, .45)
+    b = T(.17); put(y, np.tanh(3 * np.sin(2 * np.pi * 100 * b)) * np.exp(-b / .09), .335, .12)       # the coil, holding it
+    put(y, rattle(r, 6, .01, .16, (800, 3600)), .34, .16)
+    return fade(y, 0, .12)
+
+
+def rasp(r, sec, hz, dirt=.05):
+    """An armature slapping its stop at the mains: never quite the same slap."""
+    y = np.zeros(S(sec) + S(.05)); arm = ring(r, [310, 640, 1130, 1890, 2960, 4400], [.012, .011, .009, .007, .005, .003], [.6, 1, .9, .8, .5, .3])
+    for t in np.arange(0, sec, 1 / hz): put(y, arm, t + max(0, r.normal(0, 2.2e-4)), r.normal(1, .1 + dirt))
+    return norm(y)
+
+
+@fx(lufs=-17)
+def keypad_no(r):
+    y = np.zeros(S(.62))
+    for t, d in ((0, .15), (.215, .29)):
+        put(y, filt(rasp(r, d, 148), hi=3200, o=1), t, .8); put(y, piezo(r, 296, d), t, .2)
+    return fade(filt(y, 180), 0, .03)
+
+
+@fx(lufs=-14, kbps=64)
+def buzzer(r):
+    """The strike plate in a street door. Somebody upstairs has let you in, or is letting themselves out."""
+    d = 1.35; y = np.zeros(S(1.75)); swell = curve(d + .05, (0, .7), (.05, 1), (.6, .85), (1.1, .95), (d + .05, .9)) * (1 + wander(r, d + .05, 9, .07))
+    x = rasp(r, d, 100, .12); put(y, x * swell[:len(x)], .006, .8)
+    put(y, sg.fftconvolve(x * swell[:len(x)], plate_steel(r, 47, .02, .2, 4200, .06, .5, 260))[:len(x)] / 6, .006, .5)
+    put(y, latch(r, 1.4), 0, .6); put(y, thump(r, 96, .09), 0, .4)
+    put(y, latch(r, 1.7), d + .012, .8); put(y, thump(r, 78, .12), d + .012, .5); put(y, rattle(r, 8, .01, .22, (700, 3600)), d + .02, .16)
+    return fade(drive(norm(y), 1.6), 0, .15)
+
+
+def contactor(r, k=1.):
+    """The big switch in the cupboard with the lightning on the door."""
+    y = np.zeros(S(.6))
+    for t, g in ((0, 1), (.013, .6), (.029, .3)):
+        put(y, strike(r, ring(r, np.array([188, 342, 610, 1080, 1870, 3100]) * k, [.07, .06, .045, .03, .018, .01], [.8, 1, .9, .7, .45, .3]), .9, .3, (1200, 7000), 1.2), t, g)
+    put(y, thump(r, 61 * k, .2), 0, 1); put(y, strike(r, plate_steel(r, 41, .012, .5, 4200, .4, .5, 120), 1.4, .1), .001, .5)
+    return norm(y)
+
+
+@fx(lufs=-15, kbps=80)
+def power_down(r):
+    """Everything you had stopped hearing stops."""
+    s = 3.1; t = T(s); y = np.zeros(S(s)); run = curve(s, (0, 1), (.08, .97), (.7, .66), (1.5, .33), (2.4, .1), (s, .02))
+    fan = cum(97 * run); hum = sum(a * np.sin(k * fan + p) for k, a, p in ((1, 1, 0), (2, .7, 1), (3, .4, 2.2), (5, .24, .6), (7, .2, 1.7), (11, .1, .2)))
+    y += .5 * norm(hum * run ** 1.3 * (1 + wander(r, s, 5, .06))) + .3 * norm(sweep(noise(r, s, 60, 6000, -5), 90 + 1700 * run ** 1.6, .9, 'lp') * run ** 1.8)
+    y += .12 * norm(sum(np.sin(2 * np.pi * 100 * k * t) / k for k in (1, 2, 3, 5)) * np.exp(-t / .05))        # the lamps lose the mains at once; the fans take their time
+    put(y, contactor(r), 0, 1); put(y, contactor(r, 1.3), .52, .22); put(y, contactor(r, 1.45), .81, .12)
+    for at, g in ((.05, .5), (.11, .35), (.32, .3), (.74, .2), (1.3, .16)): put(y, strike(r, ring(r, [2350, 3980, 5600], [.05, .04, .02]), .1, .3, (4000, 12000), .2), at, .2 * g)     # tubes, cooling
+    d = 1.1; put(y, creak(r, plate_steel(r, 60, .03, .1, 3000), curve(d, (0, 26), (d, 5)), .4, .4, .8, curve(d, (0, 0), (.3, 1), (d, 0))), 1.7, .05)        # the last fan, on its bearing
+    return fade(drive(norm(y), 1.3), 0, .4)
+
+
+@fx(lufs=-15, kbps=80)
+def power_up(r):
+    """And comes back, all of it at once, a little too bright."""
+    s = 2.7; t = T(s); y = np.zeros(S(s)); run = curve(s, (0, 0), (.3, .22), (1., .72), (1.8, .96), (s, 1))
+    inrush = sum(a * np.sin(2 * np.pi * 50 * k * t + p) for k, a, p in ((1, .5, 0), (2, 1, .4), (3, .5, 1), (4, .6, 2), (6, .35, .3), (8, .2, 1.4), (10, .12, 2)))
+    y += .5 * norm(inrush * (.3 + np.exp(-t / .28)) * np.minimum(1, t / .004))                             # iron, complaining until its field settles
+    fan = cum(97 * run + .5); y += .22 * norm(sum(np.sin(k * fan + k) / k ** .9 for k in (1, 2, 3, 5, 7)) * run ** 1.3) + .2 * norm(sweep(noise(r, s, 60, 6000, -5), 90 + 1500 * run ** 1.5, .9, 'lp') * run ** 1.6)
+    put(y, contactor(r), 0, 1)
+    flick = light_flick(r)
+    for at, g in ((.09, .5), (.31, .8), (.62, .45), (1.05, .3)): put(y, norm(flick[S(r.choice((0, .13, .385))):]), at, .2 * g)
+    return fade(drive(norm(y), 1.3), 0, .55)
+
+
+@fx(lufs=-26, loop=True, kbps=40)
+def beacon(r):
+    """A lamp that stands still and a mirror that goes round it, twice a second, on a motor out of a toy."""
+    s = 4.; n = S(s); t = T(n); y = np.zeros(n); rev = 2 * np.pi * 2 * t
+    mesh = 372 * 2 * np.pi * t + .9 * np.sin(rev) + .4 * np.sin(2 * rev + 1)
+    y += .3 * norm((np.sin(mesh) + .45 * np.sin(2 * mesh + 1) + .3 * np.sin(mesh / 6) + .16 * np.sin(3 * mesh)) * (1 + .22 * np.sin(rev + .7) + wander(r, n, 6, .1, True)))
+    y += .24 * norm(noise(r, n, 500, 5200, -3) * (1 + .5 * np.sin(rev + 2)) * (1 + wander(r, n, 18, .25, True)))
+    for k in range(8):                                                  # one tooth is chipped, and the mirror brushes something
+        put(y, tick(r, (1200, 4300), .2, (.006, .018)), k * .5 + .12 + r.normal(0, .004), .5 * r.uniform(.5, 1), True)
+        e = curve(.13, (0, 0), (.05, 1), (.13, 0)); put(y, norm(filt(noise(r, .13, 900, 6000) * e, 700)), k * .5 + .3, .11 * r.uniform(.5, 1), True)
+    return y + .1 * np.sin(2 * np.pi * 62 * t + .3 * np.sin(rev))
 
 
 # ── Out to disk ─────────────────────────────────────────────────────────────
