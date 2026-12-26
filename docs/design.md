@@ -185,7 +185,9 @@ L. MARSH, every clock stopped at 3:17.
 1. The phone dies. First silence of the game. Then the operator, from an office down the corridor: "In here." **It is not
    the operator.** Lockers: one has the player's name on it. A handling-time league table: the player is top.
 2. **The queue.** Fourteen of the held in single file through the partitions to one desk. "You are number fourteen
-   in the queue." Walk past them, slowly. Heads follow. Look back from the desk: the line is empty.
+   in the queue." Walk past them, slowly. Heads follow. At number eight he knocks at the door
+   behind you, every head turns to look past you, and he is the last in the line: shorter and nearer whenever you look away.
+   Look back from the desk: the line is empty.
 3. **The desk. The headset. 03:06.** Leah, saying what you said. The only replies on screen are the
    operator's, and when you press the key it is *his* voice. UNITS AVAILABLE: 0. Three knocks in your ears.
    *"Is that them?"* One reply. It waits as long as you do. Then one more: HANG UP.

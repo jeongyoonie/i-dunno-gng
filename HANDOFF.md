@@ -38,7 +38,8 @@ Older notes (decisions, failed attempts): `git show 24937da:HANDOFF.md`.
   - 4: in the bays, at the second unit, because he was only ever on camera 5. **Fixed:** out of the booth, its light is on behind you and he stands at its window; look away and he is gone. He also attends the second and third stranglings.
   - 5: in the queue, about number eight, when they know that walking is safe. **Fixed:** he knocks at the door behind, every head turns to look past you, and he is the last in the line. Look away and it is shorter, and he is nearer. Touch him and he has you; at number one they are all gone. On the call nothing can hurt them: they have to say what was said to them in chapters 1 and 2.
   - 6: at the third neighbour, when they see that they only talk. From there it is dark behind, they come along, and they stand in the doorway of 94. In the last call, once they see that nobody touches them; he begs from there on, and staying is the ending.
-- README: done.
+- README: done. Final build (`node build.mjs`): all four endings from the first ring, the double-click file in real time, and `dist/web` in a sandboxed frame, with and without pointer lock.
+- Private artifact "Stay on the line": made from `dist/web` on 2026-12-26. Its host does not serve `game.bin` to visitors on a public link, so to hand the game to somebody use `dist/stay-on-the-line.html`.
 
 ## Leftovers
 
