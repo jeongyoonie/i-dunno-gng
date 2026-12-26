@@ -266,17 +266,20 @@ function build(g, cp) {
   };
 
   // Somebody below, on the other side of the well. Two and a half storeys: any further down and the landings hide the head.
-  const you = char('you').obj, bulb = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), new THREE.MeshBasicMaterial({ color: new THREE.Color(30, 34, 40), fog: false }));
+  const twin = char('you'), you = twin.obj, body = new THREE.AnimationMixer(you), [stand, walk] = ['stand', 'walk'].map(n => body.clipAction(twin.clips[n]).play());
+  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), new THREE.MeshBasicMaterial({ color: new THREE.Color(30, 34, 40), fog: false }));
   const glare = new THREE.Sprite(new THREE.SpriteMaterial({ map: v.fl.map, color: new THREE.Color(1.3, 1.5, 1.8), blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
   glare.scale.setScalar(1.3); bulb.add(glare);
-  let below = 0, trod = 0;
+  let below = 0, trod = 0, pace = 0;
   L.group.add(you, bulb);
   const mirror = dt => {
     const s = v.heroes[0], on = below > 0;
     you.visible = on; bulb.visible = on && p.light;
     if (!on) { if (phase < 3) s.intensity = 0; return; }
     you.position.set(1.2 - p.pos.x, p.pos.y - 2.5 * H, NEAR + FAR - p.pos.z); you.rotation.y = p.yaw;
-    const f = V(Math.sin(p.yaw), 0, Math.cos(p.yaw));
+    pace += ((p.moving ? Math.hypot(p.vel.x, p.vel.z) : 0) - pace) * Math.min(1, dt * 8);
+    const w = Math.min(1, pace), f = V(Math.sin(p.yaw), 0, Math.cos(p.yaw));
+    stand.setEffectiveWeight(1 - w); walk.setEffectiveWeight(w).setEffectiveTimeScale(pace / twin.clips.walk.userData.speed); body.update(dt);
     bulb.position.copy(you.position).addScaledVector(f, 0.34).setY(you.position.y + 1.34);
     s.position.copy(bulb.position).addScaledVector(f, 0.06); s.target.position.copy(s.position).add(f.setY(Math.tan(-p.pitch))); s.target.updateMatrixWorld();
     s.color.set(0xdfe8ff); s.angle = 0.6; s.penumbra = 0.7; s.intensity = p.light ? 60 : 0;
