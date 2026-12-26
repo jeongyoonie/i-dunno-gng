@@ -336,17 +336,18 @@ def jersey(t, q, a, cuff, base='2a2c33'):
 # ── Somebody, and what they have on ──────────────────────────────────────────
 
 ARMS = {f'{b}_{s}': r for s, k in (('l', 1), ('r', -1)) for b, r in (('upperarm', rot(y=k * 26)), ('lowerarm', rot(x=8, y=k * 8)), ('thigh', rot(y=k * 3)))}
-LIMB = [('clavicle', 'upperarm', 'lowerarm', 'hand'), ('thigh', 'calf', 'foot', 'ball')]
+LIMB = [('upperarm', 'lowerarm', 'hand'), ('thigh', 'calf', 'foot', 'ball')]
 
 
 def person(*recipe, length={}, girth={}, **kw):
     """Standing, arms at their sides. pt 'limb' = how much of a point is left arm, right arm, left leg, right leg; 'along' = metres down that limb, on the neutral body."""
     p = Person(*recipe, D=ARMS, length=length, girth=girth, **kw)
     w, r, b = p.pt['w'], Rig(base()[0]), base()[0]
-    p.pt['limb'] = np.stack([w[:, [r.i(f'{n}_{s}') for n in names[1 if names is LIMB[0] else 0:]]].sum(1) for names in LIMB for s in 'lr'], 1)
+    limbs = [[r.i(f'{n}_{s}') for n in names] for names in LIMB for s in 'lr']
+    p.pt['limb'] = np.stack([w[:, l].sum(1) for l in limbs], 1)
     along = np.zeros((len(b), 4))
-    for k, (names, s) in enumerate((n, s) for n in LIMB for s in 'lr'):
-        path = r.head[[r.i(f'{n}_{s}') for n in names[1 if names is LIMB[0] else 0:]]]
+    for k, l in enumerate(limbs):
+        path = r.head[l]
         along[:, k] = to_path(b, path)[1] * np.linalg.norm(np.diff(path, axis=0), axis=1).sum()
     p.pt['along'] = along
     return p
@@ -358,7 +359,7 @@ def arm_of(g):
     return l.max(1), g.pt['along'][np.arange(len(k)), k]
 
 
-def wear(p, keep, ease=.012, over=(), fine=1, pin=None, frames=40, grow=.05, gather=None, **kw):
+def wear(p, keep, ease=.012, over=(), fine=1, pin=None, frames=40, grow=.05, **kw):
     """A garment: the body's own pattern where keep(g) > 0, eased out, and hung on what is underneath."""
     t = p.geo('helper-tights').subdivide(fine)
     t.pt['n0'] = t.normals()
@@ -510,7 +511,7 @@ def belt(g, z, r=.011, tail=(.05, .30)):
     return join(*[Geo(x.v, x.f) for x in out])
 
 
-def pipe(path, r, n=6, close=False):
+def pipe(path, r, n=6):
     """A round tube along a path; r may change along it."""
     path = np.asarray(path, float); d = unit(np.gradient(path, axis=0)); r = np.ones(len(path)) * r
     x = np.cross(d, [0, 0, 1.]); x = np.where(np.linalg.norm(x, axis=1, keepdims=True) < .1, np.cross(d, [0, 1., 0]), x); x = unit(x); y = np.cross(d, x); a = 2 * np.pi * np.arange(n) / n
@@ -583,8 +584,10 @@ def slit(x):
 
 def tear(lo):
     """Cuts the mouth into the light mesh, edge on edge so that nothing shows, and hangs a throat behind it. -> skin, throat"""
-    b = lo.pt['b']; lo.pt['lock'] = np.zeros((len(b), 1))
-    g, s = split(lo, np.maximum(b[:, 2] - slit(b[:, 0]), (b[:, 1] + .05) * 4), .35)
+    lo.pt['lock'] = np.zeros((len(lo.v), 1))
+    for x, h in ((.009, .004), (.018, .007), (.027, .010), (.034, .013)):      # points along it, or it opens as a square
+        b = lo.pt['b']; lo, _ = split(lo, np.maximum.reduce([np.abs(b[:, 0]) - x, np.abs(b[:, 2] - slit(b[:, 0])) - h, (b[:, 1] + .05) * 4]), .25)
+    b = lo.pt['b']; g, s = split(lo, np.maximum(b[:, 2] - slit(b[:, 0]), (b[:, 1] + .05) * 4), .35)
     b = g.pt['b']; on = (np.abs(s) < 1e-9) & (b[:, 1] < -.09) & (np.abs(b[:, 2] - slit(b[:, 0])) < .006); line = np.nonzero(on)[0]; line = line[np.argsort(b[line, 0])]
     inner = line[np.abs(b[line, 0]) < SLIT[1]]
     a, z = [line[line.tolist().index(inner[0]) - 1]], [line[line.tolist().index(inner[-1]) + 1]]
@@ -613,8 +616,7 @@ def tear(lo):
 
 def skins(p, over, face, tris):
     """What is not covered by the clothes, dense in the face and hands."""
-    g = face; g = g.keep(~hidden(g, over, .03)); g = biggest(g) if False else g
-    g = g.subdivide(1); b = g.pt['b']; x = np.abs(b[:, 0])
+    g = face.keep(~hidden(face, over, .03)).subdivide(1); b = g.pt['b']; x = np.abs(b[:, 0])
     k = np.max([1.5 * np.exp(-((np.abs(b[:, 2] - SLIT[0]) / .012) ** 2 + (x / .045) ** 4)) * (b[:, 1] < -.05), .85 * smooth(-b[:, 1], .02, .09) * smooth(b[:, 2], .60, .65), .75 * (x > .42) * (b[:, 2] < .3), .10 + .25 * (b[:, 2] > .55)], 0)
     return g.decimate(tris, dense=k), g
 
@@ -642,16 +644,16 @@ def neighbour_model(k):
         c = belt(g, z); c.pt['w'] = carry(g.v, g.pt['w'], c.v); P['belt'] = c.decimate(420), c, 1., ring_uv
         for s in 'lr':
             c = slipper(p, s); P['slipper_' + s] = c.decimate(130), c, .8, ring_uv
-        over, n = [g] + [P['slipper_' + s][1] for s in 'lr'], 2300
+        over, n = [g] + [P['slipper_' + s][1] for s in 'lr'], 2000
         h = shell(p, lambda b: scalp(b, .785, .665), lambda g: .021 + .007 * noise(g.v, .028, 5, 2)); P['hair'] = h.decimate(420), h, 1.1, ring_uv
     elif k == 'b':
         t = legs(ease=lambda g: .008 + .022 * at(g, -.1, -.5), pin=lambda g: (g.pt['b'][:, 2] > .095) * 1., grow=.05)
         v = fit('vest', lambda: wear(p, lambda g: np.minimum.reduce([neckline(g, .088, .45, .115), .132 - np.abs(g.pt['b'][:, 0]) + .6 * np.maximum(.40 - g.pt['b'][:, 2], 0), g.pt['b'][:, 2] + .02]), lambda g: .004 + .014 * at(g, .22, .10), over=[body, t], frames=30, grow=.015, stiff=30, pin=lambda g: (g.pt['b'][:, 2] > .50) * 1.))
-        P['legs'], P['top'] = (t.decimate(1250), t, .75, charts), (v.decimate(750), v, .85, charts); over, n = [t, v], 3600
+        P['legs'], P['top'] = (t.decimate(1250), t, .75, charts), (v.decimate(750), v, .85, charts); over, n = [t, v], 3300
     else:
         t = legs(ease=lambda g: .010 + .024 * at(g, -.05, -.4) * at(g, -.75, -.68), pin=lambda g: ((g.pt['b'][:, 2] > .095) | (g.pt['b'][:, 2] < -.735)) * 1., grow=.05)
-        v = fit('tee', lambda: wear(p, lambda g: np.minimum.reduce([neckline(g), np.where(arm_of(g)[0] > .5, .19 - arm_of(g)[1], 1), g.pt['b'][:, 2] + .004]), lambda g: .016 + .018 * at(g, .20, .0) * (arm_of(g)[0] < .3), over=[body, t], grow=.06, pin=lambda g: ((g.pt['b'][:, 2] > .55) & (np.abs(g.pt['b'][:, 0]) < .13)) * 1.))
-        P['legs'], P['top'] = (t.decimate(1250), t, .75, charts), (v.decimate(1050), v, .85, charts); over, n = [t, v], 2900
+        v = fit('tee', lambda: wear(p, lambda g: np.minimum.reduce([neckline(g), np.where(arm_of(g)[0] > .5, .19 - arm_of(g)[1], 1), g.pt['b'][:, 2] - .030]), lambda g: .016 + .018 * at(g, .20, .03) * (arm_of(g)[0] < .3), over=[body, t], grow=.06, pin=lambda g: ((g.pt['b'][:, 2] > .55) & (np.abs(g.pt['b'][:, 0]) < .13)) * 1.))
+        P['legs'], P['top'] = (t.decimate(1250), t, .75, charts), (v.decimate(1050), v, .85, charts); over, n = [t, v], 2500
         h = shell(p, lambda b: scalp(b, .78, .655), lambda g: .010 + .010 * noise(g.v, .030, 6, 2)); P['hair'] = h.decimate(420), h, 1.1, ring_uv
     lo, hi = skins(p, join(*[Geo(g.v, g.f) for g in over]), face, n)
     lo, maw = tear(lo)
@@ -669,6 +671,8 @@ def neighbour_model(k):
             if k != 'a':
                 s = scalp(o, .79 if k == 'b' else .78, .665); t.mix('4a4540' if k == 'b' else '241f1b', s * (.45 * smooth(o[:, 2], .80, .76) if k == 'b' else .8) * smooth(noise(q, .008, 93, 2), -.9, .3), .6)
             t.mix('6b5a4c', smooth(q[:, 2], .05, .0) * .6)
+            if k == 'a':                                          # her nightdress, where the gown is open
+                e = .525 + .012 * np.cos(x / .13 * 3); n = (z < e) * (x < .15); t.mix('a59c89', n, .9); t.mix('7f7666', n * smooth(noise(q, .03, 110, 2), .0, .8) * .5); t.mix('c0b8a6', n * (z > e - .010) * (np.sin(x * 900) > -.2) * .6); t.h += n * (.0012 + noise(q, .012, 111, 2) * .0006)
         elif part == 'maw':
             d = b['deep'][:, 0]; t.mix('6b2a24', 1, .22); t.mix('2a0c0c', smooth(d, .05, .55)); t.mix('060203', smooth(d, .45, 1.)); t.mix('8f5a4c', d < -.2, .3)
             t.h += noise(q, .006, 94, 2) * .0004
