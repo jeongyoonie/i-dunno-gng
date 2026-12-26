@@ -190,7 +190,7 @@ function build(g, cp) {
   };
 
   /** With the light off, eyes get used to the dark. */
-  const eyes = () => { const to = p.light || p.pos.z > 0.1 ? 0.2 : 1.3; v.sky.intensity += (to - v.sky.intensity) * Math.min(1, g.dt * (to > v.sky.intensity ? 0.7 : 5)); };
+  const eyes = () => { const to = p.light || p.pos.z > 0.1 ? 0.2 : 2.3; v.sky.intensity += (to - v.sky.intensity) * Math.min(1, g.dt * (to > v.sky.intensity ? 0.7 : 5)); };
 
   L.tick = () => { lamps(); cctv(); eyes(); well.visible = exit.open > 0 || p.pos.z < -26; };
 
@@ -488,7 +488,7 @@ function build(g, cp) {
     if (at === 'booth') { p.put(4.4, 0, 2.3, -0.7); return watching(); }
     open = true; take();
     if (at === 'exit') { p.put(-11.3, 0, -27.4, 0); return stairwell(); }
-    v.sky.intensity = 1.3;
+    v.sky.intensity = 2.3;
     if (at === 'arena') { p.put(3.95, 0, 0.9, 0); muster(); return bays(); }
     const { x, z, yaw } = down.at(-1);
     p.put(x - Math.sin(yaw) * 1.1, 0, z - Math.cos(yaw) * 1.1, yaw + Math.PI, -0.5);

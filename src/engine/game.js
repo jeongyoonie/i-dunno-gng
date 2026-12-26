@@ -90,7 +90,7 @@ export class Game {
   }
 
   hush() {
-    for (const l of this.lines) if (l.phone) { l.snd?.stop(0.04); l.end = Math.min(l.end, this.time); l.dropped = true; }
+    for (const l of this.lines) if (l.phone) { l.snd?.stop(0.04); l.end = Math.min(l.end, this.time); l.dropped = true; if (l.sub) l.sub.t = 0.3; }
     this.lines = this.lines.filter(l => !l.dropped);
     this.freeAt = this.time;
   }
@@ -103,7 +103,7 @@ export class Game {
         l.on = true;
         if (l.phone && this.phone.dead && l.bus === 'phone') { l.mute = true; continue; }
         l.snd = this.audio.play(l.id, { at: l.at, vol: l.vol, bus: l.bus, pan: l.pan, rate: l.rate, ref: 1.8, lp: l.lp });
-        if (l.caption) this.ui.say(l.as ? l.as : l.who === 'le' && this.flags.leah ? 'LEAH' : l.who === 'op' && this.flags.slip ? this.name.toUpperCase() : l.id.startsWith('of_') ? (l.who === 'op' ? 'OPERATOR' : 'OFFICER') : SPEAKERS[l.who], l.text, l.dur + 0.5);
+        if (l.caption) l.sub = this.ui.say(l.as ? l.as : l.who === 'le' && this.flags.leah ? 'LEAH' : l.who === 'op' && this.flags.slip ? this.name.toUpperCase() : l.id.startsWith('of_') ? (l.who === 'op' ? 'OPERATOR' : 'OFFICER') : SPEAKERS[l.who], l.text, l.dur + 0.5);
       }
       if (l.bus === 'phone' && !l.mute) { this.opTalking = true; this.lipsync = l.who === 'op'; }
     }

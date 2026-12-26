@@ -38,7 +38,7 @@ export class Phone {
       if (this.eta !== null) {
         const hot = typeof this.eta === 'number' && this.eta < 1, on = !hot || Math.floor(g.time * 2) % 2;
         x.fillStyle = on ? '#e4f03a' : '#5c6118'; x.fillRect(12, 172, W - 24, 104);
-        x.fillStyle = '#11140a'; F(700, 42); x.fillText(this.unit, W / 2, 212); F(700, 54); x.fillText(this.etaText, W / 2, 263);
+        x.fillStyle = '#11140a'; F(700, 42); x.fillText(this.unit, W / 2, 212, W - 40); F(700, 54); x.fillText(this.etaText, W / 2, 263, W - 40);
       }
       x.fillStyle = '#dbe6e5'; F(500, 33);
       let line = '', y = 330;

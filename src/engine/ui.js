@@ -28,8 +28,10 @@ export class UI {
     s.append(who ? text.replace(/ \.\.\. /g, ' … ') : text);
     p.append(s);
     this.caps.append(p);
-    this.subs.push({ p, t: secs });
+    const sub = { p, t: secs };
+    this.subs.push(sub);
     if (this.subs.length > 3) this.subs.shift().p.remove();
+    return sub;
   }
 
   /** A short plain sentence: it's locked, it's stuck. */
