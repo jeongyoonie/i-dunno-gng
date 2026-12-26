@@ -336,17 +336,18 @@ def jersey(t, q, a, cuff, base='2a2c33'):
 # ── Somebody, and what they have on ──────────────────────────────────────────
 
 ARMS = {f'{b}_{s}': r for s, k in (('l', 1), ('r', -1)) for b, r in (('upperarm', rot(y=k * 26)), ('lowerarm', rot(x=8, y=k * 8)), ('thigh', rot(y=k * 3)))}
-LIMB = [('clavicle', 'upperarm', 'lowerarm', 'hand'), ('thigh', 'calf', 'foot', 'ball')]
+LIMB = [('upperarm', 'lowerarm', 'hand'), ('thigh', 'calf', 'foot', 'ball')]
 
 
 def person(*recipe, length={}, girth={}, **kw):
     """Standing, arms at their sides. pt 'limb' = how much of a point is left arm, right arm, left leg, right leg; 'along' = metres down that limb, on the neutral body."""
     p = Person(*recipe, D=ARMS, length=length, girth=girth, **kw)
     w, r, b = p.pt['w'], Rig(base()[0]), base()[0]
-    p.pt['limb'] = np.stack([w[:, [r.i(f'{n}_{s}') for n in names[1 if names is LIMB[0] else 0:]]].sum(1) for names in LIMB for s in 'lr'], 1)
+    limbs = [[r.i(f'{n}_{s}') for n in names] for names in LIMB for s in 'lr']
+    p.pt['limb'] = np.stack([w[:, l].sum(1) for l in limbs], 1)
     along = np.zeros((len(b), 4))
-    for k, (names, s) in enumerate((n, s) for n in LIMB for s in 'lr'):
-        path = r.head[[r.i(f'{n}_{s}') for n in names[1 if names is LIMB[0] else 0:]]]
+    for k, l in enumerate(limbs):
+        path = r.head[l]
         along[:, k] = to_path(b, path)[1] * np.linalg.norm(np.diff(path, axis=0), axis=1).sum()
     p.pt['along'] = along
     return p
@@ -358,7 +359,7 @@ def arm_of(g):
     return l.max(1), g.pt['along'][np.arange(len(k)), k]
 
 
-def wear(p, keep, ease=.012, over=(), fine=1, pin=None, frames=40, grow=.05, gather=None, **kw):
+def wear(p, keep, ease=.012, over=(), fine=1, pin=None, frames=40, grow=.05, **kw):
     """A garment: the body's own pattern where keep(g) > 0, eased out, and hung on what is underneath."""
     t = p.geo('helper-tights').subdivide(fine)
     t.pt['n0'] = t.normals()
@@ -445,6 +446,11 @@ def scalp(b, brow=.785, nape=.665):
     return np.maximum(top, smooth(b[:, 1], -.015, .02) * smooth(b[:, 2], nape - .01, nape + .03))
 
 
+def cropped(b, *at):
+    """The same painted on the skin, with what grows in front of the ears."""
+    o = b['b']; return np.maximum(scalp(o, *at), smooth(o[:, 1], -.088, -.070) * smooth(o[:, 2], .712, .735) * (1 - b['mask'][:, 2]))
+
+
 def shell(p, grow, thick, dense=1):
     """Hair as one lump that sits on the head: grow(b) 0-1 where, thick(g) metres."""
     g = p.geo('body'); b = g.pt['b']
@@ -505,7 +511,7 @@ def belt(g, z, r=.011, tail=(.05, .30)):
     return join(*[Geo(x.v, x.f) for x in out])
 
 
-def pipe(path, r, n=6, close=False):
+def pipe(path, r, n=6):
     """A round tube along a path; r may change along it."""
     path = np.asarray(path, float); d = unit(np.gradient(path, axis=0)); r = np.ones(len(path)) * r
     x = np.cross(d, [0, 0, 1.]); x = np.where(np.linalg.norm(x, axis=1, keepdims=True) < .1, np.cross(d, [0, 1., 0]), x); x = unit(x); y = np.cross(d, x); a = 2 * np.pi * np.arange(n) / n
@@ -578,8 +584,10 @@ def slit(x):
 
 def tear(lo):
     """Cuts the mouth into the light mesh, edge on edge so that nothing shows, and hangs a throat behind it. -> skin, throat"""
-    b = lo.pt['b']; lo.pt['lock'] = np.zeros((len(b), 1))
-    g, s = split(lo, np.maximum(b[:, 2] - slit(b[:, 0]), (b[:, 1] + .05) * 4), .35)
+    lo.pt['lock'] = np.zeros((len(lo.v), 1))
+    for x, h in ((.009, .004), (.018, .007), (.027, .010), (.034, .013)):      # points along it, or it opens as a square
+        b = lo.pt['b']; lo, _ = split(lo, np.maximum.reduce([np.abs(b[:, 0]) - x, np.abs(b[:, 2] - slit(b[:, 0])) - h, (b[:, 1] + .05) * 4]), .25)
+    b = lo.pt['b']; g, s = split(lo, np.maximum(b[:, 2] - slit(b[:, 0]), (b[:, 1] + .05) * 4), .35)
     b = g.pt['b']; on = (np.abs(s) < 1e-9) & (b[:, 1] < -.09) & (np.abs(b[:, 2] - slit(b[:, 0])) < .006); line = np.nonzero(on)[0]; line = line[np.argsort(b[line, 0])]
     inner = line[np.abs(b[line, 0]) < SLIT[1]]
     a, z = [line[line.tolist().index(inner[0]) - 1]], [line[line.tolist().index(inner[-1]) + 1]]
@@ -608,8 +616,7 @@ def tear(lo):
 
 def skins(p, over, face, tris):
     """What is not covered by the clothes, dense in the face and hands."""
-    g = face; g = g.keep(~hidden(g, over, .03)); g = biggest(g) if False else g
-    g = g.subdivide(1); b = g.pt['b']; x = np.abs(b[:, 0])
+    g = face.keep(~hidden(face, over, .03)).subdivide(1); b = g.pt['b']; x = np.abs(b[:, 0])
     k = np.max([1.5 * np.exp(-((np.abs(b[:, 2] - SLIT[0]) / .012) ** 2 + (x / .045) ** 4)) * (b[:, 1] < -.05), .85 * smooth(-b[:, 1], .02, .09) * smooth(b[:, 2], .60, .65), .75 * (x > .42) * (b[:, 2] < .3), .10 + .25 * (b[:, 2] > .55)], 0)
     return g.decimate(tris, dense=k), g
 
@@ -637,16 +644,16 @@ def neighbour_model(k):
         c = belt(g, z); c.pt['w'] = carry(g.v, g.pt['w'], c.v); P['belt'] = c.decimate(420), c, 1., ring_uv
         for s in 'lr':
             c = slipper(p, s); P['slipper_' + s] = c.decimate(130), c, .8, ring_uv
-        over, n = [g] + [P['slipper_' + s][1] for s in 'lr'], 2300
+        over, n = [g] + [P['slipper_' + s][1] for s in 'lr'], 2000
         h = shell(p, lambda b: scalp(b, .785, .665), lambda g: .021 + .007 * noise(g.v, .028, 5, 2)); P['hair'] = h.decimate(420), h, 1.1, ring_uv
     elif k == 'b':
         t = legs(ease=lambda g: .008 + .022 * at(g, -.1, -.5), pin=lambda g: (g.pt['b'][:, 2] > .095) * 1., grow=.05)
         v = fit('vest', lambda: wear(p, lambda g: np.minimum.reduce([neckline(g, .088, .45, .115), .132 - np.abs(g.pt['b'][:, 0]) + .6 * np.maximum(.40 - g.pt['b'][:, 2], 0), g.pt['b'][:, 2] + .02]), lambda g: .004 + .014 * at(g, .22, .10), over=[body, t], frames=30, grow=.015, stiff=30, pin=lambda g: (g.pt['b'][:, 2] > .50) * 1.))
-        P['legs'], P['top'] = (t.decimate(1250), t, .75, charts), (v.decimate(750), v, .85, charts); over, n = [t, v], 3600
+        P['legs'], P['top'] = (t.decimate(1250), t, .75, charts), (v.decimate(750), v, .85, charts); over, n = [t, v], 3300
     else:
         t = legs(ease=lambda g: .010 + .024 * at(g, -.05, -.4) * at(g, -.75, -.68), pin=lambda g: ((g.pt['b'][:, 2] > .095) | (g.pt['b'][:, 2] < -.735)) * 1., grow=.05)
-        v = fit('tee', lambda: wear(p, lambda g: np.minimum.reduce([neckline(g), np.where(arm_of(g)[0] > .5, .19 - arm_of(g)[1], 1), g.pt['b'][:, 2] + .004]), lambda g: .016 + .018 * at(g, .20, .0) * (arm_of(g)[0] < .3), over=[body, t], grow=.06, pin=lambda g: ((g.pt['b'][:, 2] > .55) & (np.abs(g.pt['b'][:, 0]) < .13)) * 1.))
-        P['legs'], P['top'] = (t.decimate(1250), t, .75, charts), (v.decimate(1050), v, .85, charts); over, n = [t, v], 2900
+        v = fit('tee', lambda: wear(p, lambda g: np.minimum.reduce([neckline(g), np.where(arm_of(g)[0] > .5, .19 - arm_of(g)[1], 1), g.pt['b'][:, 2] - .030]), lambda g: .016 + .018 * at(g, .20, .03) * (arm_of(g)[0] < .3), over=[body, t], grow=.06, pin=lambda g: ((g.pt['b'][:, 2] > .55) & (np.abs(g.pt['b'][:, 0]) < .13)) * 1.))
+        P['legs'], P['top'] = (t.decimate(1250), t, .75, charts), (v.decimate(1050), v, .85, charts); over, n = [t, v], 2500
         h = shell(p, lambda b: scalp(b, .78, .655), lambda g: .010 + .010 * noise(g.v, .030, 6, 2)); P['hair'] = h.decimate(420), h, 1.1, ring_uv
     lo, hi = skins(p, join(*[Geo(g.v, g.f) for g in over]), face, n)
     lo, maw = tear(lo)
@@ -664,6 +671,8 @@ def neighbour_model(k):
             if k != 'a':
                 s = scalp(o, .79 if k == 'b' else .78, .665); t.mix('4a4540' if k == 'b' else '241f1b', s * (.45 * smooth(o[:, 2], .80, .76) if k == 'b' else .8) * smooth(noise(q, .008, 93, 2), -.9, .3), .6)
             t.mix('6b5a4c', smooth(q[:, 2], .05, .0) * .6)
+            if k == 'a':                                          # her nightdress, where the gown is open
+                e = .525 + .012 * np.cos(x / .13 * 3); n = (z < e) * (x < .15); t.mix('a59c89', n, .9); t.mix('7f7666', n * smooth(noise(q, .03, 110, 2), .0, .8) * .5); t.mix('c0b8a6', n * (z > e - .010) * (np.sin(x * 900) > -.2) * .6); t.h += n * (.0012 + noise(q, .012, 111, 2) * .0006)
         elif part == 'maw':
             d = b['deep'][:, 0]; t.mix('6b2a24', 1, .22); t.mix('2a0c0c', smooth(d, .05, .55)); t.mix('060203', smooth(d, .45, 1.)); t.mix('8f5a4c', d < -.2, .3)
             t.h += noise(q, .006, 94, 2) * .0004
@@ -744,12 +753,14 @@ def neighbour_clips(p, k):
     out = {}
     out['cover'] = clip(r, 6, {0: cover}, loop=True, chest=wave(6, (.5, 0, 0), 2, .1), hips=wave(6, (.002, 0, 0), 1, .2))
     out['stand'] = clip(r, 6, {0: down}, loop=True, chest=wave(6, (.8, 0, 0), 2, .1), hips=wave(6, (.004, 0, 0), 1, .2), face=wave(6, (1, 0, 0, 0), 2, .2))
-    # the hands come off it as if they had been stuck there, and it opens
-    away = dict(both(reach=(.27, -.34, 1.02 * H[2] / 1.5, 1), palm=(.35, -.75, .45, -.3, -.6, -.7, 1), pole=(.8, .3, -.6), fist=(-.25,), clav=(0, 6, 0)))
-    open_ = {**away, 'face': (-15, 0, 0, 1), 'chest': (-4, 0, 0), 'hips': (0, -.03, -.03), 'pelvis': (4, 0, 0)}
+    # the hands come off it as if they had been stuck there, the arms go stiff, and all of it leans out at you and opens
+    e = cover['reach_l'], cover['reach_r']; wide = lambda v: (v[0] * 3.2 + math.copysign(.10, v[0]), v[1] - .06, v[2] - .05, 1)
+    off = {**cover, 'reach_l': wide(e[0]), 'reach_r': wide(e[1]), 'fist_l': (-.25,), 'fist_r': (-.25,), 'face': (bow['face'][0] + 4, 0, 0, 1)}
+    stiff = dict(both(arm=(20, 17, 0), elbow=(9,), hand=(-42, 0, 0), fist=(-.28,), reach=(*e[0][:3], 0), palm=(*cover['palm_l'][:6], 0)), clav_l=(0, -15, 0), clav_r=(0, 15, 0), reach_r=(*wide(e[1])[:3], 0), reach_l=(*wide(e[0])[:3], 0), palm_l=(*cover['palm_l'][:6], 0), palm_r=(*cover['palm_r'][:6], 0))
+    out_ = {**stiff, 'face': (-11, 2, 0, 1), 'chest': (17, 0, 0), 'hips': (0, -.03, -.02), 'pelvis': (5, 0, 0)}
     shake = lambda n, a: lambda t: np.array(a) * math.sin(t * n) * smooth(t, .66, .80) * smooth(t, 4.3, 3.4)
-    out['reveal'] = clip(r, 4.9, {0: cover, .22: {**cover, 'face': (bow['face'][0] + 7, 0, 0, 1)}, .52: {**away, 'face': (bow['face'][0] + 2, 0, 0, 1), 'chest': (bow['chest'][0], 0, 0)}, .78: open_, 3.7: {**open_, 'face': (-19, 0, 0, 1)}, 4.9: {**down, 'face': (18, 0, 0, 1)}},
-                         face=lambda t: shake(83, (1.2, 0, 0, 0))(t) + shake(61, (0, 1.6, 1.0, 0))(t), chest=shake(71, (.6, .5, 0)))
+    out['reveal'] = clip(r, 4.9, {0: cover, .13: cover, .27: off, .50: {**stiff, 'face': (bow['face'][0] + 8, 0, 0, 1), 'chest': (6, 0, 0)}, .64: {**stiff, 'face': (bow['face'][0] + 8, 0, 0, 1), 'chest': (5, 0, 0)}, .80: out_, 3.7: {**out_, 'face': (-15, 17, 5, 1), 'chest': (21, 0, 0)}, 4.9: {**down, 'face': (18, 0, 0, 1)}},
+                         face=lambda t: shake(83, (1.3, 0, 0, 0))(t) + shake(61, (0, 1.7, 1.0, 0))(t), chest=shake(71, (.7, .5, 0)))
     return out
 
 
@@ -863,7 +874,7 @@ def hood(p, g):
 def you_model():
     p = person(macro(.5, .46, .5, .42, .56)); r, P = p.rig, {}
     t = cached('you_legs', lambda: trousers(p, (.006, .018), grow=.035, stiff=30, bend=6)); u = [p.geo('body').decimate(8000), t]
-    v = cached('you_top', lambda: shirt(p, .455, -.004, lambda g: .017 + .010 * smooth(g.pt['b'][:, 2], .2, .0), over=u, grow=.055, bend=4))
+    v = cached('you_top', lambda: shirt(p, .455, .030, lambda g: .017 + .012 * smooth(g.pt['b'][:, 2], .2, .04), over=u, grow=.055, bend=4))
     P['legs'], P['top'] = (t.decimate(1100), t, .7, charts), (v.decimate(1500), v, .8, charts)
     h = hood(p, v); P['hood'] = h.decimate(420), h, .8, ring_uv
     c = shell(p, lambda b: scalp(b, .765, .650), lambda g: .015 + .010 * noise(g.v, .035, 8, 2)); P['hair'] = c.decimate(480), c, 1.1, ring_uv
@@ -876,16 +887,16 @@ def you_model():
     def paint(part, t, b, q, o):
         if part == 'skin':
             skin(t, b, *LIVING); face_paint(t, b, q, o); t.mix('b48f80', smooth(b['mask'][:, 3], .3, .7) * .6, .35)
-            t.mix('241d18', scalp(o, .765, .650) * .9, .8)
+            t.mix('241d18', cropped(b, .765, .650) * .9, .8)
         elif part == 'eyes':
             eye_paint(t, o)
         elif part in ('top', 'hood'):
             l = b['along'][:, :2].max(1) * (b['limb'][:, :2].max(1) > .5) if part == 'top' else 0 * q[:, 0]
-            jersey(t, q, np.arctan2(q[:, 1], q[:, 0]) * 4, l > .415)
+            jersey(t, q, np.arctan2(q[:, 1], q[:, 0]) * 4, (l > .415) | (part == 'top') & (o[:, 2] < .066) & (l < .1))
             if part == 'top':
-                x = np.abs(o[:, 0]); k = np.maximum(x - .115 + .35 * np.maximum(o[:, 2] - .06, 0), np.maximum(.015 - o[:, 2], o[:, 2] - .15)); e = np.exp(-(k / .0028) ** 2) * (o[:, 1] < -.04); t.mix('121317', e * .8); t.h -= e * .002
+                x = np.abs(o[:, 0]); k = np.maximum(x - .115 + .35 * np.maximum(o[:, 2] - .10, 0), np.maximum(.072 - o[:, 2], o[:, 2] - .19)); e = np.exp(-(k / .0028) ** 2) * (o[:, 1] < -.04); t.mix('121317', e * .8); t.h -= e * .002
         elif part == 'legs':
-            t.mix('2a3342', 1, .85); t.mix('55606e', np.exp(-((np.abs(o[:, 0]) - .125) / .035) ** 2) * (o[:, 1] < -.02) * smooth(o[:, 2], -.62, -.2) * .55); t.mix('1a2029', smooth(noise(q, .06, 113), .0, .9) * .5)
+            t.mix('32425a', 1, .85); t.mix('6b7a8c', np.exp(-((np.abs(o[:, 0]) - .125) / .035) ** 2) * (o[:, 1] < -.02) * smooth(o[:, 2], -.62, -.2) * .55); t.mix('212b3a', smooth(noise(q, .06, 113), .0, .9) * .5)
             e = np.exp(-(b['n0'][:, 1] / .09) ** 2); t.mix('171b22', e * .5); cloth_grain(t, q); t.mix('23211f', smooth(q[:, 2] + .03 * noise(q, .05, 114), .14, .04) * .7)
         elif part == 'hair':
             n = noise(q, .010, 115, 3, stretch=(1, .5, .5)); t.mix('2c231c', 1, .85); t.mix('120e0b', smooth(-n, -.1, .6) * .8, .8); t.h += n * .002
@@ -903,6 +914,9 @@ def you_clips(p):
     base = dict(face=(33, 3, 4, 1), chest=(8, 0, 4), pelvis=(-2, 0, 0), hips=(.014, 0, -.008), clav_l=(0, -5, 0), reach_l=(*hand(to), 1), palm_l=(*f, *n, 1), pole_l=(.45, .35, -.8), fist_l=(.36,),
                 arm_r=(-2, 7, 0), elbow_r=(16,), hand_r=(8, 0, 25), fist_r=(.35,), foot_l=(-.01, -.05, 0, 0, 7), foot_r=(.015, .03, 0, 0, -11))
     out = {'stand': clip(r, 6, {0: base, 2.6: dict(face=(33, 3, 4, 1)), 3.1: dict(face=(29, 1, -3, 1)), 4.4: dict(face=(29, 1, -3, 1)), 5: dict(face=(34, 4, 5, 1))}, loop=True, chest=wave(6, (.9, 0, 0), 2, .1), hips=wave(6, (.006, 0, 0), 1, .2))}
+    T = 22 / 30; both = lambda *f: lambda t: sum(g(t) for g in f)                                   # one step for every .74 m, as the player does
+    out['walk'] = clip(r, T, {0: {**base, 'face': (13, 2, 0, 1), 'chest': (6, 0, 0), 'pelvis': (2, 0, 0), 'hips': (0, 0, -.022), 'reach_l': (*hand(to + [0, -.01, .015]), 1)}}, loop=True, speed=1.48 / T, hips=both(wave(T, (.018, 0, 0), 1, .31), wave(T, (0, 0, .020), 2, .34)), pelvis=both(wave(T, (0, 0, -7), 1, 0), wave(T, (0, -3, 0), 1, .3)),
+                       chest=both(wave(T, (0, 0, 6), 1, .03), wave(T, (1.2, 0, 0), 2, .1)), arm_r=wave(T, (-24, 0, 0), 1, .02), elbow_r=wave(T, (9,), 1, .06), reach_l=wave(T, (.006, 0, .010, 0), 2, .30), **gait(T, 1.48 / T, duty=.58, lift=.07, strike=17, off=42, wide=-.03, out=6))
     lap = np.array([.09, -.30, .66])
     s = {**base, 'face': (38, 4, 6, 1), 'chest': (20, 0, 3), 'pelvis': (-6, 0, 0), 'hips': (0, 0, .555 - H), 'reach_l': (*hand(lap), 1), 'pole_l': (.6, .4, -.5), 'arm_r': (-28, 6, 0), 'elbow_r': (62,), 'reach_r': (-.10, -.34, .62, 1), 'pole_r': (.6, .4, -.5), 'palm_r': (.35, -.8, -.45, .1, .1, -1, 1), 'fist_r': (.25,),
          'foot_l': (.01, -.44, 0, 0, 6), 'foot_r': (-.02, -.40, 0, 0, -9)}
@@ -1012,7 +1026,7 @@ def unit_paint(k, part, t, b, q, o):
     para = k == 'para'; cloth = '2c4437' if para else '1d2334'; dark = '1c2d25' if para else '10131d'; front = o[:, 1] < -.03 if o is not None else None
     if part == 'skin':
         skin(t, b, *LIVING); face_paint(t, b, q, o, beard=.8 if para else 0., brow='51463c' if para else '33261d', tired=.75)
-        hair = scalp(o, .79 if para else .80, .655) if para else np.maximum(scalp(o, .80, .655), smooth(o[:, 1], -.088, -.070) * smooth(o[:, 2], .712, .735) * (1 - b['mask'][:, 2])); t.mix('6b655d' if para else '2b211b', hair * .9 * smooth(noise(q, .008, 118, 2), -1., .2), .6)
+        hair = scalp(o, .79, .655) if para else cropped(b, .80, .655); t.mix('6b655d' if para else '2b211b', hair * .9 * smooth(noise(q, .008, 118, 2), -1., .2), .6)
         if para:                                                   # blue is help
             t.mix('2a5a9c', smooth(np.abs(o[:, 0]), .418, .424) * (o[:, 2] < .32), .38)
         else:

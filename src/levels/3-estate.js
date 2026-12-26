@@ -453,6 +453,7 @@ function build(g, cp) {
     // its light behind you
     const s = v.heroes[0], on = lit.visible && z > -31;
     you.pos.set(x, 0, z); you.yaw = you.toYaw = p.yaw + Math.PI; you.obj.scale.y = p.height / 1.62;
+    you.play(p.moving ? 'walk' : 'stand', { rate: p.moving ? Math.hypot(p.vel.x, p.vel.z) / 2 : 1 });
     if (lamp < 0) {
       you.obj.visible = on;
       if (on) { s.position.set(0, 5.4, -0.6); s.target.position.set(0, 0, -24); s.target.updateMatrixWorld(); s.color.set(0xffd9a0); s.angle = 0.75; s.penumbra = 0.6; }
