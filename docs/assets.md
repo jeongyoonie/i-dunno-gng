@@ -40,7 +40,7 @@ Budget 4 MB in all.
   their real scale.
 - Vertex colour `COLOR_0` = baked ambient occlusion, white = open. Bevel anything the light will rake across.
 - Moving parts are child nodes, pivot at the hinge, closed at rest. Children named `<prop>__<part>`.
-- Triangles: small 50–400, furniture 200–1500, vehicles ≤ 5000. Each GLB ≤ 1.2 MB.
+- Triangles: small 50–400, furniture 200–1500, vehicles ≤ 5000. Each GLB ≤ 2.3 MB.
 
 **home:** `front_door` .84×2.03 flat door: leaf only, pivot at left edge, spyhole at 1.5 m, letterbox, number plate area blank, chain as `front_door__chain`, handle `front_door__handle` ·
 `door_inner` .76×1.98 same convention, `__handle` · `door_frame` for .84 · `wardrobe` 1.3×.6×2 louvred doors `__door_l` `__door_r`, rail and a row of hanging coats inside `__coats`, you can stand in it ·

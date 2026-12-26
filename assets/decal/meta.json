@@ -1,0 +1,218 @@
+{
+ "stain_drip_1": {
+  "size": [
+   1,
+   1.5
+  ]
+ },
+ "stain_drip_2": {
+  "size": [
+   1,
+   1.5
+  ]
+ },
+ "stain_damp": {
+  "size": [
+   1.5,
+   1.5
+  ]
+ },
+ "mould": {
+  "size": [
+   1,
+   1
+  ]
+ },
+ "crack_1": {
+  "size": [
+   1,
+   1
+  ]
+ },
+ "crack_2": {
+  "size": [
+   1,
+   1
+  ]
+ },
+ "blood_smear": {
+  "size": [
+   1.2,
+   0.6
+  ]
+ },
+ "blood_pool": {
+  "size": [
+   1.2,
+   1.2
+  ]
+ },
+ "blood_drag": {
+  "size": [
+   0.8,
+   2.4
+  ]
+ },
+ "hand_prints": {
+  "size": [
+   1,
+   1
+  ]
+ },
+ "knuckle_dents": {
+  "size": [
+   0.5,
+   0.5
+  ]
+ },
+ "puddle": {
+  "size": [
+   1.5,
+   1.5
+  ]
+ },
+ "footprints_wet": {
+  "size": [
+   0.4,
+   2
+  ]
+ },
+ "leaves": {
+  "size": [
+   1.5,
+   1.5
+  ]
+ },
+ "litter": {
+  "size": [
+   1,
+   1
+  ]
+ },
+ "oil": {
+  "size": [
+   1,
+   1
+  ]
+ },
+ "tyre": {
+  "size": [
+   0.5,
+   3
+  ]
+ },
+ "grime_edge": {
+  "size": [
+   2,
+   0.5
+  ]
+ },
+ "blob": {
+  "size": [
+   1,
+   1
+  ]
+ },
+ "graffiti_heard": {
+  "size": [
+   2,
+   0.8
+  ]
+ },
+ "graffiti_rang": {
+  "size": [
+   1.4,
+   0.7
+  ]
+ },
+ "graffiti_tag": {
+  "size": [
+   1,
+   1
+  ]
+ },
+ "scratch_quiet": {
+  "size": [
+   0.5,
+   0.3
+  ]
+ },
+ "sign_nightjar": {
+  "size": [
+   1.6,
+   0.6
+  ]
+ },
+ "sign_noball": {
+  "size": [
+   0.6,
+   0.4
+  ]
+ },
+ "board_appeal": {
+  "size": [
+   0.8,
+   1.1
+  ]
+ },
+ "notice_lift": {
+  "size": [
+   0.21,
+   0.3
+  ]
+ },
+ "notice_a": {
+  "size": [
+   0.21,
+   0.3
+  ]
+ },
+ "notice_b": {
+  "size": [
+   0.21,
+   0.3
+  ]
+ },
+ "poster_smile": {
+  "size": [
+   0.42,
+   0.6
+  ]
+ },
+ "poster_seconds": {
+  "size": [
+   0.42,
+   0.6
+  ]
+ },
+ "exit_sign": {
+  "size": [
+   0.4,
+   0.16
+  ]
+ },
+ "clock_face": {
+  "size": [
+   0.3,
+   0.3
+  ]
+ },
+ "photo_cat": {
+  "size": [
+   0.1,
+   0.13
+  ]
+ },
+ "calendar": {
+  "size": [
+   0.3,
+   0.42
+  ]
+ },
+ "drawing": {
+  "size": [
+   0.21,
+   0.3
+  ]
+ }
+}

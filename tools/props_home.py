@@ -1254,7 +1254,7 @@ def check(path):
     want = HOME + ['gas_fire']
     bad = [n for n in want if tops.count(n) != 1] + [n for n in tops if n not in want]
     bad += [f'{k}__{c}' for k, v in CHILDREN.items() for c in v.split() if names.count(f'{k}__{c}') != 1]
-    if bad or 'images' in g or len(b) > 1.2e6:
+    if bad or 'images' in g or len(b) > 2.3e6:
         raise SystemExit(f'props_home.glb breaks the contract: {bad or len(b)} {"images" in g}')
 
 

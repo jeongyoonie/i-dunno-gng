@@ -1477,4 +1477,35 @@ def torch(p):
     lathe(part(p, 'lamp', (0, -.112, z - .004)), [(.0215, 0), (.012, .004), (0, .005)], mat='emit_f4f2e6', seg=10, rot=(pi / 2, 0, 0))
 
 
-NAMES = sys.argv[1:]
+@city
+def coat_empty(p):
+    """The yellow coat, with nobody in it, where he stood. Collar to the back."""
+    yellow, band = 'flat_aab41c', 'gloss_b4b8b4'
+    def fold(x, y, k=1):
+        return .018 + k * (.034 * abs(sin(x * 13 + y * 5)) + .03 * abs(sin(y * 17 - x * 7)) + .016 * sin(x * 31 + y * 23) ** 2)
+    def lying(rows, taper):
+        """rows: [(centre x, centre y, half width)], a flattened tube of cloth from end to end."""
+        out = []
+        for i, (cx, cy, w) in enumerate(rows):
+            edge = taper[i]
+            out.append([(cx + w * t, cy + .02 * sin(t * 5 + i), .004 + fold(cx + w * t, cy) * edge * (1 - abs(t) ** 5)) for t in [k / 7 - 1 for k in range(15)]])
+        return out
+    n = 24
+    body = [(.03 * sin(i * .5), .52 - 1.16 * i / n, .25 + .13 * i / n + .02 * sin(i * 1.7)) for i in range(n + 1)]
+    skin(p, lying(body, [.6 + 1.5 * math.exp(-((i - 3) / 3) ** 2) + .7 * math.exp(-((i - 15) / 4) ** 2) for i in range(n + 1)]), lambda i, j: band if i in (13, 14, 18) else yellow, sharp=1.2, inside=(0, 0, -9))
+    for s in (-1, 1):
+        arm = [(s * (.2 + .5 * t), .42 - (.5 if s > 0 else .16) * t + .1 * sin(t * 3) * s, .1 - .025 * t) for t in [k / 10 for k in range(11)]]
+        rows = []
+        for i, (cx, cy, w) in enumerate(arm):
+            rows.append([(cx - .3 * w * t * s, cy + w * t, .004 + fold(cx, cy + w * t, .9) * (1 - abs(t) ** 4)) for t in [k / 4 - 1 for k in range(9)]])
+        skin(p, rows, lambda i, j: band if i == 7 else yellow, sharp=1.2, inside=(0, 0, -9))
+    tube(p, [(-.13, .47, .05), (-.08, .56, .085), (.02, .585, .095), (.11, .55, .08), (.15, .46, .05)], .035, yellow, 7)
+
+
+if __name__ == '__main__':
+    for n, f in CITY.items():
+        random.seed(n)
+        f(prop(n))
+    finish('assets/props_city.glb')
+    if len(sys.argv) > 1:
+        kit.sheet(sys.argv[1], names=sys.argv[2:] or None, cols=7, size=260)

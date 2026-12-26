@@ -1,0 +1,254 @@
+{
+ "wallpaper": {
+  "size": [
+   1.5,
+   1.5
+  ],
+  "metal": 0
+ },
+ "woodchip": {
+  "size": [
+   1,
+   1
+  ],
+  "metal": 0
+ },
+ "carpet": {
+  "size": [
+   1.5,
+   1.5
+  ],
+  "metal": 0
+ },
+ "lino": {
+  "size": [
+   1.2,
+   1.2
+  ],
+  "metal": 0
+ },
+ "tile_white": {
+  "size": [
+   1,
+   1
+  ],
+  "metal": 0
+ },
+ "ceiling": {
+  "size": [
+   2,
+   2
+  ],
+  "metal": 0
+ },
+ "wood_dark": {
+  "size": [
+   1,
+   1
+  ],
+  "metal": 0
+ },
+ "wood_door": {
+  "size": [
+   1,
+   1
+  ],
+  "metal": 0
+ },
+ "corridor": {
+  "size": [
+   2.6,
+   2.6
+  ],
+  "metal": 0
+ },
+ "concrete": {
+  "size": [
+   2.5,
+   2.5
+  ],
+  "metal": 0
+ },
+ "concrete_floor": {
+  "size": [
+   2.5,
+   2.5
+  ],
+  "metal": 0
+ },
+ "terrazzo": {
+  "size": [
+   1.5,
+   1.5
+  ],
+  "metal": 0
+ },
+ "metal_paint": {
+  "size": [
+   1,
+   1
+  ],
+  "metal": 0.1
+ },
+ "metal_rust": {
+  "size": [
+   1,
+   1
+  ],
+  "metal": 0.25
+ },
+ "metal_brushed": {
+  "size": [
+   1,
+   1
+  ],
+  "metal": 1
+ },
+ "asphalt": {
+  "size": [
+   3,
+   3
+  ],
+  "metal": 0
+ },
+ "paving": {
+  "size": [
+   2.4,
+   2.4
+  ],
+  "metal": 0
+ },
+ "grass": {
+  "size": [
+   2,
+   2
+  ],
+  "metal": 0
+ },
+ "brick": {
+  "size": [
+   1.5,
+   1.5
+  ],
+  "metal": 0
+ },
+ "facade": {
+  "size": [
+   6,
+   2.8
+  ],
+  "metal": 0
+ },
+ "metal_corrugated": {
+  "size": [
+   1,
+   1
+  ],
+  "metal": 0.2
+ },
+ "chainlink": {
+  "size": [
+   1,
+   1
+  ],
+  "metal": 0.4
+ },
+ "carpet_tile": {
+  "size": [
+   1,
+   1
+  ],
+  "metal": 0
+ },
+ "panel_fabric": {
+  "size": [
+   0.8,
+   0.8
+  ],
+  "metal": 0
+ },
+ "ceiling_tile": {
+  "size": [
+   1.2,
+   1.2
+  ],
+  "metal": 0
+ },
+ "plasterboard": {
+  "size": [
+   2.5,
+   2.5
+  ],
+  "metal": 0
+ },
+ "fabric_sofa": {
+  "size": [
+   0.6,
+   0.6
+  ],
+  "metal": 0
+ },
+ "fabric_sheet": {
+  "size": [
+   1,
+   1
+  ],
+  "metal": 0
+ },
+ "fabric_dark": {
+  "size": [
+   0.5,
+   0.5
+  ],
+  "metal": 0
+ },
+ "plastic_white": {
+  "size": [
+   0.6,
+   0.6
+  ],
+  "metal": 0
+ },
+ "plastic_dark": {
+  "size": [
+   0.6,
+   0.6
+  ],
+  "metal": 0
+ },
+ "wired_glass": {
+  "size": [
+   0.5,
+   0.5
+  ],
+  "metal": 0
+ },
+ "other_cable": {
+  "size": [
+   2,
+   2
+  ],
+  "metal": 0
+ },
+ "other_skin": {
+  "size": [
+   2,
+   2
+  ],
+  "metal": 0
+ },
+ "other_floor": {
+  "size": [
+   1.5,
+   1.5
+  ],
+  "metal": 0
+ },
+ "other_ceiling": {
+  "size": [
+   2,
+   2
+  ],
+  "metal": 0
+ }
+}
