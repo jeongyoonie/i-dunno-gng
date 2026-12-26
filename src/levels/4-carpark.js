@@ -257,7 +257,7 @@ function build(g, cp) {
     f.slip = false;
     g.hush(); g.bed(null, 0, 2);
     a.play('cloth', { bus: 'head', vol: 0.6 }); p.shake = 0.3;
-    u.stare = V(p.pos.x, 0.2, p.pos.z);                 // the light comes down, out of your eyes
+    u.near = true; u.stare = V(p.pos.x, 0.2, p.pos.z);                 // the light comes down, out of your eyes
     u.turn(p.pos); u.play('radio');
     g.run(function* () {
       yield 0.8;

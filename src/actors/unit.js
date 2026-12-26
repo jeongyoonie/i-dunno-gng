@@ -60,7 +60,7 @@ export class Unit extends Actor {
 
   torch(dt) {
     const { g, beam: b, cone, lens, pool } = this, h = g.view.heroes[this.hero];
-    pool.on = !h;
+    pool.on = !h || !!this.near;             // near: it comes back up off the floor, on to their face
     this.sweep += dt;
     let y = this.yaw + (this.route ? 0.22 : 0.6) * Math.sin(this.sweep * 0.9) + 0.1 * Math.sin(this.sweep * 2.3), x = -0.16 + 0.06 * Math.sin(this.sweep * 1.3);
     const from = this.c.bone('hand_r')?.getWorldPosition(new THREE.Vector3()) ?? this.headAt.clone();
