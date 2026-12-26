@@ -30,6 +30,8 @@ export default async (h, { shots } = {}) => {
   await h.face(0.8, 1.4, -33.2);
   await h.run(0.6);
   await pic('queue');
+  await h.run(2);
+  await h.run(12, '!G.opTalking');              // her voice carries seven metres: wait for the end of it
   // the playground, on tiptoe
   await h.walk(-2.4, -48.5, { crouch: true });
   await pic('playground');
