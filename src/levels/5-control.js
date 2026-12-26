@@ -67,9 +67,9 @@ function build(g, cp) {
 
   // ── The line ──
   const line = LINE.map(s => { const h = new Held(L, { ...s, queue: true }); h.loops.forEach(l => l.stop(0)); h.c.meshes.forEach(m => { m.castShadow = false; }); h.body = L.solid(s.x - 0.2, 0, s.z - 0.2, s.x + 0.2, 1.7, s.z + 0.2, { body: true }); return h; });
-  let waiting = false, stirred = 0;
+  let waiting = false, stirred = 0, left = 0;                                     // left: how many of them he has replaced
   const tunes = () => line.forEach((h, i) => { if (i % 4 === 1) h.loops = [h.tune = h.sound('mus_hold', { loop: true, vol: 0.85, ref: 1.1, roll: 1.4, lp: 3400, offset: i * 3.3 })]; });
-  const gone = () => { line.splice(0).forEach(h => { h.body.on = false; h.remove(); }); L.navs.clear(); };
+  const gone = (n = line.length) => { line.splice(0, n).forEach(h => { h.body.on = false; h.remove(); }); L.navs.clear(); };
   /** A round thing you hear with your spine: they have noticed. */
   const turn = near => line.filter(h => gap(h.pos, p.pos) < near).forEach(h => { h.queue = false; h.body.on = false; });
 
@@ -101,6 +101,7 @@ function build(g, cp) {
   L.tick = () => {
     front.visible = p.pos.z > -29.6 || inn.open > 0; back.visible = p.pos.z < -29 || inn.open > 0; him.obj.visible = him.pos.y > -9;
     for (const h of line) { h.obj.visible = back.visible; const d = gap(h.pos, p.pos); h.watch = waiting ? clamp((3.3 - d) / 1.4 + stirred, 0, 1) : 0; }
+    if (waiting && left && gap(him.pos, p.pos) < 0.9) him.take();
     him.voice = talking() ? 0.15 + 0.7 * Math.abs(Math.sin(g.time * 11) * Math.sin(g.time * 4.3)) : 0;
   };
   /** Eyes getting used to it. */
@@ -137,7 +138,7 @@ function build(g, cp) {
     waiting = true;
     board(14); o.screen.show(['POSITION 14', '', '', 'READY']);
     v.heroes[0].intensity = 0;
-    L.light({ x: -3.4, y: 3.1, z: -30, color: 0xd6f0d8, i: 4, d: 6, kind: 'tube', buzz: true });
+    const tube = L.light({ x: -3.4, y: 3.1, z: -30, color: 0xd6f0d8, i: 4, d: 6, kind: 'tube', buzz: true });
     // the light over the desk, down the length of the line
     hero(g, 1, 160, 0xcfe6d6, [0.3, 2.9, -46.4], [-0.1, 0.6, -36], 0.3);
     yield () => p.pos.z < -29.75;
@@ -146,11 +147,29 @@ function build(g, cp) {
     him.deaf = true; him.awake = false; words?.line.snd?.stop(0.1); words = null;
     if (him.pos.z < -28.6) him.pos.set(-5, 0, -28.55);
     him.think(function* () { if (him.pos.y < -9) return; yield him.go({ x: -5, z: -28.55 }, { speed: 1.5 }); yield him.turn('n'); yield* him.listen(9); }());
-    L.unseen(V(-5, 1.6, -29), () => { him.think(function* () {}()); him.pos.set(0, -60, 0); }, 4);
+    const away = () => { him.think(function* () {}()); him.pos.set(0, -60, 0); }, stay = L.unseen(V(-5, 1.6, -29), away, 4);
     g.todo('sit');
     const loud = (id, at = V(p.pos.x, 2.9, p.pos.z - 1.5)) => g.say(id, { at, vol: 1.5, lp: 4200 });
     yield 1;
     let told = 14, talk = loud('ho_q14'), ran = -9;
+    const inView = (...them) => them.some(h => L.seen(h.headAt, 0.2) || L.seen(h.pos, 0.2));
+    // Walk, touch nobody, and nothing can happen? He knocks, and joins the line. Look away, and it is shorter, and he is still the last of it.
+    g.run(function* () {
+      yield () => told <= 8 && talk();
+      yield 0.6;
+      const all = { k: 0 }, back = V(1.6, 1.6, -29);
+      line.forEach(h => { h.tune.set({ vol: 0, t: 0.03 }); h.pose = () => h.gaze(stirred ? v.cam.position : back, stirred || all.k); });
+      a.play('knock_hard', { at: V(-5, 1.4, -29), vol: 1, ref: 3 }); g.hear('three knocks');
+      yield 1; g.tween(all, 'k', 1, 0.8);
+      yield 2; a.play('door_open', { at: V(-5, 1, -29), vol: 0.9, ref: 3 });
+      yield 1.2; stay(); away(); him.play('idle'); him.loops[0].set({ vol: 0.5 });
+      for (const [n, i] of [[8, 3], [3, 7], [2, 9], [1, 11]]) {
+        const to = LINE[i], at = V(to.x, 0, to.z);
+        yield () => told <= n && gap(at, p.pos) > 1.6 && !L.seen(at, 0.2) && !L.seen(V(to.x, 1.7, to.z), 0.2) && !inView(him, ...line.slice(0, i + 1 - left));
+        him.pos.copy(at); him.yaw = him.toYaw = to.yaw; gone(i + 1 - left); left = i + 1;
+        if (n === 8) { yield 2; line.forEach(h => h.tune.set({ vol: 0.85, t: 2 })); }
+      }
+    }, L);
     while (p.pos.z > -42.1 || Math.abs(p.pos.x) > 1.2) {
       yield;
       const s = p.pos.z > -31.5 ? p.pos.x + 3.9 : CORNER - 30.65 - p.pos.z, n = clamp(Math.ceil(14 - s / STEP), 1, 14), at = [14, 11, 8, 5, 3, 2, 1].findLast(k => k >= n);
@@ -166,10 +185,12 @@ function build(g, cp) {
       }
     }
     yield () => talk();
-    if (told > 1) { board(1); yield loud('ho_q1'); }
-    loud('ho_thanks');
-    // It is your turn. They are not there when you look round
-    for (const t0 = g.time; g.time < t0 + 14 && line.some(h => L.seen(h.headAt, 0.2) || L.seen(h.pos, 0.2));) yield;
+    if (told > 1) { told = 1; board(1); yield loud('ho_q1'); }
+    yield loud('ho_thanks');
+    // It is your turn. They are not there when you look round; and if you will not look away, the light does
+    for (const t0 = g.time; g.time < t0 + 14 && inView(him, ...line);) yield;
+    if (inView(him, ...line)) { a.play('light_flick', { at: tube.pos, vol: 0.6 }); tube.on = false; v.heroes[1].intensity = 0; yield 0.5; }
+    away(); tube.on = true;
     yield* answering();
   }
 
