@@ -44,6 +44,7 @@ function build(g, cp) {
     yield 0.6;
     yield* up.move(1, 2.6);
     g.todo('open');
+    g.run(function* () { yield () => p.pos.z > -14.6; yield* up.move(0, 2.4); up.cab.on = false; }, L);
     const talk = [];
     for (const n of people) {
       const last = n.line === 'n5_seventeen';
@@ -59,10 +60,14 @@ function build(g, cp) {
   L.use({ at: f.front.at, r: 0.5, label: 'Open the front door', when: () => waiting, act: () => { chosen = opening; } });
   L.use({ at: tel, r: 0.25, label: 'Answer the phone', when: () => waiting, act: () => { chosen = answering; } });
 
+  const sill = L.solid(0, 0, -0.3, 1.2, 2.2, 0.6, { clear: true });
+  sill.on = false;
   function* inside() {
     if (cp === 'start') {
       yield () => p.pos.z > 1;
+      g.did();
       f.front.locked = 'never'; f.hallLight.on = true;
+      sill.on = true;                                       // you are in now
       // They have come to see you in. Look round, or do not: it shuts.
       let t = g.time + 6;
       yield () => !L.seen(outside, 0.5) || g.time > t;
@@ -75,6 +80,7 @@ function build(g, cp) {
     f.hallLight.on = true; p.speed = 0.8;
     g.checkpoint('flat', cp === 'flat');
     yield () => !f.front.open;
+    sill.on = false;
     people.splice(0).forEach(n => { n.solid.on = false; n.remove(); }); nine.lights.forEach(l => { l.on = false; });
     g.bed('amb_flat', 0.35);
     yield 1;
@@ -241,7 +247,6 @@ function morning(g) {
   L.use({ at: [4.6, 0.95, 2], r: 0.4, dist: 2, label: 'Read the notice', act: () => { ui.read('appeal'); } });
 
   L.start = function* () {
-    g.checkpoint('nfa', true);
     v.fx.fade = 1; p.hasPhone = p.hammer = false; g.noBreath = true;
     g.phone.dead = true;
     yield 1;
