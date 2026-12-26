@@ -1,5 +1,5 @@
 #!/bin/sh
-# Rebuild the asset tools' Python environments outside the repository: sh tools/setup.sh DIR   (about 2.5 GB, 3 minutes, Python 3.13)
+# Rebuild the asset tools' Python environments outside the repository: sh tools/setup.sh DIR   (1.7 GB, about a minute, Python 3.13)
 #   DIR/bl/bin/python tools/props_home.py | props_city.py | characters.py     with MPFB_DATA=DIR/anny/anny/data/mpfb2
 #   DIR/au/bin/python tools/audio_fx.py | audio_music.py | textures.py        (needs ffmpeg)
 set -e

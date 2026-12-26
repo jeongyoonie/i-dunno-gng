@@ -1,5 +1,7 @@
 # Stay on the line
 
+**Unfinished:** only the first of six chapters can be played so far, and the rest of this page describes the finished game. See [HANDOFF.md](HANDOFF.md) (spoilers).
+
 A first-person horror story for the browser. About an hour, best in one sitting, with headphones, in the dark.
 
 03:06. Your phone rings. A calm voice asks which emergency service you require. You did not ring anybody. It knows your address, it says there is

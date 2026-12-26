@@ -17,6 +17,7 @@ async function call(name, chapters, o) {
       await h.js(n => { G.chapters[n + 1] ??= G.chapters[0]; }, at);      // a chapter that is not written yet: the lab stands in
       await (await part(at))(h, { shots, ...o });
     }
+    if (ENDINGS[name] && !await h.js(id => G.endings.includes(id), name)) throw new Error('the game never got to this ending');
     if (h.bad.length) throw new Error(h.bad.join('\n'));
     console.log(`ok    ${name}  (${Math.round(await h.js(() => G.stats.time) / 60)} min played in ${Math.round((Date.now() - t0) / 1000)} s)`);
   } catch (e) {
