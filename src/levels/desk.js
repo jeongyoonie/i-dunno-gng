@@ -122,7 +122,7 @@ export function office(L, hour = 3, minute = 14) {
   o.day = k => {
     v.scene.background.setRGB(0.012 + k * 0.42, 0.0115 + k * 0.45, 0.013 + k * 0.47);
     o.town.material.color.setRGB(0.12 + k * 0.46, 0.112 + k * 0.49, 0.114 + k * 0.51);
-    v.sky.intensity = 0.05 + k * 3.2; v.fx.expo = 1 + k * 0.25;
+    v.sky.intensity = 0.05 + k * 3.2; v.fx.expo = 1 + k * 0.25; v.fx.grain = 0.13 - k * 0.08;
     v.scene.fog.color.setRGB(k * 0.3, k * 0.31, k * 0.32);
     hero(g, 0, k * 420, 0xe6e9ea, [3.5, 8, -58], [-0.5, 0, -42], 0.62);
   };

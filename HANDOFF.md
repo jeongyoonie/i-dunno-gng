@@ -20,6 +20,13 @@ Older notes (decisions, failed attempts): `git show 24937da:HANDOFF.md`.
 - Next: pictures of the corridor, the knock and the morning; random play; the last call is `6-last.js`, written in the other worktree.
 - Nobody has heard any of it, played it by touch, or with a real locked pointer.
 
+### The last call (`src/levels/last.js`, checkpoint `lastcall`)
+
+- Finished. Both endings play (`node test/play.mjs 6 --ending=stay|caller`), every reply waits for ever, hanging up works at six different moments, random play passes. Every scene looked at, to all sides.
+- `stay` needs two or three units stood down, `caller` none or one. The screen on the desk says what became of each unit.
+- No loud scare in it. Busiest view 97 draw calls, 189 000 triangles.
+- `o.day(0..1)` in `desk.js` is the morning; `him.calm = true` keeps an officer from raising the heartbeat.
+
 ## Task 8
 
 - Fear pass, chapters 1 to 4: when somebody who knows these games stops being afraid, and what is there for them.
