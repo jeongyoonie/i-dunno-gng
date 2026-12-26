@@ -156,6 +156,7 @@ function build(g, cp) {
   });
   // the hollow for the handle comes through the back of the model and throws a black star on it
   lids[0].panel.traverse(m => { const { position: at, color: c } = m.geometry?.attributes ?? {}; if (at?.count === 4) { for (let i = 0; i < 4; i++) { at.setZ(i, -0.1); c.setXYZ(i, 0.75, 0.75, 0.75); } at.needsUpdate = c.needsUpdate = true; } });
+  for (const q of lids) q.panel.traverse(m => { if (m.geometry?.attributes.position.count < 60) m.castShadow = false; });      // nor its handle
   const twelve = lids.find(q => q.n === 12);
   const over12 = L.light({ x: G12.x, y: 2, z: N_ROW + 0.75, color: 0xffc58a, i: 8, d: 10, mesh: L.prop('bulkhead_light', G12.x + 0.7, N_ROW + 0.3, { y: 2.27, face: 's', solid: false }).parts.lamp });
   haze(G12.x + 0.7, 2.27, N_ROW + 0.45, 2.6, 0xffc58a, 1.1, over12); haze(G12.x + 0.3, 1.8, N_ROW + 0.7, 10, 0xffc58a, 0.24, over12);
@@ -329,6 +330,9 @@ function build(g, cp) {
     a.play('door_creak', { at: chain.position, vol: 0.8 }); g.tween(gates, 'k', 1, 2.2);
     // that was heard
     for (const h of [...crowd, last]) if (!h.dead && !/down|fall|hurt/.test(h.state) && gap(h.pos, chain.position) < 30) { h.heardAt = { x: 0, z: BANK + 1 }; h.heardT = g.time + 4; if (h.state !== 'hunt') h.think(h.hunt()); }
+    yield () => p.pos.z < BANK - 0.7;
+    // they come as far as the mouth of it, and no further
+    [last, ...crowd, ...wait3].filter(h => !h.dead && h.state === 'hunt').forEach((h, i) => { h.queue = true; h.think((function* () { yield h.go({ x: [-0.9, 0.9, 0.1][i % 3], z: BANK + 0.7 + (i > 2 ? 0.8 : 0) }, { speed: 1.15, near: 0.2 }); h.play('idle'); h.turn('n'); })()); });
     yield () => p.pos.z < BANK - 2.8;
     yield* under();
   }
@@ -339,13 +343,13 @@ function build(g, cp) {
     g.checkpoint('underpass', cp === 'underpass');
     gates.k = 0; over.on = false;
     a.play('door_metal_close', { at: V(0, 1.2, BANK - 0.3), vol: 1.1, ref: 3 });
-    for (const h of [...crowd, ...wait3, last]) h.remove();
     g.did(); g.todo('walk');
     g.noRun = true; g.phone.signal = 1;
     g.tween(p, 'speed', 0.6, 2.5);
     g.bed('amb_tunnel', 0.4, 2);
     g.run(g.stray(['drip_1', 'drip_2'], 3, 8, 0.5), L);
-    for (const k of [0.3, 0.9, 0.1, 0.6, 0.02]) { yield 0.1; g.lightHealth = k; }      // the phone's own light goes
+    for (const k of [0.3, 0.9, 0.1, 0.6, 0.02]) { yield cp === 'underpass' ? 0.1 : 0.5; g.lightHealth = k; }      // the phone's own light goes
+    for (const h of [...crowd, ...wait3, last]) h.remove();       // and the music, all of it, at once
     yield 1;
     yield g.say('op_3_dontturn');
     for (let k = 0; k < 6; k++) {
@@ -456,7 +460,7 @@ function build(g, cp) {
     const beat = Math.max(0, Math.sin(g.time * 1.9)) ** 3;
     blue.i = at === 'tunnel' ? 9 * beat : 0; help.visible = at === 'tunnel'; help.material.color.copy(BLUE).multiplyScalar((0.12 + beat) * 1.1);
     // who can be made out
-    for (const h of L.actors) if (h.tune) { const d = gap(h.pos, eye); h.obj.visible = d < 21 && (d < 3 || facing(h.pos, -0.1)); }
+    for (const h of L.actors) if (h.tune) { const d = gap(h.pos, eye); h.obj.visible = d < (z > APRON ? 21 : 15) && (d < 3 || facing(h.pos, -0.1)); }
     if (wait3.some(h => !h.queue)) wait3.forEach(h => { h.queue = false; });
     for (const h of wait3) if (h.queue) { const d = gap(h.pos, p.pos); h.watch = clamp((6 - d) / 2, 0, 1); if (d < 1.4) h.queue = false; }
     // a swing with nobody on it, and a roundabout with somebody
