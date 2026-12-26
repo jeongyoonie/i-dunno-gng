@@ -21,7 +21,9 @@ function build(g, cp) {
   if (cp === 'lastcall') return last(g);
   const L = new Level(g), { audio: a, player: p, view: v } = g;
   L.space = 'corridor';
-  const nine = corridor9(L, { live: false }), up = lift(L, 1.55, -19.2), f = flat94(L);
+  let f;
+  const nine = corridor9(L, { live: false }), up = lift(L, 1.55, -19.2), home = L.part(() => { f = flat94(L); });
+  L.group.add(f.front.piv); home.visible = cp !== 'start';                 // nothing is drawn behind a shut door
   const tel = f.landline.box.getCenter(V()), outside = V(0.6, 1.35, -0.3);
   nine.lights.forEach(l => { l.on = false; });
   const people = cp === 'start' ? THEIRS.map(([kind, x, z, says]) => Object.assign(new Neighbour(L, kind, { x, z, face: x === W ? 'e' : 'w', clip: 'stand', scream: false }), { line: says })) : [];
@@ -29,6 +31,7 @@ function build(g, cp) {
   him.deaf = true; him.loops[0].set({ vol: 0 });
 
   // ── 1. The ninth floor ──
+  const talk = [];
   function* landing() {
     p.put(2.6, 0.015, -19.2, Math.PI / 2);
     p.speed = 0.5; g.noRun = true;
@@ -38,14 +41,13 @@ function build(g, cp) {
     // on in every flat, until you are at the door of it
     for (const [n, x, z] of [['telly_3', -2.2, -15.2], ['telly_2', 3.4, -11.4], ['telly_1', -2.2, -9.4]]) { const t = a.play(n, { at: { x, y: 1.2, z }, vol: 0.6, loop: true, ref: 2.2 }); g.run(function* () { yield () => p.pos.z > z - 0.9; t.stop(0.01); }, L); }
     // the light goes ahead of you
-    [[2, -17.2], [1, -11.8], [0, -6.4]].forEach(([i, z]) => g.run(function* () { yield () => p.pos.z > z; a.play('light_flick', { at: nine.lights[i].pos, vol: 0.5 }); nine.lights[i].on = true; nine.lights[i + 1].on = false; }, L));
+    [[2, -18.2], [1, -13.2], [0, -7.8]].forEach(([i, z]) => g.run(function* () { yield () => p.pos.z > z; a.play('light_flick', { at: nine.lights[i].pos, vol: 0.5 }); nine.lights[i].on = true; nine.lights[i + 1].on = false; if (!i) home.visible = true; }, L));
     yield 1.6;
     a.play('lift_ding', { at: V(1.7, 2, -19.2), vol: 0.9 });
     yield 0.6;
     yield* up.move(1, 2.6);
     g.todo('open');
     g.run(function* () { yield () => p.pos.z > -14.6; yield* up.move(0, 2.4); up.cab.on = false; }, L);
-    const talk = [];
     for (const n of people) {
       const last = n.line === 'n5_seventeen';
       yield () => p.pos.x < 1.9 && p.pos.z > n.pos.z - 1.6;
@@ -79,7 +81,7 @@ function build(g, cp) {
     f.front.set(0, { speed: 0.4 });
     f.hallLight.on = true; p.speed = 0.8;
     g.checkpoint('flat', cp === 'flat');
-    yield () => !f.front.open;
+    yield () => !f.front.open && talk.length === people.length && talk.every(t => t());
     sill.on = false;
     people.splice(0).forEach(n => { n.solid.on = false; n.remove(); }); nine.lights.forEach(l => { l.on = false; });
     g.bed('amb_flat', 0.35);
