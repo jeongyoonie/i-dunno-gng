@@ -93,7 +93,7 @@ export function flat94(L, { swing = -1 } = {}) {
   f.wardrobeDoors = k => doors.forEach((d, i) => { if (d) d.rotation.y = (i ? 1 : -1) * k * 1.7; });
   f.swingWardrobe = secs => g.run(function* () { for (const t0 = g.time; g.time < t0 + secs;) { f.wardrobeDoors(Math.min(1, Math.sin((g.time - t0) / secs * Math.PI) * 1.6)); yield; } f.wardrobeDoors(0); }, L);
   f.hide = L.hide({
-    at: [4.55, 1.1, 3.7], eye: [4.86, 1.46, 3.42], yaw: Math.PI / 2, range: 0.5, label: 'Hide in the wardrobe', sound: 'wardrobe_open', soundOut: 'wardrobe_open', out: [4.1, 3.7],
+    at: [4.55, 1.1, 3.95], eye: [4.84, 1.42, 4.0], yaw: Math.PI / 2, range: 0.5, label: 'Hide in the wardrobe', sound: 'wardrobe_open', soundOut: 'wardrobe_open', out: [4.1, 3.7],
     enter: () => { f.swingWardrobe(0.9); }, leave: () => { f.swingWardrobe(1); },
   });
   for (const [key, at, label] of [['calendar', [-3.15, 1.5, 5.5], 'Look at the calendar'], ['catphoto', [-0.5, 1.35, 5.95], 'Look at the photograph'], ['post', [0.35, 0.1, 0.4], 'Look at the post']]) L.use({ at, r: 0.17, label, dist: 1.6, act: () => { g.ui.read(key); } });

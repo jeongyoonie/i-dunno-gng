@@ -245,7 +245,7 @@ function build(g, cp) {
   function* breathing() {
     g.checkpoint('breathing', cp === 'breathing');
     f.hallLight.on = false; v.heroes[0].intensity = 0;
-    const n = new Neighbour(L, 'a', { x: 4.9, z: 3.98, yaw: -Math.PI / 2 - 0.9, scream: false });
+    const n = new Neighbour(L, 'a', { x: 4.9, z: 3.5, yaw: -0.15, scream: false });       // where the coats are
     n.busy = true; n.solid.on = false;
     f.hide.range = 2.6; f.hide.stay = () => true;
     yield 0.8;
