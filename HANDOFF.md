@@ -18,7 +18,13 @@ Older notes (decisions, failed attempts): `git show 24937da:HANDOFF.md`.
 
 ## Task 8
 
-- Not started: all four endings from the first ring, fear pass, README, final build, private artifact.
+- Fear pass, chapters 1 to 4: when somebody who knows these games stops being afraid, and what is there for them.
+  - 1: at the front door, once he has gone. Eight seconds, then out: left as it is.
+  - 2: on the second lap of the stairs, when they know it is a loop. From there every lap has something wrong, then the dark comes up. On the fifth floor, when the first of the held is down: from there the minutes on the phone run, and he comes.
+  - 3: among the garages, when crouching works. The one without music is in garage 12, and the door comes down.
+  - 4: in the bays, at the second unit, because he was only ever on camera 5. **Fixed:** out of the booth, its light is on behind you and he stands at its window; look away and he is gone. He also attends the second and third stranglings.
+- Random play on chapters 1 to 4 again after the engine changes: passes.
+- Not started: chapters 5 and 6 in the fear pass, all four endings from the first ring, README, final build, private artifact.
 
 ## Leftovers
 
