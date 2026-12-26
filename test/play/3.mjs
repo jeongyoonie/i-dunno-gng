@@ -34,6 +34,7 @@ export default async (h, { shots } = {}) => {
   await h.walk(-2.4, -48.5, { crouch: true });
   await pic('playground');
   await h.walk(-2.4, -56, { crouch: true });
+  await must('G.player.health === 1', 'creeping past them was not enough');
   await h.walk(0, -67.4);
   await must("G.save.cp === 'garages'", 'the chain was never seen');
   await h.walk(0, -68.6);

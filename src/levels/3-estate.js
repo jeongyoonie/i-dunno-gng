@@ -42,7 +42,6 @@ function build(g, cp) {
   // ── The ground, and what keeps you on it ──
   const lay = (tex, x0, z0, x1, z1) => L.ground(tex, x0, z0, x1, z1, { surf: tex === 'grass' ? 'grass' : 'wet' });
   const wall = (x0, z0, x1, z1, h = 2.1, tex = 'brick', y = 0) => L.box(tex, x0, y, z0, x1, h, z1, { wall: true });
-  const brick = wall;
 
   // ── The tower ──
   const parts = [], part = (x0, z0, x1, z1, fn) => { const o = L.part(fn); parts.push({ o, x0, z0, x1, z1 }); return o; };
@@ -94,7 +93,7 @@ function build(g, cp) {
   // ── The playground ──
   part(-SIDE, APRON, SIDE, PLAY, () => {
     lay('grass', -SIDE, APRON, -1.2, PLAY); lay('paving', -1.2, APRON, 1.2, PLAY); lay('asphalt', 1.2, APRON, SIDE, PLAY);
-    brick(-SIDE - 0.3, APRON, -SIDE, PLAY); brick(SIDE, S_ROW, SIDE + 0.3, PLAY);
+    wall(-SIDE - 0.3, APRON, -SIDE, PLAY); wall(SIDE, S_ROW, SIDE + 0.3, PLAY);
     L.decal('sign_noball', -SIDE, 1.5, -41, 'e'); L.decal('graffiti_tag', SIDE, 1.2, -47, 'w');
     L.prop('climbing_frame', -5.2, -53.6); L.prop('bench', 9.6, -48.5, { face: 'w' }); L.prop('bin', -1.8, -38);
     L.decal('leaves', -3, 0, -41, 'u'); L.decal('puddle', 4.4, 0, -47.5, 'u', { w: 2.2, h: 1.9 }); L.decal('litter', 1.9, 0, -53, 'u');
@@ -106,7 +105,7 @@ function build(g, cp) {
   // ── The bank, and the way under it ──
   part(-SIDE, BANK, SIDE, APRON, () => {
     lay('asphalt', -SIDE, BANK - 0.7, SIDE, APRON);
-    brick(-SIDE - 0.3, BANK, -SIDE, APRON);
+    wall(-SIDE - 0.3, BANK, -SIDE, APRON);
     wall(-SIDE - 0.3, BANK - 0.7, -1.6, BANK, 5.2, 'concrete'); wall(1.6, BANK - 0.7, COURT + 0.3, BANK, 5.2, 'concrete'); wall(-1.6, BANK - 0.7, 1.6, BANK, 5.2, 'concrete', 2.5);
     L.sign('SUBWAY', 0, 2.78, BANK, 's', { w: 1.5, h: 0.32, fg: '#c9c4b2', bg: '#26302c' });
     L.decal('graffiti_heard', -4.3, 1.5, BANK, 's', { w: 3, h: 1.2 }); L.decal('stain_drip_1', 3.1, 2.2, BANK, 's', { w: 1.6, h: 2.6 }); L.decal('puddle', 0.7, 0, -67.6, 'u', { w: 2.4, h: 2 });
@@ -135,8 +134,8 @@ function build(g, cp) {
       const back = z + s * 5.5, [lo, hi] = [Math.min(z, back), Math.max(z, back)];
       L.ground('concrete_floor', G0 - 1, lo, COURT, hi);
       for (let i = 0; i < 6; i++) L.box('brick', G0 + i * GW - 0.12, 0, lo, G0 + i * GW + 0.12, 2.12, hi, { wall: true });
-      brick(COURT, lo, COURT + 0.25, hi, 2.12); brick(G0, back - 0.1, COURT, back + 0.1, 2.12);
-      for (const [x0, x1] of [[26.12, 26.52], [28.88, COURT]]) brick(x0, z - 0.1, x1, z + 0.1, 2.12);
+      wall(COURT, lo, COURT + 0.25, hi, 2.12); wall(G0, back - 0.1, COURT, back + 0.1, 2.12);
+      for (const [x0, x1] of [[26.12, 26.52], [28.88, COURT]]) wall(x0, z - 0.1, x1, z + 0.1, 2.12);
       L.box('concrete', SIDE + 0.6, 2.1, Math.min(z - s * 0.3, back), COURT + 0.4, 2.42, Math.max(z - s * 0.3, back));
       for (let i = 0; i < 6; i++) {
         const x = i < 5 ? G0 + (i + 0.5) * GW : G12.x, face = s < 0 ? 's' : 'n', q = L.prop('garage_door', x, z, { face });
@@ -144,7 +143,7 @@ function build(g, cp) {
         lids.push({ n: first + i, x, z, s, k: 0, panel: q.parts.panel, solid: Object.assign(q.solid, { wall: true }), at: V(x, 1, z) });
       }
     }
-    brick(COURT, N_ROW, COURT + 0.25, S_ROW, 2.4);
+    wall(COURT, N_ROW, COURT + 0.25, S_ROW, 2.4);
     L.prop('wheelie_bin', 29.1, -60, { yaw: -1.4 }); L.prop('wheelie_bin', 29.15, -61, { yaw: -1.7 }); L.prop('bin_bag', 29.1, -59.1); L.prop('trolley', 14.4, -58.4, { yaw: 1.2 });
     L.decal('oil', 20.2, 0, -61.6, 'u'); L.decal('tyre', 23, 0, -61, 'u', { rot: E }); L.decal('puddle', 17, 0, -60.3, 'u', { w: 2.4, h: 2 }); L.decal('oil', 27.7, 0, -66.4, 'u');
     // in the others, for when you can see in
@@ -156,8 +155,8 @@ function build(g, cp) {
   });
   // the hollow for the handle comes through the back of the model and throws a black star on it
   lids[0].panel.traverse(m => { const { position: at, color: c } = m.geometry?.attributes ?? {}; if (at?.count === 4) { for (let i = 0; i < 4; i++) { at.setZ(i, -0.1); c.setXYZ(i, 0.75, 0.75, 0.75); } at.needsUpdate = c.needsUpdate = true; } });
-  for (const q of lids) q.panel.traverse(m => { if (m.geometry?.attributes.position.count < 60) m.castShadow = false; });      // nor its handle
   const twelve = lids.find(q => q.n === 12);
+  for (const q of lids) if (q !== twelve) q.panel.traverse(m => { if (m.geometry?.attributes.position.count < 60) m.castShadow = false; });      // only this one has to keep light out
   const over12 = L.light({ x: G12.x, y: 2, z: N_ROW + 0.75, color: 0xffc58a, i: 8, d: 10, mesh: L.prop('bulkhead_light', G12.x + 0.7, N_ROW + 0.3, { y: 2.27, face: 's', solid: false }).parts.lamp });
   haze(G12.x + 0.7, 2.27, N_ROW + 0.45, 2.6, 0xffc58a, 1.1, over12); haze(G12.x + 0.3, 1.8, N_ROW + 0.7, 10, 0xffc58a, 0.24, over12);
   L.sign('GARAGES 1–12', SIDE - 0.02, 1.75, -57, 'w', { w: 1.3, h: 0.3, fg: '#c9c4b2', bg: '#26302c' });
@@ -244,10 +243,12 @@ function build(g, cp) {
   function* after() {
     g.todo('come');
     g.run(queueing(), L);
-    g.run(function* () { yield () => p.pos.z < -49.5 && !facing(swings.obj.position, 0.1); creak.stop(0.02); swinging = swings.parts.swing_l.rotation.x = 0; }, L);
+    g.run(function* () { yield () => p.pos.z < -49.5 && !facing(swings.obj.position, 0.1); hang(); }, L);
     yield* g.wait(() => p.pos.z < -66.4 || p.pos.x > SIDE + 0.4, ['op_3_come'], 20);
     yield* chained();
   }
+
+  const hang = () => { if (swinging) creak.stop(0.02); swinging = swings.parts.swing_l.rotation.x = 0; };      // when you look back at it, it hangs quite still
 
   // Three people for one telephone
   function* queueing() {
@@ -281,7 +282,7 @@ function build(g, cp) {
   // ── 4. Garage 12 ──
   function* shut() {
     const t = g.time, at = V(G12.x, 1.2, N_ROW), deep = () => p.pos.z < N_ROW - 1.9;
-    g.did(); g.hush();
+    g.did(); g.hush(); hang();
     a.fadeBus('amb', 0, 0.7); for (const h of crowd) h.tune.set({ vol: 0, t: 0.6 });
     yield () => (g.time > t + 1.7 || p.pos.z > N_ROW - 2.7) && deep();
     // the loud one
