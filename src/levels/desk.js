@@ -46,7 +46,7 @@ export function lift(L, x, z) {
   const shut = L.solid(x - 0.04, 0, z - 0.55, x + 0.06, 2.1, z + 0.55, { wall: true });
   q.move = function* (to, secs) {
     g.audio.play('lift_doors', { at: V(x, 1.2, z), vol: 0.9 });
-    shut.on = true;
+    shut.on = true; shut.clear = to > 0;                // whoever stands there is seen from the first crack
     for (const t0 = g.time, from = q.open; q.open !== to;) { set(from + (to - from) * Math.min(1, (g.time - t0) / secs)); yield; }
     shut.on = to < 1;
   };
