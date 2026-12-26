@@ -104,6 +104,8 @@ kbd { font: 500 .82em/1 'Plex Mono', monospace; display: inline-block; min-width
 .todoBox:has(~ .over.on), .prompt:has(~ .over.on), .dot:has(~ .over.on) { visibility: hidden; }
 #ui:has(.over.on) ~ #thumbs { display: none; }
 #ui:has(~ #thumbs) .rec { right: calc(4vw + 70px); }
+@media (max-width: 900px) { #ui:has(~ #thumbs) .foot { right: 216px; } }
+@media (max-width: 700px) { #thumbs { grid-template-columns: repeat(3, 50px); } #thumbs button { width: 50px; height: 50px; font-size: 13px; } #ui:has(~ #thumbs) .foot { right: 176px; } #ui:has(~ #thumbs) .prompt { font-size: 16px; } }
 @media (max-height: 480px) { .title h1 { font-size: 14vh; } .title .col { margin: 6px 0; } .title .warn { font-size: 14px; } }
 @media (max-width: 640px) { .calls { gap: 18px; } .calls button { width: 136px; } .paper { padding: 24px 22px; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
