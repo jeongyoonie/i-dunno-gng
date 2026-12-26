@@ -1,15 +1,15 @@
-"""Anatomy, cloth, baking, rigging and export shared by tools/characters.py.
+"""Anatomy, cloth, baking, rigging, clips and export shared by tools/characters.py and tools/people.py.
 
-Everything is numpy until the last moment. Blender's axes: Z up, the figure faces -Y, its left hand is +X.
-The glTF exporter turns that into Y up, facing +Z.
-Source: MakeHuman hm08 base mesh, targets, rig and weights (CC0), read from $MPFB_DATA, never copied here.
+Everything is numpy; Blender lends its modifiers, cloth and unwrapping. Its axes: Z up, the figure faces -Y, its left hand is +X.
+export() turns that into Y up, facing +Z.
+Source: MakeHuman hm08 base mesh, targets, rig and weights (CC0), read from $MPFB_DATA (tools/setup.sh), never copied here.
 """
 import functools, glob, gzip, json, math, os
 import bpy, bmesh
 import numpy as np
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-MPFB = os.environ.get('MPFB_DATA', '/tmp/claude-0/s/414395545544/scratchpad/tc/anny_x/anny/data/mpfb2')
+MPFB = os.environ['MPFB_DATA']
 
 
 # ── Source data ──────────────────────────────────────────────────────────────
@@ -932,3 +932,322 @@ def cached(name, fn):
         os.makedirs(d, exist_ok=True)
         pickle.dump(x, open(f'{d}/{name}.pkl', 'wb'))
     return x
+
+
+# ── Clips ────────────────────────────────────────────────────────────────────
+
+FPS = 30
+unit = lambda x: x / np.maximum(np.linalg.norm(x, axis=-1, keepdims=True), 1e-12)
+
+
+def turn(axis, deg):
+    """Rotation about any axis."""
+    from scipy.spatial.transform import Rotation
+    return Rotation.from_rotvec(np.radians(float(deg)) * unit(np.asarray(axis, float))).as_matrix()
+
+
+def between(a, b, k):
+    """k of the way from rotation a to b."""
+    from scipy.spatial.transform import Rotation
+    return a @ Rotation.from_rotvec(Rotation.from_matrix(a.T @ b).as_rotvec() * k).as_matrix() if 0 < k < 1 else b if k else a
+
+
+def _aim(u0, h0, u, h):
+    """The rotation that takes direction u0 and its side h0 to u and h."""
+    f = lambda u, h: np.stack([u, unit(h - u * (h @ u)), np.cross(u, unit(h - u * (h @ u)))], 1)
+    return f(u, h) @ f(u0, h0).T
+
+
+def _limb(a, b, l1, l2, pole):
+    """Two bones from a to b, the joint pushed towards pole. -> joint, end, hinge"""
+    d = b - a; L = np.linalg.norm(d); d = d / L; m = np.clip(L, abs(l1 - l2) + 1e-4, (l1 + l2) * .9998)
+    x = (l1 * l1 - l2 * l2 + m * m) / (2 * m); p = unit(pole - d * (pole @ d))
+    return a + d * x + p * math.sqrt(max(l1 * l1 - x * x, 0)), a + d * m, np.cross(p, d)
+
+
+FINGERS = ('index', 'middle', 'ring', 'pinky')
+
+
+def _foot(rig, s, x=0, y=0, z=0, pitch=0, yaw=0):
+    """-> rotation and ankle of a foot that rolls over its ball (pitch > 0) or its heel."""
+    A, B = rig.head[rig.i('foot_' + s)], rig.head[rig.i('ball_' + s)]
+    pivot = np.array([B[0], B[1], 0] if pitch > 0 else [A[0], A[1] + .22 * abs(B[1] - A[1]), 0])
+    R = rot(z=yaw) @ rot(x=pitch)
+    return R, pivot + (x, y, z) + R @ (A - pivot)
+
+
+def _leg(rig, s):
+    H = rig.head[[rig.i(b + s) for b in ('thigh_', 'calf_', 'foot_')]]
+    return np.linalg.norm(H[1] - H[0]), np.linalg.norm(H[2] - H[1])
+
+
+def solve(rig, c):
+    """One frame of channels (see clip) -> global rotation and head position of every bone."""
+    H, i = rig.head, rig.i
+    c = lambda k, d=(0, 0, 0), c=c: np.asarray(c.get(k, d), float)
+    own = {n for n in rig.names if n not in ('pelvis', 'head', 'hand_l', 'hand_r', 'foot_l', 'foot_r')}
+    D = {n: rot(*c(n)) for n in own if c(n).any()}
+    G = {'pelvis': rot(*c('pelvis')), 'spine_03': rot(*c('chest'))}
+    G['spine_01'], G['spine_02'] = (between(G['pelvis'], G['spine_03'], k) for k in (.35, .7))
+    D['neck_01'], D['head'] = rot(*c('neck')), rot(*c('head'))
+    for s in 'lr':
+        D['clavicle_' + s] = rot(*c('clav_' + s))
+
+    def walk():
+        R, P = np.zeros((len(H), 3, 3)), np.zeros((len(H), 3))
+        for k, n in enumerate(rig.names):
+            p = rig.parent[k]
+            up = R[p] if p >= 0 else np.eye(3)
+            R[k] = G[n] @ D.get(n, np.eye(3)) if n in G else up @ D[n] if n in D else up
+            P[k] = H[k] if p < 0 else P[p] + up @ (H[k] - H[p])
+            if n == 'pelvis':
+                P[k] = P[k] + c('hips')
+        return R, P
+    R, P = walk()
+    for s, m in (('l', 1), ('r', -1)):
+        # legs
+        T, K, A = (i(b + s) for b in ('thigh_', 'calf_', 'foot_'))
+        _, _, z, pitch, yaw = f = c('foot_' + s, (0,) * 5)
+        F, a = _foot(rig, s, *f)
+        pole = G['pelvis'] @ rot(z=m * c('knee_' + s, (0,))[0] + yaw * .6) @ np.array([0, -1., 0])
+        k, e, h = _limb(P[T], a, *_leg(rig, s), pole)
+        X = np.array([1., 0, 0])
+        G['thigh_' + s], G['calf_' + s] = _aim(unit(H[K] - H[T]), X, unit(k - P[T]), h), _aim(unit(H[A] - H[K]), X, unit(e - k), h)
+        G['foot_' + s] = F
+        D['ball_' + s] = rot(x=-np.clip(pitch, 0, 50) * smooth(z, .06, .01))                       # toes stay on the floor
+        # arms: hanging straight down is zero
+        U, L, W, M = (i(b + s) for b in ('upperarm_', 'lowerarm_', 'hand_', 'middle_01_'))
+        u1, u2 = unit(H[L] - H[U]), unit(H[W] - H[L])
+        hinge = unit(np.cross(u1, u2))
+        flat = between(G['spine_03'], rot(z=c('chest')[2]), c('limp', (1,))[0])                   # gravity's frame, or the chest's
+        t = math.radians(22) * m
+        up = flat @ rot(*c('arm_' + s)) @ _aim(u1, hinge, np.array([0, 0, -1.]), np.array([-math.cos(t), math.sin(t), 0]))
+        lo = up @ turn(hinge, c('elbow_' + s, (0,))[0] - math.degrees(math.acos(u1 @ u2)))
+        flex, dev, twist = c('hand_' + s)
+        across = unit(H[i('index_01_' + s)] - H[i('pinky_01_' + s)]) * m
+        wrist = turn(u2, twist * m) @ turn(across, flex) @ turn(np.cross(across, u2), dev * m)
+        *to, w = c('reach_' + s, (0,) * 4)
+        if w > 0:                                                                                 # the knuckles go to a point in the room
+            pole, end = flat @ (c('pole_' + s, (.45, .5, -.8)) * [m, 1, 1]), np.array(to)
+            iu, il = up, lo
+            for _ in range(5):
+                k, e, h = _limb(P[U], end, np.linalg.norm(H[L] - H[U]), np.linalg.norm(H[W] - H[L]), pole)
+                iu, il = _aim(u1, hinge, unit(k - P[U]), h), _aim(u2, hinge, unit(e - k), h)
+                end = np.array(to) - il @ wrist @ (H[M] - H[W])
+            up, lo = between(up, iu, w), between(lo, il, w)
+        G['upperarm_' + s], G['lowerarm_' + s], D['hand_' + s] = up, lo, wrist
+        q = c('fist_' + s, (0,))[0]
+        for f in FINGERS + ('thumb',):
+            b = [f'{f}_0{j}_{s}' for j in (1, 2, 3)]
+            d = [unit(rig.tail[i(n)] - H[i(n)]) for n in b]
+            for n, a in zip(b, (74, 88, 55) if f != 'thumb' else (18, 32, 45)):
+                D[n] = turn(np.cross(d[0], d[2]), a * q)
+    return walk()
+
+
+def _curve(keys, t, secs, loop):
+    """Keys -> a value per frame. Monotone between keys: two equal keys are a dead hold, nothing overshoots."""
+    from scipy.interpolate import PchipInterpolator
+    T, V = np.array([k for k, _ in keys], float), np.array([np.atleast_1d(v) for _, v in keys], float)
+    if len(T) == 1:
+        return np.repeat(V, len(t), 0)
+    if loop:
+        T, V = np.r_[T - secs, T, T + secs], np.concatenate([V] * 3)
+    else:
+        T, V = np.r_[T[0] - .1, T, T[-1] + .1], np.concatenate([V[:1], V, V[-1:]])
+    return PchipInterpolator(T, V, axis=0)(np.clip(t, T[0], T[-1]))
+
+
+def clip(rig, secs, keys={}, loop=False, speed=0., morphs={}, **add):
+    """A clip from keyed channels. keys: {seconds: {channel: value}}, each channel eased through its own keys only.
+    add: channel=f(t), summed on top (gait(), breath). speed: m/s it covers on the ground. morphs: {name: {seconds: value}}.
+
+    Axes: +x its left, -y ahead, +z up. Angles are rot(x, y, z) in degrees: + bends forward, tilts left, turns left.
+    hips    metres from the rest place          foot_l/r  x, y, z, pitch, yaw from the rest place; pitch + lifts the heel, - the toes
+    pelvis, chest   in the room                 knee_l/r  knee out, degrees
+    neck, head, clav_l/r   on their parent      arm_l/r   in the room, 0 = hanging straight; elbow_l/r bend; hand_l/r palmwards, thumbwards, twist
+    fist_l/r  0-1, < 0 spreads                  reach_l/r x, y, z, k: the big knuckle goes there; pole_l/r  where the elbow points
+    limp    1: arms hang by gravity, 0: carried by the chest             any bone's name: extra rotation
+    The hips sink by themselves when a foot would not reach the floor."""
+    from types import SimpleNamespace
+    from scipy.ndimage import gaussian_filter1d, maximum_filter1d
+    n = round(secs * FPS)
+    assert abs(n - secs * FPS) < 1e-6, f'{secs} s is not a whole number of frames'
+    t = np.arange(n + 1) / FPS
+    c = {}
+    for k in {k for p in keys.values() for k in p} | set(add):
+        own = sorted((a, p[k]) for a, p in keys.items() if k in p)
+        c[k] = _curve(own, t, secs, loop) if own else 0.
+        if k in add:
+            c[k] = c[k] + np.array([add[k](x) for x in t], float).reshape(len(t), -1)
+    row = lambda j: {k: v[j] for k, v in c.items()}
+    c.setdefault('hips', np.zeros((len(t), 3)))
+    drop, pel = np.zeros(len(t)), rig.head[rig.i('pelvis')]
+    for j in range(len(t)):                                                                       # how far the hips must sink
+        q = row(j)
+        for s in 'lr':
+            hip = pel + q['hips'] + rot(*q.get('pelvis', (0, 0, 0))) @ (rig.head[rig.i('thigh_' + s)] - pel)
+            d = hip - _foot(rig, s, *q.get('foot_' + s, ()))[1]
+            drop[j] = max(drop[j], d[2] - math.sqrt(max((sum(_leg(rig, s)) * .998) ** 2 - d[0] ** 2 - d[1] ** 2, 0)))
+    if drop.max() > 0:
+        m = 'wrap' if loop else 'nearest'
+        k = drop[:-1] if loop else drop
+        k = gaussian_filter1d(maximum_filter1d(k, 5, mode=m), 1.3, mode=m)
+        c['hips'] = c['hips'] - np.outer(np.r_[k, k[0]] if loop else k, [0, 0, 1])
+    G, P = map(np.array, zip(*[solve(rig, row(j)) for j in range(len(t))]))
+    w = {k: _curve(sorted(v.items()), t, secs, loop)[:, 0] for k, v in morphs.items()}
+    return SimpleNamespace(secs=secs, loop=loop, speed=speed, t=t, G=G, P=P, w=w)
+
+
+def gait(secs, speed, duty=.62, lift=.07, strike=14, off=38, wide=0., out=4):
+    """foot_l and foot_r of a walk on the spot: left foot lands at 0, right at half time. A planted foot goes back at exactly `speed`."""
+    L = speed * secs
+
+    def foot(t, m):
+        f = (t / secs + (m < 0) * .5) % 1
+        if f < duty:
+            y, z = L * (f - duty / 2), 0
+            pitch = -strike * (1 - smooth(f, 0, .11)) + off * smooth(f, duty - .27, duty + .03) ** 1.4
+        else:                                                                                     # Hermite: leaves and lands at the floor's speed
+            u = (f - duty) / (1 - duty); a = L * duty / 2; v = L * (1 - duty)
+            y = a * (2 * u ** 3 - 3 * u ** 2 + 1) + v * (u ** 3 - 2 * u ** 2 + u) - a * (3 * u ** 2 - 2 * u ** 3) + v * (u ** 3 - u ** 2)
+            z = lift * math.sin(math.pi * u) ** 1.2
+            e = off * smooth(duty, duty - .27, duty + .03) ** 1.4
+            pitch = e + (-strike - e) * smooth(u, .0, .85)
+        return m * wide, y, z, pitch, m * out
+    return {'foot_l': lambda t: foot(t, 1), 'foot_r': lambda t: foot(t, -1)}
+
+
+def wave(secs, amp, times=1, at=0.):
+    """amp * cos, `times` per loop, highest at `at` (0-1). amp may be a vector."""
+    return lambda t: np.asarray(amp, float) * math.cos(2 * math.pi * times * (t / secs - at))
+
+
+# ── Export ───────────────────────────────────────────────────────────────────
+
+def export(name, parts, mats, rig=None, clips={}, quality=(86, 90, 82)):
+    """-> assets/char/<name>.glb, written by hand: smaller than Blender's, and no surprises in the axes.
+    parts  {mesh name: Geo}, with 'uv', with 'w' (n, bones) if there is a rig, and 'm_x' for every morph x. Geo.mat indexes mats.
+    mats   [(name, images)]: Paint.images(), or the same dict again for a second material on the same sheet.
+    clips  {name: clip(...)}. Every bone is a node with no rest rotation; a walking clip carries extras.speed."""
+    import io, struct
+    from PIL import Image
+    from scipy.spatial.transform import Rotation
+    J = dict(asset=dict(version='2.0', generator='tools/body.py'), scene=0, scenes=[dict(nodes=[])], nodes=[], meshes=[], materials=[], accessors=[], bufferViews=[],
+             textures=[], images=[], samplers=[{}], extensionsUsed=['EXT_texture_webp'], extensionsRequired=['EXT_texture_webp'])
+    blob, seen = bytearray(), {}
+    yup = lambda a: np.stack([a[..., 0], a[..., 2], -a[..., 1]], -1)
+
+    def view(b, **kw):
+        blob.extend(b'\0' * (-len(blob) % 4))
+        J['bufferViews'].append(dict(buffer=0, byteOffset=len(blob), byteLength=len(b), **kw)); blob.extend(b)
+        return len(J['bufferViews']) - 1
+
+    def acc(a, kind, dtype='<f4', target=None, box=False):
+        """Equal arrays are stored once."""
+        a = np.asarray(a)
+        b = (a if dtype[1] == 'f' or kind == 'SCALAR' or dtype == '|u1' and a.dtype.kind in 'iu' else np.round(a * np.iinfo(dtype).max)).astype(dtype).tobytes()
+        if (k := (b, kind)) not in seen:
+            d = dict(bufferView=view(b, **({'target': target} if target else {})), componentType={'<f4': 5126, '<u2': 5123, '<i2': 5122, '|u1': 5121}[dtype], count=len(a), type=kind)
+            if a.dtype.kind == 'f' and dtype[1] != 'f':
+                d['normalized'] = True
+            if box:
+                f = a.astype('<f4').reshape(len(a), -1); d.update(min=f.min(0).tolist(), max=f.max(0).tolist())
+            J['accessors'].append(d); seen[k] = len(J['accessors']) - 1
+        return seen[k]
+
+    sheets = {}
+    for mn, im in mats:
+        if id(im) not in sheets:
+            for (k, a), q in zip(im.items(), quality):
+                f = io.BytesIO(); Image.fromarray(a).save(f, 'WEBP', quality=q, method=6)
+                J['images'].append(dict(bufferView=view(f.getvalue()), mimeType='image/webp'))
+                J['textures'].append(dict(sampler=0, extensions=dict(EXT_texture_webp=dict(source=len(J['images']) - 1))))
+            sheets[id(im)] = len(J['textures']) - 3
+        s = sheets[id(im)]
+        J['materials'].append(dict(name=mn, doubleSided=True, normalTexture=dict(index=s + 1),
+                                   pbrMetallicRoughness=dict(baseColorTexture=dict(index=s), metallicRoughnessTexture=dict(index=s + 2), metallicFactor=0)))
+    if rig:
+        kids = [[j for j, p in enumerate(rig.parent) if p == i] for i in range(len(rig.names))]
+        off = yup(np.array([h - (rig.head[p] if p >= 0 else 0) for h, p in zip(rig.head, rig.parent)]))
+        for n, o, k in zip(rig.names, off, kids):
+            J['nodes'].append(dict(name=n, translation=np.round(o, 5).tolist(), **({'children': k} if k else {})))
+        J['scenes'][0]['nodes'] = [i for i, p in enumerate(rig.parent) if p < 0]
+        ibm = np.repeat(np.eye(4)[None], len(rig.names), 0); ibm[:, 3, :3] = -yup(rig.head)
+        J['skins'] = [dict(joints=list(range(len(rig.names))), inverseBindMatrices=acc(ibm.reshape(-1, 16), 'MAT4'))]
+    tris, face = 0, None
+    for pn, g in parts.items():
+        t, m = g.tris(), np.r_[g.mat, g.mat[g.f[:, 3] != g.f[:, 2]]]
+        q = g.f[:, 3] != g.f[:, 2]
+        uv = np.concatenate([g.uv['uv'][:, [0, 1, 2]], g.uv['uv'][q][:, [0, 2, 3]]])
+        N, mo = g.normals(), sorted(k for k in g.pt if k.startswith('m_'))
+        prims = []
+        for k in np.unique(m):
+            f, u = t[m == k], uv[m == k]
+            key, one, inv = np.unique(np.c_[f.ravel(), np.round(u.reshape(-1, 2) * 65535)].astype(int), axis=0, return_index=True, return_inverse=True)
+            i = key[:, 0]; tris += len(f)
+            a = dict(POSITION=acc(yup(g.v[i]), 'VEC3', target=34962, box=True), NORMAL=acc(yup(N[i]), 'VEC3', target=34962), TEXCOORD_0=acc(np.c_[key[:, 1], 65535 - key[:, 2]] / 65535, 'VEC2', '<u2', 34962))
+            if rig:
+                w = g.pt['w'][i]; j = np.argsort(-w, 1)[:, :4]; w = np.take_along_axis(w, j, 1)
+                w = np.round(w / w.sum(1, keepdims=True) * 255).astype(int); w[:, 0] += 255 - w.sum(1)
+                a.update(JOINTS_0=acc(np.where(w > 0, j, 0), 'VEC4', '|u1', 34962), WEIGHTS_0=acc(w / 255, 'VEC4', '|u1', 34962))
+            p = dict(attributes=a, indices=acc(inv.ravel(), 'SCALAR', '<u2', 34963), material=int(k))
+            if mo:
+                p['targets'] = [dict(POSITION=acc(yup(g.pt[x][i]), 'VEC3', target=34962, box=True), NORMAL=acc(yup((g.normals(g.v + g.pt[x]) - N)[i]), 'VEC3', target=34962)) for x in mo]
+            prims.append(p)
+        J['meshes'].append(dict(name=pn, primitives=prims, **(dict(extras=dict(targetNames=[x[2:] for x in mo]), weights=[0.] * len(mo)) if mo else {})))
+        J['nodes'].append(dict(name=pn, mesh=len(J['meshes']) - 1, **(dict(skin=0) if rig else {})))
+        J['scenes'][0]['nodes'].append(len(J['nodes']) - 1)
+        if mo:
+            face = len(J['nodes']) - 1, [x[2:] for x in mo]
+    J['animations'] = []
+    for cn, c in clips.items():
+        up = np.array([rig.parent[i] for i in range(len(rig.names))])
+        loc = np.where((up < 0)[None, :, None, None], c.G, np.swapaxes(c.G[:, up], -1, -2) @ c.G)
+        A = np.array([[1, 0, 0], [0, 0, 1], [0, -1, 0]])
+        Q = Rotation.from_matrix((A @ loc @ A.T).reshape(-1, 3, 3)).as_quat().reshape(loc.shape[:2] + (4,))
+        for f in range(1, len(Q)):
+            Q[f] *= np.where((Q[f] * Q[f - 1]).sum(-1, keepdims=True) < 0, -1, 1)
+        pel = rig.i('pelvis'); T = yup(c.P[:, pel] - rig.head[up[pel]])
+        W = np.stack([c.w.get(x, np.zeros(len(T))) for x in face[1]], 1) if c.w else np.zeros((len(T), 1))
+        X = np.concatenate([Q.reshape(len(Q), -1) / .0013, T / .0006, W / .01], 1)              # the least keys whose straight lines stay this close
+        keep = [0]
+        while keep[-1] < len(X) - 1:
+            a = keep[-1]; b = a + 1
+            while b + 1 < len(X) and b - a < 15:
+                k = (np.arange(a + 1, b + 1) - a)[:, None] / (b + 1 - a)
+                if np.abs(X[a] * (1 - k) + X[b + 1] * k - X[a + 1:b + 1]).max() > 1:
+                    break
+                b += 1
+            keep.append(b)
+        an = dict(name=cn, channels=[], samplers=[], **({'extras': dict(speed=c.speed)} if c.speed else {}))
+
+        def track(node, path, v, kind, dtype='<f4'):
+            k = [0] if np.abs(v - v[0]).max() < 1e-4 and path != 'translation' else keep              # the hips tell how long the clip is
+            an['samplers'].append(dict(input=acc(c.t[k], 'SCALAR', box=True), output=acc(v[k] if path != 'weights' else v[k].ravel(), kind, dtype)))
+            an['channels'].append(dict(sampler=len(an['samplers']) - 1, target=dict(node=node, path=path)))
+        track(pel, 'translation', T, 'VEC3')
+        for b in range(len(rig.names)):
+            if np.abs(Q[:, b, :3]).max() > 1e-4:
+                track(b, 'rotation', Q[:, b], 'VEC4', '<i2')
+        if c.w:
+            track(face[0], 'weights', W, 'SCALAR')
+        J['animations'].append(an)
+    J = {k: v for k, v in J.items() if v != []}
+    J['buffers'] = [dict(byteLength=len(blob))]
+    js = json.dumps(J, separators=(',', ':')).encode(); js += b' ' * (-len(js) % 4); blob.extend(b'\0' * (-len(blob) % 4))
+    out = f'{ROOT}/assets/char/{name}.glb'
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    with open(out, 'wb') as f:
+        f.write(struct.pack('<4sII', b'glTF', 2, 28 + len(js) + len(blob)) + struct.pack('<I4s', len(js), b'JSON') + js + struct.pack('<I4s', len(blob), b'BIN\0') + blob)
+    print(f'{name}.glb: {tris} tris, {len(clips)} clips, {os.path.getsize(out) / 1e3:.0f} kB (json {len(js) / 1e3:.0f})')
+
+
+if __name__ == '__main__':                                        # the clip kit keeps its promises
+    r = Person(macro()).rig
+    c = clip(r, 1.2, {0: dict(reach_r=(-.2, -.4, 1.4, 1))}, loop=True, speed=1.2, **gait(1.2, 1.2))
+    y = c.P[:, r.i('ball_l'), 1] - 1.2 * c.t
+    assert np.ptp(y[5:12]) < .001, 'a planted foot slides'                 # flat on the floor; after that it rolls over the ball
+    assert np.linalg.norm(c.P[:, r.i('middle_01_r')] - (-.2, -.4, 1.4), axis=1).max() < .003, 'the knuckle misses'
+    assert np.abs(c.G[0] - c.G[-1]).max() < 1e-6 and np.abs(c.P[0] - c.P[-1]).max() < 1e-6, 'the loop has a seam'
+    print('clips ok')
