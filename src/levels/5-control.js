@@ -150,8 +150,7 @@ function build(g, cp) {
     g.todo('sit');
     const loud = (id, at = V(p.pos.x, 2.9, p.pos.z - 1.5)) => g.say(id, { at, vol: 1.5, lp: 4200 });
     yield 1;
-    yield loud('ho_thanks');
-    let told = 99, talk = () => true, ran = -9;
+    let told = 14, talk = loud('ho_q14'), ran = -9;
     while (p.pos.z > -42.1 || Math.abs(p.pos.x) > 1.2) {
       yield;
       const s = p.pos.z > -31.5 ? p.pos.x + 3.9 : CORNER - 30.65 - p.pos.z, n = clamp(Math.ceil(14 - s / STEP), 1, 14), at = [14, 11, 8, 5, 3, 2, 1].findLast(k => k >= n);
@@ -168,6 +167,7 @@ function build(g, cp) {
     }
     yield () => talk();
     if (told > 1) { board(1); yield loud('ho_q1'); }
+    loud('ho_thanks');
     // It is your turn. They are not there when you look round
     for (const t0 = g.time; g.time < t0 + 14 && line.some(h => L.seen(h.headAt, 0.2) || L.seen(h.pos, 0.2));) yield;
     yield* answering();
@@ -269,7 +269,7 @@ function build(g, cp) {
   function* logging() {
     g.checkpoint('log', cp === 'log');
     o.hers.visible = true;
-    const sd = down(g), rows = ['INCIDENT|0317-94', `HANDLER|${me()}`, '03:06:12|CALL ANSWERED', '03:09:20|UNITS AVAILABLE: 0', '03:14:06|CALLER PLACED ON HOLD', '03:17:09|ENDED BY HANDLER', ...[[12, '03:19:40'], [7, '03:19:52'], [22, '03:20:15']].map(([n, t]) => `${t}|UNIT ${String(n).padStart(2, '0')} ${sd.includes(n) ? 'STOOD DOWN' : 'EN ROUTE'}`), '03:31:00|CALLER RANG BACK'];
+    const sd = down(g), rows = ['INCIDENT|0317-94', `HANDLER|${me()}`, '03:06:12|CALL ANSWERED', '03:09:20|UNITS AVAILABLE: 0', '03:14:06|PLACED ON HOLD', '03:17:09|ENDED BY HANDLER', ...[[12, '03:19:40'], [7, '03:19:52'], [22, '03:20:15']].map(([n, t]) => `${t}|UNIT ${String(n).padStart(2, '0')} ${sd.includes(n) ? 'STOOD DOWN' : 'EN ROUTE'}`), '03:31:00|CALLER RANG BACK'];
     o.screen.show(['', '', ' CALL ENDED']); o.board.show(['CALLS WAITING|0', 'UNITS AVAILABLE|0', '03:17'], 3);
     yield cp === 'log' ? 1 : 3.4;
     g.tween(v.fx, 'fov', 45, 1.6); p.aim = { at: o.glass, speed: 3 };
