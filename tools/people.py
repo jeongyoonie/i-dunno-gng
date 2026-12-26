@@ -34,16 +34,6 @@ def plain_hand(p, s, up=.05, fine=1):
     return g
 
 
-def palm(r, s):
-    """The big knuckle of a hand at rest, and [thumb side, fingers, out of the palm] as columns."""
-    H, i = r.head, r.i
-    k = H[i('middle_01_' + s)]; f = unit(k - H[i('hand_' + s)])
-    a = H[i('index_01_' + s)] - H[i('pinky_01_' + s)]; a = unit(a - f * (a @ f))
-    d = [unit(r.tail[i(f'middle_0{j}_{s}')] - H[i(f'middle_0{j}_{s}')]) for j in (1, 3)]
-    n = np.cross(a, f)
-    return k, np.stack([a, f, n * np.sign(n @ (d[1] - d[0]))], 1)
-
-
 def curl(r, s, q, thumb=None):
     """Finger rotations: q flexes index .. pinky, 1 = a fist. As body.solve does it."""
     D = {}
@@ -136,9 +126,8 @@ def prop(name, file='props_home'):
 
 def place(r, s, at, f, n):
     """Rest space -> view: the big knuckle goes to `at`, the fingers point along f, the palm looks along n."""
-    k, B = palm(r, s); f = unit(np.array(f, float)); n = np.array(n, float); n = unit(n - f * (n @ f))
-    R = np.stack([np.cross(f, n) * np.sign(np.cross(B[:, 1], B[:, 2]) @ B[:, 0]), f, n], 1) @ B.T
-    return R, np.array(at) - R @ k
+    R = hold(r, s, f, n)
+    return R, np.array(at) - R @ palm(r, s)[0]
 
 
 def limb(r, s, M, elbow):
@@ -334,7 +323,431 @@ def jersey(t, q, a, cuff, base='2a2c33'):
     t.mix('4a4a4c', smooth(noise(q, .006, 90, 1), .85, 1.2) * .5)
 
 
-FIGURES = dict(hands=hands)
+# ── Somebody, and what they have on ──────────────────────────────────────────
+
+ARMS = {f'{b}_{s}': r for s, k in (('l', 1), ('r', -1)) for b, r in (('upperarm', rot(y=k * 26)), ('lowerarm', rot(x=8, y=k * 8)), ('thigh', rot(y=k * 3)))}
+LIMB = [('clavicle', 'upperarm', 'lowerarm', 'hand'), ('thigh', 'calf', 'foot', 'ball')]
+
+
+def person(*recipe, length={}, girth={}, **kw):
+    """Standing, arms at their sides. pt 'limb' = how much of a point is left arm, right arm, left leg, right leg; 'along' = metres down that limb, on the neutral body."""
+    p = Person(*recipe, D=ARMS, length=length, girth=girth, **kw)
+    w, r, b = p.pt['w'], Rig(base()[0]), base()[0]
+    p.pt['limb'] = np.stack([w[:, [r.i(f'{n}_{s}') for n in names[1 if names is LIMB[0] else 0:]]].sum(1) for names in LIMB for s in 'lr'], 1)
+    along = np.zeros((len(b), 4))
+    for k, (names, s) in enumerate((n, s) for n in LIMB for s in 'lr'):
+        path = r.head[[r.i(f'{n}_{s}') for n in names[1 if names is LIMB[0] else 0:]]]
+        along[:, k] = to_path(b, path)[1] * np.linalg.norm(np.diff(path, axis=0), axis=1).sum()
+    p.pt['along'] = along
+    return p
+
+
+def arm_of(g):
+    """(how much arm, metres from the shoulder; the elbow is at .23, the wrist at .48)"""
+    l = g.pt['limb'][:, :2]; k = l.argmax(1)
+    return l.max(1), g.pt['along'][np.arange(len(k)), k]
+
+
+def wear(p, keep, ease=.012, over=(), fine=1, pin=None, frames=40, grow=.05, gather=None, **kw):
+    """A garment: the body's own pattern where keep(g) > 0, eased out, and hung on what is underneath."""
+    t = p.geo('helper-tights').subdivide(fine)
+    t.pt['n0'] = t.normals()
+    g = biggest(cut(t, keep(t)))
+    e = ease(g) if callable(ease) else ease
+    g.v = g.v + g.pt['n0'] * (e * np.ones(len(g.v)))[:, None]
+    if frames:
+        body = p.geo('body').decimate(8000)
+        g = drape(g, [*(over or [body])], pin=pin(g), frames=frames, grow=grow, **{**dict(mass=.3, stiff=18, bend=1.5, damp=6, gap=.003), **kw})
+    return g
+
+
+def neckline(g, w=.078, front=.53, d=.100):
+    """> 0 outside a round neck: half its width, how far down it comes in front."""
+    b = g.pt['b']
+    return np.maximum((np.hypot(b[:, 0] / w, (b[:, 1] + .02) / d) - 1) * .08, front - b[:, 2])
+
+
+def charts(g):
+    """Front and back of the trunk and of every limb."""
+    m = lambda a: a[g.f].mean(1)
+    l = m(g.pt['limb']); k = np.where(l.max(1) > .5, 1 + l.argmax(1), 0)
+    return k * 2 + (m(g.pt['n0'])[:, 1] > 0)
+
+
+def sew(g, rim):
+    """Closes a hole whose edge is the points of rim: two rows between its left and right corners, each point to the one across."""
+    near = {}
+    for q in g.f.tolist():
+        for a, b in zip(q, q[1:] + q[:1]):
+            if a != b:
+                near.setdefault(a, set()).add(b); near.setdefault(b, set()).add(a)
+    left = set(rim.tolist()); a = c = min(left, key=lambda i: g.v[i, 0]); loop = [a]; left.discard(a)
+    while True:                                                    # round the edge
+        n = [i for i in near[loop[-1]] if i in left]
+        if not n:
+            break
+        i = min(n, key=lambda i: np.linalg.norm(g.v[i] - g.v[loop[-1]])); loop.append(i); left.discard(i)
+    k = int(np.argmax(g.v[loop, 0])); one, two = loop[1:k], loop[k + 1:][::-1]
+    to = np.arange(len(g.v))
+    if one and two:
+        for i in one:
+            j = two[np.abs(g.v[two, 0] - g.v[i, 0]).argmin()]; g.v[j] = (g.v[i] + g.v[j]) / 2; to[i] = j
+        used = np.array(sorted(set(to[one])))
+        for j in two:
+            if j not in used:
+                to[j] = used[np.abs(g.v[used, 0] - g.v[j, 0]).argmin()]
+    g.f = to[g.f]
+    return g.keep(np.array([len(set(q)) > 2 for q in g.f.tolist()]))
+
+
+def fair(g, inside, *names):
+    """The surface carries on across `inside` as if nothing had ever been there: least bending. Point data in names goes with it."""
+    from scipy.sparse import identity
+    from scipy.sparse.linalg import spsolve
+    L = (g.graph() - identity(len(g.v))).tocsr(); A = (L.T @ L).tocsr(); i, o = np.nonzero(inside)[0], np.nonzero(~inside)[0]
+    M = A[i][:, i].tocsc()
+    for x in (g.v, *[g.pt[n] for n in names]):
+        x[i] = spsolve(M, -(A[i][:, o] @ x[o])).reshape(len(i), -1)
+    return g
+
+
+def blank(p):
+    """The whole skin, with no eyes, nose or mouth in the face: brow to chin, one smooth bulge."""
+    g = seal(p.geo('body'))
+    g = g.keep(~(g.pt['mask'][:, 5] > .5)[g.f].all(1))
+    e = np.nonzero(g.border())[0]; b = g.pt['b'][e]
+    g = sew(g, e[(np.abs(b[:, 0]) < .04) & (b[:, 2] > .64) & (b[:, 2] < .70) & (b[:, 1] < -.08)])
+    b = g.pt['b'].copy(); d = (np.abs(b[:, 0]) / .054) ** 3 + (np.abs(b[:, 2] - .708) / .062) ** 3 + 9 * (b[:, 1] > -.05)
+    g = fair(g, d < 1, 'b')
+    from scipy.interpolate import RBFInterpolator                  # the way round is right now; the depth comes from the ring of face that is left
+    o = g.v[(d < 1)].mean(0) + [0, .10, 0]; q = g.v - o; r = np.hypot(q[:, 0], q[:, 1]); at = np.c_[np.arctan2(q[:, 0], -q[:, 1]) * .1, q[:, 2]]
+    ring = (d >= 1) & (d < 4) & (b[:, 1] < -.06); i = d < 1
+    k = RBFInterpolator(at[ring], r[ring], kernel='thin_plate_spline', smoothing=1e-6)(at[i]) / r[i]
+    g.v[i, :2] = o[:2] + q[i, :2] * k[:, None]
+    g.v = g.smooth(.5, 12, mask=smooth(d, 2.2, .7))
+    return g
+
+
+def scalp(b, brow=.785, nape=.665):
+    """0-1, where hair grows. In base coordinates."""
+    top = smooth(b[:, 2] - .035 * smooth(-b[:, 1], .0, .13), brow - .025, brow + .015) * smooth(b[:, 1] + .9 * (b[:, 2] - .80), -.125, -.09)
+    return np.maximum(top, smooth(b[:, 1], -.015, .02) * smooth(b[:, 2], nape - .01, nape + .03))
+
+
+def shell(p, grow, thick, dense=1):
+    """Hair as one lump that sits on the head: grow(b) 0-1 where, thick(g) metres."""
+    g = p.geo('body'); b = g.pt['b']
+    g = g.keep((b[:, 2] > .55)[g.f].all(1) & (np.abs(b[:, 0]) < .12)[g.f].all(1)).subdivide(dense)
+    k = grow(g.pt['b']) - .10
+    g.pt['grow'] = np.clip(k / .9, 0, 1)[:, None]
+    g = biggest(cut(g, k - 1.2 * smooth(g.pt['mask'][:, 2], .15, .5)))
+    g.v = g.smooth(.6, 6)
+    g.v = g.v + g.normals() * (g.pt['grow'][:, 0] ** .5 * thick(g) - .001)[:, None]
+    return g
+
+
+def loosen(g, h, size, seed=0, stretch=None):
+    """Folds that no one simulated."""
+    g.v = g.v + g.normals() * (h * noise(g.v, size, seed, 2, stretch=stretch))[:, None]
+    return g
+
+
+def tights(p):
+    t = p.geo('helper-tights').subdivide(1); t.pt['n0'] = t.normals()
+    return t
+
+
+def gown(p, hem=.27):
+    """Dressing gown: everything above the waist from the pattern, a tent below it, and a cord round the middle."""
+    t = tights(p); arm, along = arm_of(t); b = t.pt['b']
+    trunk = t.v[(arm < .05) & (b[:, 2] > -.35)]; waist = t.v[np.abs(b[:, 2] - .16) < .01][:, 2].mean()
+    u = t.keep((b[:, 2] > .05)[t.f].all(1)); a = arm_of(u)[0]
+    u.v = u.v + u.pt['n0'] * (.013 + .020 * a)[:, None]
+    g = voxel([cap(u), cap(hang(trunk, np.linspace(t.v[b[:, 2] > .50][:, 2].mean() - .03, hem - .1, 40), lambda z: .016 + .05 * np.clip((waist + .05 - z) / .8, 0, 1)))], .0125)
+    g.v = g.smooth(.6, 6)
+    g.pt = {k: carry(t.v, t.pt[k], g.v) for k in ('b', 'w', 'limb', 'along', 'n0', 'mask')}
+    arm, along = arm_of(g); q = g.pt['b']
+    s = np.minimum(g.v[:, 2] - hem, np.where(arm > .5, .445 - along, 1))
+    v = np.maximum((np.hypot(q[:, 0] / np.interp(q[:, 2], [.41, .53, .60], [.004, .060, .085]), np.minimum(q[:, 1] + .02, 0) / .5) - 1) * .06, np.maximum(.40 - q[:, 2], (q[:, 1] + .015) * 4))
+    v = np.minimum(v, neckline(g, .085, .572, .095))
+    g = biggest(cut(g, np.minimum(s, v)))
+    q = g.pt['b']; body = p.geo('body').decimate(8000)
+    pin = (q[:, 2] > .555) & (np.abs(q[:, 0]) < .12) | (np.abs(g.v[:, 2] - waist) < .012) & (arm_of(g)[0] < .3)
+    c = g.v[np.abs(g.v[:, 2] - waist) < .03].mean(0)
+    g.v[:, :2] -= (g.v[:, :2] - c[:2]) * (.13 * np.exp(-((g.v[:, 2] - waist) / .05) ** 2) * (arm_of(g)[0] < .3))[:, None]
+    g = drape(g, [body], pin=pin * 1., frames=46, mass=.45, stiff=25, bend=9, grow=.03, damp=7)
+    ridge(g, [(.040, .035, .600), (.080, .0, .575), (.072, -.08, .52), (.045, -.12, .46), (.004, -.13, .38), (.0, -.13, .26)], .018, .010)
+    g.pt['belt'] = np.full((len(g.v), 1), waist)
+    return g, waist
+
+
+def belt(g, z, r=.011, tail=(.05, .30)):
+    """A cord tied round it at height z, ends hanging."""
+    arm = g.pt['limb'][:, :2].max(1); q = g.v[(np.abs(g.v[:, 2] - z) < .02) & (arm < .4)]; c = q.mean(0); a = np.arctan2(q[:, 0] - c[0], c[1] - q[:, 1]); o = np.argsort(a)
+    th = np.linspace(-np.pi, np.pi, 28, endpoint=False); d = np.interp(th, a[o], np.hypot(q[:, 0] - c[0], q[:, 1] - c[1])[o], period=2 * np.pi) + r * .7
+    ring = np.c_[c[0] + np.sin(th) * d, c[1] - np.cos(th) * d, z + .004 * np.sin(th * 2)]
+    out = [pipe(np.r_[ring, ring[:1]], r, 6)]
+    f = np.array([c[0] + tail[0], c[1] - np.interp(0, a[o], np.hypot(q[:, 0] - c[0], q[:, 1] - c[1])[o]) - r * 1.6, z])
+    for m, l in ((-1, tail[1]), (1, tail[1] * .8)):
+        out.append(cap(pipe(np.array([f + [m * .012 + m * .05 * k, .012 * math.sin(k * 3), -l * k ** 1.3] for k in np.linspace(0, 1, 7)]), r * .8, 5)))
+    out.append(voxel([cap(pipe(np.array([f - [.02, 0, 0], f + [.02, 0, -.004]]), r * 1.7, 8))], .006))
+    return join(*[Geo(x.v, x.f) for x in out])
+
+
+def pipe(path, r, n=6, close=False):
+    """A round tube along a path; r may change along it."""
+    path = np.asarray(path, float); d = unit(np.gradient(path, axis=0)); r = np.ones(len(path)) * r
+    x = np.cross(d, [0, 0, 1.]); x = np.where(np.linalg.norm(x, axis=1, keepdims=True) < .1, np.cross(d, [0, 1., 0]), x); x = unit(x); y = np.cross(d, x); a = 2 * np.pi * np.arange(n) / n
+    return tube([path[i] + r[i] * (np.cos(a)[:, None] * x[i] + np.sin(a)[:, None] * y[i]) for i in range(len(path))])
+
+
+def slipper(p, s, top=.055):
+    """Felt, trodden down at the back."""
+    f = leg_part(p, s, 'foot', 'ball'); m = f.mean(0); f = f[f[:, 2] < .085]; f = m + (f - m) * [1.16, 1.05, 1.05] + [0, 0, .006]
+    toe = f[:, 1].min(); g = voxel([hull(np.r_[f, f * [1, 1, 0]])], .007); g.v = g.smooth(.6, 6); g.v[:, 2] -= g.v[:, 2].min()
+    back = g.v[:, 1] - (toe + .135)
+    g = cut(g, np.maximum(-back, .026 + .012 * smooth(back, .06, .10) - g.v[:, 2]))
+    b = p.geo('body'); g.pt = {'w': carry(b.v, b.pt['w'], g.v)}
+    return g
+
+
+def dress(name, P, S, paint, rig):
+    """P {part: (light, heavy, texel density, charts or None = the source mesh's own)}. Lays out, bakes and paints them. -> one Geo, images"""
+    for k, (lo, hi, d, chart) in P.items():
+        if chart is None:
+            lo = base_uv(lo, d)
+        else:
+            lo = unwrap(lo, chart(lo)); lo.uv['uv'] *= d if np.isscalar(d) else np.asarray(d(lo))[:, None, None]
+        P[k] = lo, hi
+    print(name + ': %.2f of the sheet used' % pack([lo for lo, _ in P.values()], .004), {k: lo.ntris() for k, (lo, _) in P.items()}, sum(lo.ntris() for lo, _ in P.values()))
+    for (_, hi), a in zip(P.values(), occlusion([hi for _, hi in P.values()])):
+        hi.pt['ao'] = a[:, None]
+    out = []
+    for k, (lo, hi) in P.items():
+        b = bake(lo, hi, S); b['mat'] = lo.mat[np.r_[np.arange(len(lo.f)), np.nonzero(lo.f[:, 3] != lo.f[:, 2])[0]]][b['tri']]
+        t = Paint(b, S); t.glow = np.zeros((len(b['px']), 3)) if 'phone' in P else None
+        paint(k, t, b, b['P'], b.get('b'))
+        if k != 'maw':
+            t.mul(.20 + .80 * b['ao'][:, 0] ** 1.25)
+        out.append((b, t))
+    keys = {'w'} | {m for lo, _ in P.values() for m in lo.pt if m.startswith('m_')}; parts = []
+    for lo, _ in P.values():
+        w = np.c_[lo.pt['w'], np.zeros((len(lo.v), len(rig.names) - lo.pt['w'].shape[1]))]
+        parts.append(Geo(lo.v, lo.f, {'w': w, **{m: lo.pt.get(m, np.zeros((len(lo.v), 3))) for m in keys if m != 'w'}}, {'uv': lo.uv['uv']}, lo.mat * 0 + (k == 'tape') if False else lo.mat))
+    return join(*parts), sheet(out, S).images()
+
+
+def ring_uv(g):
+    """For cords and other pipes: cut along the inside, ends apart."""
+    c = g.v[g.f].mean(1); return (g.normals()[g.f].mean(1)[:, 1] > 0).astype(int)
+
+
+# ── The neighbours ───────────────────────────────────────────────────────────
+
+SLIT = .674, .038                                                  # where the mouth is not: height and half its width, on the neutral body
+
+
+def torn(b, below, w=SLIT[1]):
+    """How far a point of the face goes when it screams. below: the point is under the slit."""
+    x, z = np.abs(b[:, 0]), b[:, 2] - slit(b[:, 0])
+    c = np.sqrt(np.clip(1 - (x / w) ** 2, 0, 1)); s = np.where(below, 1, -1)
+    k = .5 + .5 * s * (1 - (1 - c) * np.exp(-np.abs(z) / .013))
+    jaw = k * smooth(b[:, 2], .545, .640) * smooth(-b[:, 1], .02, .10)
+    lip = np.where(below, 0, np.exp(-np.maximum(z, 0) / .016)) * c
+    d = jaw[:, None] * [0, .014, -.088] + lip[:, None] * [0, .003, .020]
+    d[:, 0] -= b[:, 0] * .16 * np.exp(-(z / .03) ** 2) * smooth(-b[:, 1], .08, .11)
+    for e in (1, -1):                                              # and the holes where the eyes would be
+        d[:, 1] += .011 * np.exp(-((b[:, 0] - e * .031) / .015) ** 2 - ((b[:, 2] - .737) / .013) ** 2) * (b[:, 1] < -.05)
+    return d
+
+
+def slit(x):
+    return SLIT[0] - .0045 * np.cos(x * 60) + .0016 * np.sin(x * 420 + 1) + .0010 * np.sin(x * 900)
+
+
+def tear(lo):
+    """Cuts the mouth into the light mesh, edge on edge so that nothing shows, and hangs a throat behind it. -> skin, throat"""
+    b = lo.pt['b']; lo.pt['lock'] = np.zeros((len(b), 1))
+    g, s = split(lo, np.maximum(b[:, 2] - slit(b[:, 0]), (b[:, 1] + .05) * 4), .35)
+    b = g.pt['b']; on = (np.abs(s) < 1e-9) & (b[:, 1] < -.09) & (np.abs(b[:, 2] - slit(b[:, 0])) < .006); line = np.nonzero(on)[0]; line = line[np.argsort(b[line, 0])]
+    inner = line[np.abs(b[line, 0]) < SLIT[1]]
+    a, z = [line[line.tolist().index(inner[0]) - 1]], [line[line.tolist().index(inner[-1]) + 1]]
+    n = len(g.v); new = np.arange(n); new[inner] = n + np.arange(len(inner)); under = s[g.f].min(1) < -1e-9
+    g.v, g.pt = np.r_[g.v, g.v[inner]], {k: np.r_[x, x[inner]] for k, x in g.pt.items()}
+    g.f[under] = new[g.f[under]]
+    below = np.r_[s < -1e-9, np.ones(len(inner), bool)]
+    g.pt['m_scream'] = torn(g.pt['b'], below)
+    up, low = np.r_[a, inner, z], np.r_[a, new[inner], z]
+    m = len(up); D, V = g.pt['m_scream'], g.v; rows, move, deep = [], [], []
+    for j, e in ((up, -1), (low, 1)):                             # the lining: down from one edge, up to the other, joined at the back
+        for r, (d, c, t) in enumerate(((.0003, 1, 1), (.010, .97, .96), (.024, .90, .80), (.050, .70, .35))):
+            mid = V[j].mean(0); p = V[j].copy(); p[:, 0] = mid[0] + (p[:, 0] - mid[0]) * c; p[:, 1] += d
+            q = D[j] * t; q[:, 1] += .35 * d; rows.append(p); move.append(q); deep.append(np.full(m, r / 3.))
+    f = lambda i, j: [[i * m + k, i * m + k + 1, j * m + k + 1, j * m + k] for k in range(m - 1)]
+    F = sum([f(i, i + 1) for i in (0, 1, 2)] + [f(i + 1, i) for i in (4, 5, 6)] + [f(3, 7)], []); U = [np.array([[k, i], [k + 1, i], [k + 1, i + 1], [k, i + 1]]) * [.006, .009] + [0, .04 * q] for q, i in ((0, 0), (0, 1), (0, 2), (1, 0), (1, 1), (1, 2), (2, 0)) for k in range(m - 1)]
+    v, mv, dp = np.concatenate(rows), np.concatenate(move), np.concatenate(deep); rng = np.random.default_rng(4)
+    for i in range(7):                                             # skin that will not let go
+        j = 1 + int((m - 2.01) * (i + rng.uniform(.1, .9)) / 7); k = int(np.clip(j + rng.integers(-1, 2), 1, m - 2)); o = len(v); T = np.linspace(0, 1, 5)
+        p = V[up[j]] + [0, .0012, 0]; q = D[up[j]] * (1 - T[:, None]) + (D[low[k]] + V[low[k]] - V[up[j]]) * T[:, None] + np.c_[0 * T, .010 * np.sin(np.pi * T), 0 * T]; h = .0009 + .0030 * np.abs(2 * T - 1) ** 1.6
+        v = np.r_[v, np.repeat(p[None], 10, 0)]; mv = np.r_[mv, np.stack([q - np.c_[h, 0 * h, 0 * h], q + np.c_[h, 0 * h, 0 * h]], 1).reshape(-1, 3)]; dp = np.r_[dp, np.full(10, -1.)]
+        F += [[o + 2 * r, o + 2 * r + 1, o + 2 * r + 3, o + 2 * r + 2] for r in range(4)]; U += [np.array([[0, r], [1, r], [1, r + 1], [0, r + 1]]) * [.006, .004] + [.10 + .01 * i, 0] for r in range(4)]
+    w = np.repeat(g.pt['w'][up[m // 2]][None], len(v), 0)
+    return g, Geo(v, F, {'w': w, 'm_scream': mv, 'deep': dp[:, None], 'b': carry(g.v, g.pt['b'], v)}, {'uv0': np.array(U)})
+
+
+def skins(p, over, face, tris):
+    """What is not covered by the clothes, dense in the face and hands."""
+    g = face; g = g.keep(~hidden(g, over, .03)); g = biggest(g) if False else g
+    g = g.subdivide(1); b = g.pt['b']; x = np.abs(b[:, 0])
+    k = np.max([1.5 * np.exp(-((np.abs(b[:, 2] - SLIT[0]) / .012) ** 2 + (x / .045) ** 4)) * (b[:, 1] < -.05), .85 * smooth(-b[:, 1], .02, .09) * smooth(b[:, 2], .60, .65), .75 * (x > .42) * (b[:, 2] < .3), .10 + .25 * (b[:, 2] > .55)], 0)
+    return g.decimate(tris, dense=k), g
+
+
+def thumb(t, q, c, k):
+    """The pad of a finger. c: the middle of the face."""
+    d = q - c; w = .006 * noise(q, .06, 91, 2); a = np.hypot(d[:, 0] * 1.15 + w, np.where(d[:, 2] > 0, .62, .95) * d[:, 2] + w)
+    s = np.sin(2 * np.pi * (a + .0022 * noise(q, .03, 92, 2)) / .0046)
+    t.h += .00020 * s * k; t.mix('6d4a40', smooth(-s, .2, 1) * k * .30)
+
+
+WORN_SKIN = 'a3897b', ('8a6e62', '9a6a5e', '8b8172', '7c7478', '6b5346')
+NEIGHBOURS = dict(a=dict(body=(.0, .88, .4, .6, .42), face={'head-fat-incr': .3, 'neck-double-incr': .4}),
+                  b=dict(body=(1., .72, .42, 1., .50), face={'head-fat-incr': .8, 'stomach-pregnant-incr': .75, 'measure-waist-circ-incr': .5, 'neck-double-incr': .8, 'neck-scale-horiz-incr': .5}),
+                  c=dict(body=(.75, .45, .3, .06, .60), face={'head-fat-decr': .7, 'neck-scale-vert-incr': .5}))
+SHUT = {'eye-left-closure': 1, 'eye-right-closure': 1}
+
+
+def neighbour_model(k):
+    p = person(macro(*NEIGHBOURS[k]['body']), NEIGHBOURS[k]['face'], SHUT); r, P = p.rig, {}
+    face = blank(p); body = p.geo('body').decimate(8000); at = lambda q, a, b: smooth(q.pt['b'][:, 2], a, b); fit = lambda name, fn: cached(f'neighbour_{k}_{name}', fn)
+    legs = lambda **kw: fit('legs', lambda: wear(p, lambda g: np.minimum(.12 - g.pt['b'][:, 2], g.pt['b'][:, 2] + .755), **kw))
+    if k == 'a':
+        g, z = fit('gown', lambda: gown(p)); P['gown'] = g.decimate(1900), g, .85, charts
+        c = belt(g, z); c.pt['w'] = carry(g.v, g.pt['w'], c.v); P['belt'] = c.decimate(420), c, 1., ring_uv
+        for s in 'lr':
+            c = slipper(p, s); P['slipper_' + s] = c.decimate(130), c, .8, ring_uv
+        over, n = [g] + [P['slipper_' + s][1] for s in 'lr'], 2300
+        h = shell(p, lambda b: scalp(b, .785, .665), lambda g: .021 + .007 * noise(g.v, .028, 5, 2)); P['hair'] = h.decimate(420), h, 1.1, ring_uv
+    elif k == 'b':
+        t = legs(ease=lambda g: .008 + .022 * at(g, -.1, -.5), pin=lambda g: (g.pt['b'][:, 2] > .095) * 1., grow=.05)
+        v = fit('vest', lambda: wear(p, lambda g: np.minimum.reduce([neckline(g, .088, .45, .115), .132 - np.abs(g.pt['b'][:, 0]) + .6 * np.maximum(.40 - g.pt['b'][:, 2], 0), g.pt['b'][:, 2] + .02]), lambda g: .004 + .014 * at(g, .22, .10), over=[body, t], frames=30, grow=.015, stiff=30, pin=lambda g: (g.pt['b'][:, 2] > .50) * 1.))
+        P['legs'], P['top'] = (t.decimate(1250), t, .75, charts), (v.decimate(750), v, .85, charts); over, n = [t, v], 3600
+    else:
+        t = legs(ease=lambda g: .010 + .024 * at(g, -.05, -.4) * at(g, -.75, -.68), pin=lambda g: ((g.pt['b'][:, 2] > .095) | (g.pt['b'][:, 2] < -.735)) * 1., grow=.05)
+        v = fit('tee', lambda: wear(p, lambda g: np.minimum.reduce([neckline(g), np.where(arm_of(g)[0] > .5, .19 - arm_of(g)[1], 1), g.pt['b'][:, 2] + .004]), lambda g: .016 + .018 * at(g, .20, .0) * (arm_of(g)[0] < .3), over=[body, t], grow=.06, pin=lambda g: ((g.pt['b'][:, 2] > .55) & (np.abs(g.pt['b'][:, 0]) < .13)) * 1.))
+        P['legs'], P['top'] = (t.decimate(1250), t, .75, charts), (v.decimate(1050), v, .85, charts); over, n = [t, v], 2900
+        h = shell(p, lambda b: scalp(b, .78, .655), lambda g: .010 + .010 * noise(g.v, .030, 6, 2)); P['hair'] = h.decimate(420), h, 1.1, ring_uv
+    lo, hi = skins(p, join(*[Geo(g.v, g.f) for g in over]), face, n)
+    lo, maw = tear(lo)
+    b = lo.pt['b'][lo.f].mean(1); P['skin'] = lo, hi, np.select([b[:, 2] > .60, (np.abs(b[:, 0]) > .40) & (b[:, 2] < .3)], [2.2, 1.4], .8), None
+    P['maw'] = maw, maw, 1.6, None
+    c = hi.v[(np.abs(hi.pt['b'] - [0, -.15, .705]) < [.006, .04, .006]).all(1)].mean(0)
+
+    def paint(part, t, b, q, o):
+        if part == 'skin':
+            skin(t, b, *WORN_SKIN); x, z = np.abs(o[:, 0]), o[:, 2]
+            f = smooth(-o[:, 1], .055, .095) * smooth(z, .635, .665) * smooth(z, .80, .765)
+            t.mix('b08a7c', f * .55, .36); thumb(t, q, c, f * (1 - .5 * smooth(x, .04, .06)))
+            t.mix('8a5548', np.exp(-((z - slit(o[:, 0])) / .0016) ** 2) * (x < SLIT[1] + .004) * (o[:, 1] < -.09) * .22)      # the least of lines, if you know
+            t.mix('9b5a4c', b['mask'][:, 2] * .5); t.mix('b9988b', smooth(b['mask'][:, 3], .3, .7) * .6, .35)
+            if k != 'a':
+                s = scalp(o, .79 if k == 'b' else .78, .665); t.mix('4a4540' if k == 'b' else '241f1b', s * (.45 * smooth(o[:, 2], .80, .76) if k == 'b' else .8) * smooth(noise(q, .008, 93, 2), -.9, .3), .6)
+            t.mix('6b5a4c', smooth(q[:, 2], .05, .0) * .6)
+        elif part == 'maw':
+            d = b['deep'][:, 0]; t.mix('6b2a24', 1, .22); t.mix('2a0c0c', smooth(d, .05, .55)); t.mix('060203', smooth(d, .45, 1.)); t.mix('8f5a4c', d < -.2, .3)
+            t.h += noise(q, .006, 94, 2) * .0004
+        else:
+            NEIGHBOUR_PAINT[k](part, t, b, q, o)
+    return *dress('neighbour_' + k, P, 512, paint, r), p
+
+
+def cloth_grain(t, q, h=.0004, size=.010):
+    t.h += noise(q, .030, 95, 3) * h * 2 + noise(q, size, 96, 2) * h
+
+
+def paint_a(part, t, b, q, o):
+    if part == 'gown':
+        t.mix('8b7269', 1, .92); t.mix('6f5a55', smooth(noise(q, .12, 97), -.2, .9) * .6); t.mix('9d877b', smooth(noise(q, .05, 98), .1, .9) * .4)
+        n = noise(q, .009, 99, 2); t.h += n * .0009; t.mix('5a4744', smooth(-n, .2, .9) * .45)                     # candlewick
+        t.mix('463633', smooth(q[:, 2] + .04 * noise(q, .05, 100), .40, .27) * .6)
+        x = np.abs(o[:, 0]); edge = np.exp(-((o[:, 0] - .035 - .02 * smooth(o[:, 2], .1, -.4)) / .004) ** 2) * (o[:, 1] < -.03) * (o[:, 2] < .30); t.mix('3c2e2c', edge * .8); t.h -= edge * .003
+        p = np.maximum(np.abs(np.abs(o[:, 0]) - .095) - .045, np.abs(o[:, 2] - .035) - .055); t.mix('4a3a37', np.exp(-(p / .003) ** 2) * (o[:, 1] < -.02) * .7)
+    elif part == 'belt':
+        t.mix('7b6a60', 1, .85); t.mix('54453f', smooth(np.sin(q[:, 2] * 700 + q[:, 0] * 500), 0, 1) * .5)
+    elif part == 'hair':
+        n = noise(q, .013, 101, 3); t.mix('8f8a82', 1, .60); t.mix('4c4843', smooth(-n, -.1, .7) * .8); t.h += n * .0030
+    else:
+        t.mix('6a5560', 1, .95); cloth_grain(t, q); t.mix('3a3034', smooth(q[:, 2], .02, .0) * .8)
+
+
+def paint_b(part, t, b, q, o):
+    if part == 'top':
+        t.mix('a39d8c', 1, .90); t.mix('86795c', smooth(noise(q, .14, 102), .0, .8) * .55); t.mix('5f5138', smooth(noise(q * [1, 1, .7], .06, 103), .35, .9) * smooth(o[:, 2], .1, .3) * .55)
+        rib = np.cos(o[:, 0] * 2 * np.pi / .008); t.h += rib * .0003; t.mix('6f6856', smooth(-rib, .3, 1) * .3); cloth_grain(t, q, .0003)
+    else:
+        a = np.where(np.abs(b['n0'][:, 0]) > .7, o[:, 1], o[:, 0]); t.mix('4b545e', 1, .92); t.mix('7f8488', smooth(np.abs((a / .022) % 1 - .5), .40, .46) * .75); t.mix('2b3036', smooth(noise(q, .10, 104), .0, .9) * .5)
+        t.mix('2a2722', smooth(q[:, 2] + .03 * noise(q, .05, 105), .16, .03) * .7); cloth_grain(t, q)
+
+
+def paint_c(part, t, b, q, o):
+    if part == 'top':
+        t.mix('565b5c', 1, .92); t.mix('3f4345', smooth(noise(q, .12, 106), -.1, .9) * .6); cloth_grain(t, q)
+        x, z = np.abs(o[:, 0]), np.abs(o[:, 2] - .36); crack = smooth(noise(q, .012, 107, 2), .1, .5); t.mix('8f8b80', (np.maximum(x / .085, z / .040) < 1) * (np.abs(z - .02) > .006) * (o[:, 1] < -.03) * (1 - crack) * .55, .6)
+        a, l = b['limb'][:, :2].max(1), b['along'][:, :2].max(1); t.mix('2e3133', (np.exp(-((l - .178) / .0015) ** 2) * (a > .5)) * .8)
+    elif part == 'legs':
+        t.mix('24272d', 1, .90); t.mix('33363c', smooth(noise(q, .10, 108), .0, .9) * .6); s = np.abs(b['n0'][:, 0]) > .93
+        t.mix('77787a', s * smooth(np.abs(np.abs(o[:, 1] + .01) - .010), .0045, .0035) * .7); t.mix('15161a', smooth(o[:, 2], -.725, -.735) * .7); cloth_grain(t, q)
+    else:
+        n = noise(q, .012, 109, 3, stretch=(1, .5, .5)); t.mix('241d18', 1, .55); t.mix('0f0c0a', smooth(-n, -.1, .6) * .8); t.h += n * .0025
+
+
+NEIGHBOUR_PAINT = dict(a=paint_a, b=paint_b, c=paint_c)
+
+
+def spot(p, x, y, z):
+    """Where a point of the neutral body has gone."""
+    return p.v[:13380][np.linalg.norm(base()[0][:13380] - [x, y, z], axis=1).argmin()]
+
+
+MIRROR = lambda v, m: tuple(np.array(v, float) * ([m, 1, 1] if len(v) == 3 else [m, 1, 1, m, 1, 1, 1] if len(v) == 7 else [m, 1, 1, 1]))
+
+
+def neighbour_clips(p, k):
+    r = p.rig; both = lambda **q: {f'{n}_{s}': MIRROR(v, m) if n in ('reach', 'palm') else v for n, v in q.items() for s, m in (('l', 1), ('r', -1))}
+    ear, eye, mouth = np.array(spot(p, .068, -.01, .715)), np.array(spot(p, .031, -.14, .737)), np.array(spot(p, 0, -.155, .672)); H = r.head[r.i('head')]
+    feet = dict(foot_l=(-.02, -.03, 0, 0, 6), foot_r=(.02, .02, 0, 0, -8))
+    down = dict(both(arm=(-4, 6, 0), elbow=(14,), hand=(8, 0, 15), fist=(.22,), clav=(0, 0, 0), reach=(.2, -.2, .9, 0), palm=(0, 0, -1, -1, 0, 0, 0)), face=(16, 0, 0, 1), chest=(9, 0, 0), pelvis=(0, 0, 0), hips=(0, 0, -.01), **feet)
+    if k == 'a':
+        bow = dict(face=(12, 2, 0, 1), chest=(17, 0, 0)); on = lambda e: both(reach=(*(e + [.020, -.012, .040]), 1), palm=(-.10, .22, .95, -1, .05, .05, 1), pole=(.75, -.75, -.35), fist=(.04,), clav=(0, -14, 0))
+        at = ear
+    elif k == 'b':
+        bow = dict(face=(16, 0, 0, 1), chest=(8, 0, 0)); at = eye
+        on = lambda e: both(reach=(*(e + [-.004, -.030, .026]), 1), palm=(-.30, .10, .95, -.12, 1, -.05, 1), pole=(.55, -.70, -.6), fist=(.10,), clav=(0, -12, 0))
+    else:
+        bow = dict(face=(10, -4, 0, 1), chest=(12, 0, 0)); at = mouth
+        def on(e):
+            return dict(reach_l=(*(e + [.006, -.022, .010]), 1), palm_l=(-.93, .05, .34, .10, 1, 0, 1), pole_l=(.7, -.45, -.7), reach_r=(*(e + [-.010, -.044, .004]), 1), palm_r=(.93, .05, .30, -.10, 1, 0, 1), pole_r=(-.7 * -1, -.45, -.7), fist_l=(.12,), fist_r=(.14,), clav_l=(0, -12, 0), clav_r=(0, 12, 0))
+    # the hands follow the head: find where that point of the face is once it has bowed
+    c = clip(r, 1 / 30, {0: {**down, **bow}}); R, P = c.G[0, r.i('head')], c.P[0, r.i('head')]
+    cover = {**down, **bow, **on(R @ (at - H) + P)}
+    out = {}
+    out['cover'] = clip(r, 6, {0: cover}, loop=True, chest=wave(6, (.5, 0, 0), 2, .1), hips=wave(6, (.002, 0, 0), 1, .2))
+    out['stand'] = clip(r, 6, {0: down}, loop=True, chest=wave(6, (.8, 0, 0), 2, .1), hips=wave(6, (.004, 0, 0), 1, .2), face=wave(6, (1, 0, 0, 0), 2, .2))
+    # the hands come off it as if they had been stuck there, and it opens
+    away = dict(both(reach=(.27, -.34, 1.02 * H[2] / 1.5, 1), palm=(.35, -.75, .45, -.3, -.6, -.7, 1), pole=(.8, .3, -.6), fist=(-.25,), clav=(0, 6, 0)))
+    open_ = {**away, 'face': (-15, 0, 0, 1), 'chest': (-4, 0, 0), 'hips': (0, -.03, -.03), 'pelvis': (4, 0, 0)}
+    shake = lambda n, a: lambda t: np.array(a) * math.sin(t * n) * smooth(t, .66, .80) * smooth(t, 4.3, 3.4)
+    out['reveal'] = clip(r, 4.9, {0: cover, .22: {**cover, 'face': (bow['face'][0] + 7, 0, 0, 1)}, .52: {**away, 'face': (bow['face'][0] + 2, 0, 0, 1), 'chest': (bow['chest'][0], 0, 0)}, .78: open_, 3.7: {**open_, 'face': (-19, 0, 0, 1)}, 4.9: {**down, 'face': (18, 0, 0, 1)}},
+                         face=lambda t: shake(83, (1.2, 0, 0, 0))(t) + shake(61, (0, 1.6, 1.0, 0))(t), chest=shake(71, (.6, .5, 0)))
+    return out
+
+
+def neighbour(k):
+    g, im, p = cached('neighbour_' + k, lambda: neighbour_model(k))
+    export('neighbour_' + k, {'neighbour_' + k: g}, [('neighbour_' + k, im)], p.rig, neighbour_clips(p, k))
+
+
+FIGURES = dict(hands=hands, **{'neighbour_' + k: (lambda k=k: neighbour(k)) for k in 'abc'})
 
 if __name__ == '__main__':
     for n in sys.argv[1:] or FIGURES:

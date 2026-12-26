@@ -1,5 +1,6 @@
-// A bare floor to try the actors on. Dev builds only: G.goto(0, 'officer' | 'held' | 'neighbour' | 'unit').
+// A bare floor to try the actors on. Dev builds only: G.goto(0, 'officer' | 'held' | 'neighbour' | 'unit'), or 'who you' for any figure, just standing there (G.level.who).
 import { Level } from '../src/engine/world.js';
+import { Actor } from '../src/actors/actor.js';
 import { Officer, eta } from '../src/actors/officer.js';
 import { Held } from '../src/actors/held.js';
 import { Neighbour } from '../src/actors/neighbour.js';
@@ -24,6 +25,7 @@ export const lab = {
       if (cp === 'held') { new Held(L, { x: 8, z: 2 }); p.hammer = true; }
       if (cp === 'neighbour') new Neighbour(L, 'b', { x: 9, z: 2, creep: 1.2, says: ['n1_telly'] });
       if (cp === 'unit') { p.cord = true; new Unit(L, 'unit_para', { hero: 0, route: [{ x: 8, z: 1 }, { x: 8, z: 7, say: 'u12_hello' }, { x: 11, z: 5 }] }); L.caught = u => { L.got = u; }; }
+      if (cp.startsWith('who ')) { L.who = new Actor(L, cp.slice(4), { x: 7, z: 2, yaw: -Math.PI / 2 }); L.solid(6.83, 0, 1.83, 7.17, 1.7, 2.17, { body: true }); }
       if (cp === 'eta') eta(g, 2, () => { L.arrived = true; });
       yield;
     };

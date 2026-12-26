@@ -985,6 +985,22 @@ def _leg(rig, s):
     return np.linalg.norm(H[1] - H[0]), np.linalg.norm(H[2] - H[1])
 
 
+def palm(r, s):
+    """The big knuckle of a hand at rest, and [thumb side, fingers, out of the palm] as columns."""
+    H, i = r.head, r.i
+    k = H[i('middle_01_' + s)]; f = unit(k - H[i('hand_' + s)])
+    a = H[i('index_01_' + s)] - H[i('pinky_01_' + s)]; a = unit(a - f * (a @ f))
+    d = [unit(r.tail[i(f'middle_0{j}_{s}')] - H[i(f'middle_0{j}_{s}')]) for j in (1, 3)]
+    n = np.cross(a, f)
+    return k, np.stack([a, f, n * np.sign(n @ (d[1] - d[0]))], 1)
+
+
+def hold(r, s, f, n):
+    """The rotation of a hand whose fingers point along f and whose palm looks along n."""
+    B = palm(r, s)[1]; f = unit(np.array(f, float)); n = np.array(n, float); n = unit(n - f * (n @ f))
+    return np.stack([np.cross(f, n) * np.sign(np.cross(B[:, 1], B[:, 2]) @ B[:, 0]), f, n], 1) @ B.T
+
+
 def solve(rig, c):
     """One frame of channels (see clip) -> global rotation and head position of every bone."""
     H, i = rig.head, rig.i
@@ -1035,6 +1051,9 @@ def solve(rig, c):
         flex, dev, twist = c('hand_' + s)
         across = unit(H[i('index_01_' + s)] - H[i('pinky_01_' + s)]) * m
         wrist = turn(u2, twist * m) @ turn(across, flex) @ turn(np.cross(across, u2), dev * m)
+        *aim, k = c('palm_' + s, (0,) * 7)
+        held = hold(rig, s, aim[:3], aim[3:]) if k > 0 else None                                  # the hand kept still in the room, whatever the arm does
+        bent = lambda lo, k=k, held=held, wrist=wrist: between(wrist, lo.T @ held, k) if k > 0 else wrist
         *to, w = c('reach_' + s, (0,) * 4)
         if w > 0:                                                                                 # the knuckles go to a point in the room
             pole, end = flat @ (c('pole_' + s, (.45, .5, -.8)) * [m, 1, 1]), np.array(to)
@@ -1042,9 +1061,9 @@ def solve(rig, c):
             for _ in range(5):
                 k, e, h = _limb(P[U], end, np.linalg.norm(H[L] - H[U]), np.linalg.norm(H[W] - H[L]), pole)
                 iu, il = _aim(u1, hinge, unit(k - P[U]), h), _aim(u2, hinge, unit(e - k), h)
-                end = np.array(to) - il @ wrist @ (H[M] - H[W])
+                end = np.array(to) - il @ bent(il) @ (H[M] - H[W])
             up, lo = between(up, iu, w), between(lo, il, w)
-        G['upperarm_' + s], G['lowerarm_' + s], D['hand_' + s] = up, lo, wrist
+        G['upperarm_' + s], G['lowerarm_' + s], D['hand_' + s] = up, lo, bent(lo)
         q = c('fist_' + s, (0,))[0]
         for f in FINGERS + ('thumb',):
             b = [f'{f}_0{j}_{s}' for j in (1, 2, 3)]
@@ -1076,6 +1095,7 @@ def clip(rig, secs, keys={}, loop=False, speed=0., morphs={}, **add):
     pelvis, chest   in the room                 knee_l/r  knee out, degrees
     neck, head, clav_l/r   on their parent      face  x, y, z, k: the head, held in the room whatever the body does      arm_l/r   back, out, twisted out, 0 = hanging straight; elbow_l/r bend; hand_l/r palmwards, thumbwards, twist
     fist_l/r  0-1, < 0 spreads                  reach_l/r x, y, z, k: the big knuckle goes there; pole_l/r  where the elbow points
+    palm_l/r  fingers x, y, z, palm x, y, z, k: the way the fingers point and the way the palm looks, in the room
     limp    1: arms hang by gravity, 0: carried by the chest             any bone's name: extra rotation
     The hips sink by themselves when a foot would not reach the floor."""
     from types import SimpleNamespace
