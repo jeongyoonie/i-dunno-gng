@@ -150,6 +150,7 @@ export class Game {
 
   // ── Chapters, checkpoints, ends ────────────────────────────────────────────
   async goto(n, cp = 'start') {
+    if (!this.chapters[n]) return this.quit();      // not written yet
     this.over = true; this.dying = false;
     this.input.enabled = false;
     this.view.fx.fade = 1;
@@ -192,7 +193,7 @@ export class Game {
   // Draw everything once, unseen, so that nothing compiles or uploads in the middle of a scare.
   warm() {
     const { view: v } = this, out = [];
-    v.scene.traverse(o => { if (o.isMesh || o.isPoints) { out.push([o, o.frustumCulled, o.visible]); o.frustumCulled = false; o.visible = true; } });
+    v.scene.traverse(o => { out.push([o, o.frustumCulled, o.visible]); o.frustumCulled = false; o.visible = true; });      // hidden parts of the level too
     v.render();
     for (const [o, f, s] of out) { o.frustumCulled = f; o.visible = s; }
   }

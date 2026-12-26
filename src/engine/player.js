@@ -274,7 +274,7 @@ export class Player {
       if (l < best && (l < 0.5 || to.dot(d) / l > 0.6)) { best = l; hit = a; }
     }
     this.shake = 0.35;
-    if (hit) { g.audio.any('hit_flesh', 2, { at: hit.pos.clone().setY(this.pos.y + 1.2), vol: 1 }); this.noise(8); hit.struck(this); return; }
+    if (hit) { if (!hit.hard) g.audio.any('hit_flesh', 2, { at: hit.pos.clone().setY(this.pos.y + 1.2), vol: 1 }); this.noise(8); hit.struck(this); return; }
     const c = g.view.cam, w = g.level.ray(c.position, tmp.copy(c.position).addScaledVector(c.getWorldDirection(new THREE.Vector3()), 1.4));
     if (w < 1.4) { g.audio.play('hit_wall', { vol: 0.7 }); this.noise(10); }
   }

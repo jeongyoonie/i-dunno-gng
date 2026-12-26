@@ -36,10 +36,10 @@ export class Level {
     this.weld(mat(name, opt), geo);
   }
 
-  /** One mesh for each material, part and 12 m square. */
+  /** One mesh for each material, part and 30 m square. The squares meet at the front door of flat 94. */
   weld(m, geo) {
     geo.computeBoundingSphere();
-    const { x, z } = geo.boundingSphere.center, key = [m.uuid, this.into.id, Math.floor(x / 12), Math.floor(z / 12)].join();
+    const { x, z } = geo.boundingSphere.center, key = [m.uuid, this.into.id, Math.floor((x + 15) / 30), Math.floor((z + 29) / 30)].join();
     if (!this.geo.has(key)) this.geo.set(key, { m, into: this.into, list: [] });
     this.geo.get(key).list.push(geo);
   }
@@ -56,6 +56,7 @@ export class Level {
     for (const [k, a, s] of [['position', P, 3], ['normal', N, 3], ['uv', T, 2], ['color', C, 3]]) g.setAttribute(k, new THREE.Float32BufferAttribute(a, s));
     g.setIndex(I);
     this.add(name, g, opt);
+    return g;
   }
 
   solid(x0, y0, z0, x1, y1, z1, o = {}) {
@@ -65,7 +66,7 @@ export class Level {
   }
 
   /** A hole through whatever walls stand at (x, z). face: a wall seen from 'n'/'s' spans x; from 'e'/'w' spans z. */
-  hole({ x, z, y, face, w = 0.86, h = 2.05, sill = 0 }) { this.holes.push({ x, z, y, x_: face === 'n' || face === 's', w, h, sill }); }
+  hole({ x, z, y, face, w = 0.86, h = 2.05, sill = 0, jamb = 'wood_door' }) { this.holes.push({ x, z, y, x_: face === 'n' || face === 's', w, h, sill, jamb }); }
 
   /** A box you stand in. Put neighbouring rooms WALL apart; doors and holes cut both. sides: which walls to build. floor: null for a shaft. */
   room({ x0, z0, x1, z1, y = 0, h = 2.45, wall = 'woodchip', floor = 'carpet', ceil = 'ceiling', skirt = 'wood_door', sides = 'nsew', surf, skin }) {
@@ -76,8 +77,9 @@ export class Level {
   buildRoom({ x0, z0, x1, z1, y, h, wall, floor, ceil, skirt, sides, skin }) {
     const opt = k => (this.peels ? { other: k } : {});
     const edge = (a, b, c, d) => Math.min(a - c, d - a);
-    if (floor) this.sheet(floor, V(0, y, 0), V(0, 0, 1), V(1, 0, 0), lines(z0, z1), lines(x0, x1), (a, b) => dark(edge(a, 0, z0, z1), 0.5) * dark(edge(b, 0, x0, x1), 0.5), opt('floor'), (a, b) => [b, -a]);
-    if (ceil) this.sheet(ceil, V(0, y + h, 0), V(1, 0, 0), V(0, 0, 1), lines(x0, x1), lines(z0, z1), (a, b) => dark(edge(a, 0, x0, x1), 0.45) * dark(edge(b, 0, z0, z1), 0.45), opt('ceil'));
+    // a room's own floor and ceiling have nothing behind them to shade
+    if (floor) this.sheet(floor, V(0, y, 0), V(0, 0, 1), V(1, 0, 0), lines(z0, z1), lines(x0, x1), (a, b) => dark(edge(a, 0, z0, z1), 0.5) * dark(edge(b, 0, x0, x1), 0.5), opt('floor'), (a, b) => [b, -a]).noShade = true;
+    if (ceil) this.sheet(ceil, V(0, y + h, 0), V(1, 0, 0), V(0, 0, 1), lines(x0, x1), lines(z0, z1), (a, b) => dark(edge(a, 0, x0, x1), 0.45) * dark(edge(b, 0, z0, z1), 0.45), opt('ceil')).noShade = true;
     for (const [side, o, u, a0, a1, at, out] of [
       ['n', V(0, y, z0), V(1, 0, 0), x0, x1, z0, -1], ['s', V(0, y, z1), V(-1, 0, 0), -x1, -x0, z1, 1],
       ['w', V(x0, y, 0), V(0, 0, -1), -z1, -z0, x0, -1], ['e', V(x1, y, 0), V(0, 0, 1), z0, z1, x1, 1],
@@ -87,7 +89,7 @@ export class Level {
       for (const k of this.holes) {
         if (k.x_ !== alongX || Math.abs((alongX ? k.z : k.x) - at) > WALL + 0.02) continue;
         const c = sg * (alongX ? k.x : k.z);
-        if (c - k.w / 2 > a0 - 0.01 && c + k.w / 2 < a1 + 0.01 && (k.y ?? y) === y) hs.push({ a: c - k.w / 2, b: c + k.w / 2, s: k.sill, t: k.sill + (k.sill ? k.h : Math.min(k.h, h)) });
+        if (c - k.w / 2 > a0 - 0.01 && c + k.w / 2 < a1 + 0.01 && (k.y ?? y) === y) hs.push({ a: c - k.w / 2, b: c + k.w / 2, s: k.sill, t: k.sill + (k.sill ? k.h : Math.min(k.h, h)), jm: k.jamb });
       }
       hs.sort((p, q) => p.a - q.a);
       const n = V(...DIR[{ n: 's', s: 'n', w: 'e', e: 'w' }[side]]);
@@ -109,7 +111,7 @@ export class Level {
         rect(k.a, k.b, k.t, h); block(k.a, k.b, k.t, h);
         if (k.s) { rect(k.a, k.b, 0, k.s); block(k.a, k.b, 0, k.s); board(k.a, k.b); }
         // the reveal: jambs, head, sill
-        const back = n.clone().negate(), hw = [0, WALL / 2], j = this.peels ? opt('wall') : {}, jm = 'wood_door', up = V(0, 1, 0), at_ = (p, q) => o.clone().addScaledVector(u, p).setY(y + q);
+        const back = n.clone().negate(), hw = [0, WALL / 2], j = this.peels ? opt('wall') : {}, { jm } = k, up = V(0, 1, 0), at_ = (p, q) => o.clone().addScaledVector(u, p).setY(y + q);
         this.sheet(jm, at_(k.a, 0), back, up, hw, [k.s, k.t], () => 0.6, j);
         this.sheet(jm, at_(k.b, 0).addScaledVector(back, WALL / 2), n, up, hw, [k.s, k.t], () => 0.6, j);
         this.sheet(jm, at_(0, k.t), u, back, [k.a, k.b], hw, () => 0.5, { ...j, side: THREE.DoubleSide });
@@ -223,7 +225,8 @@ export class Level {
     piv.add(leaf);
     this.into.add(piv);
     const parts = {};
-    leaf.traverse(n => { const k = n.name.indexOf('__'); if (k > 0 && !n.isMesh) parts[n.name.slice(k + 2)] = n; });
+    leaf.traverse(n => { const k = n.name.indexOf('__'); if (n.isMesh) n.castShadow &&= !!n.material.map; else if (k > 0) parts[n.name.slice(k + 2)] = n; });      // the letterbox and the hinges throw none
+    if (parts.chain) parts.chain.visible = false;
     if (num) { const p = sign(num, { w: 0.1 * num.length, h: 0.09, fg: '#c9b988', px: 160 }); p.position.set(s * w / 2, 1.68, 0.03); piv.add(p); }
     const across = face === 'n' || face === 's', d = {
       x, y, z, face, w, piv, leaf, parts, locked, open, want: open, speed: 2.2, label, on, metal,
@@ -244,10 +247,10 @@ export class Level {
       },
     };
     d.use = this.use({
-      at: d.at, r: 0.5, dist: 1.7, label: () => (d.want ? `Close the ${d.label}` : `Open the ${d.label}`), when: () => d.locked !== 'never',
+      at: d.at, r: 0.5, dist: 1.7, label: () => (d.want > 0.5 ? `Close the ${d.label}` : `Open the ${d.label}`), when: () => d.locked !== 'never',
       act: () => {
         if (d.locked) { this.g.audio.play('door_locked', { at: d.at, vol: 0.7 }); this.g.player.noise(5); if (d.locked !== true) this.g.ui.note1(d.locked); d.on.locked?.(); return; }
-        d.set(d.want ? 0 : 1);
+        d.set(d.want > 0.5 ? 0 : 1);
         this.g.player.noise(this.g.player.crouch ? 2 : 5);
       },
     });
@@ -351,8 +354,8 @@ export class Level {
 
   // ── Paths ──────────────────────────────────────────────────────────────────
   nav(y = 0) {
-    const key = Math.round(y);
-    if (this.navs.has(key)) return this.navs.get(key);
+    y = this.floors.reduce((h, f) => (!f.ramp && Math.abs(f.y - y) < Math.abs(h - y) ? f.y : h), Infinity);      // the storey nearest to y
+    if (this.navs.has(y)) return this.navs.get(y);
     const C = 0.25, R = 0.27, fs = this.floors.filter(f => Math.abs(f.y - y) < 0.6 || (f.ramp && Math.min(f.y, f.y1) - 0.5 < y && Math.max(f.y, f.y1) + 0.5 > y));
     const x0 = Math.min(...fs.map(f => f.x0)), z0 = Math.min(...fs.map(f => f.z0)), W = Math.ceil((Math.max(...fs.map(f => f.x1)) - x0) / C), H = Math.ceil((Math.max(...fs.map(f => f.z1)) - z0) / C), free = new Uint8Array(W * H);
     for (const f of fs) for (let j = Math.max(0, Math.floor((f.z0 - z0) / C)); j < Math.min(H, (f.z1 - z0) / C); j++) for (let i = Math.max(0, Math.floor((f.x0 - x0) / C)); i < Math.min(W, (f.x1 - x0) / C); i++) free[j * W + i] = 1;
@@ -361,7 +364,7 @@ export class Level {
       for (let j = Math.max(0, Math.floor((s.z0 - R - z0) / C + 0.5)); j < Math.min(H, (s.z1 + R - z0) / C - 0.5); j++) for (let i = Math.max(0, Math.floor((s.x0 - R - x0) / C + 0.5)); i < Math.min(W, (s.x1 + R - x0) / C - 0.5); i++) free[j * W + i] = 0;
     }
     const n = { C, x0, z0, W, H, free, y };
-    this.navs.set(key, n);
+    this.navs.set(y, n);
     return n;
   }
 
@@ -409,7 +412,7 @@ export class Level {
     this.rooms.forEach(r => { this.into = r.into; this.buildRoom(r); });
     for (const { m, into, list } of this.geo.values()) {
       const o = new THREE.Mesh(list.length > 1 ? mergeGeometries(list) : list[0], m);
-      o.castShadow = !m.transparent; o.receiveShadow = true;
+      o.castShadow = !m.transparent && !list.every(q => q.noShade); o.receiveShadow = true;
       o.matrixAutoUpdate = false;
       into.add(o);
     }

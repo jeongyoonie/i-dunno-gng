@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import { YAW } from '../engine/world.js';
 
 // Nightjar House, ninth floor. x east, z south. Flat 94's front door is at (0.6, 0) and looks north down the whole corridor.
@@ -6,6 +7,7 @@ export const DOOR94 = { x: 0.6, z: -0.08 };
 /** Any clock in the building. They all say the same. */
 export function clock(L, x, y, z, face, h = 3, m = 17) {
   const a = Math.PI * 2;
+  L.decal('clock_face', x + Math.sin(YAW[face]) * 0.015, y, z + Math.cos(YAW[face]) * 0.015, face);
   return L.prop('clock', x, z, { y, face, solid: false, pose: ({ hour, minute }) => { if (hour) hour.rotation.z = -a * (h % 12 + m / 60) / 12; if (minute) minute.rotation.z = -a * m / 60; } });
 }
 
@@ -13,6 +15,50 @@ export function clock(L, x, y, z, face, h = 3, m = 17) {
 export function strip(L, x, y, z, { along = 'z', kind = 'tube', i = 5.5, d = 8.5, color = 0xd6f0d8, on = true, buzz = true } = {}) {
   const p = L.prop('strip_light', x, z, { y, yaw: along === 'z' ? Math.PI / 2 : 0, solid: false });
   return L.light({ x, y: y - 0.16, z, color, i, d, kind, on, mesh: p.parts.tube, buzz });
+}
+
+/**
+ * A phone that rings until you pick it up, and then it is Leah. tel: a live landline prop. say: her line. cp: the checkpoint you get for answering.
+ * after: the scene that follows. Returns {state: quiet | ringing | talking | over, ring(), talk()}.
+ */
+export function landline(L, tel, { say, cp, after }) {
+  const { g } = L, { audio: a, player: p } = g, at = tel.box.getCenter(new THREE.Vector3()), t = { state: 'quiet' }, ear = { bus: 'head', pan: 0.5 };
+  t.ring = () => { t.state = 'ringing'; t.bell = a.play('ring_land', { at, loop: true, vol: 1, ref: 2.6 }); g.hear('a telephone'); };
+  t.talk = function* (again) {
+    t.state = 'talking';
+    t.bell?.stop(0.02);
+    p.frozen = true; tel.parts.handset.visible = false;
+    a.play('pickup', { ...ear, vol: 0.5 });
+    const line = a.play('line_noise', { ...ear, loop: true, vol: 0.07 });
+    g.checkpoint(cp, again);
+    yield 1;
+    yield g.say(say, ear);
+    g.flags.leah = true;
+    yield 0.3;
+    line.stop(0.02);
+    a.play('line_click', { ...ear, vol: 0.5 });
+    const tone = a.play('dial_tone', { ...ear, loop: true, vol: 0.12 });
+    yield 1.5;
+    tone.stop(0.02);
+    a.play('hangup', { at, vol: 0.6 });
+    p.frozen = false; tel.parts.handset.visible = true;
+    t.state = 'over';
+    yield* after();
+  };
+  L.use({ at, r: 0.2, label: 'Answer the phone', when: () => t.state === 'ringing', act: () => t.talk() });
+  return t;
+}
+
+/** A wardrobe facing west with room in it for one. .swing(secs): its doors open and shut. .hide: as from L.hide. */
+export function wardrobe(L, x, z, y = 0) {
+  const { g } = L, w = L.prop('wardrobe', x, z, { y, face: 'w', live: true }), doors = ['door_l', 'door_r'].map(k => w.parts[k]);
+  const set = k => doors.forEach((d, i) => { if (d) d.rotation.y = (i ? 1 : -1) * k * 1.7; });
+  w.swing = secs => g.run(function* () { for (const t0 = g.time; g.time < t0 + secs;) { set(Math.min(1, Math.sin((g.time - t0) / secs * Math.PI) * 1.6)); yield; } set(0); }, L);
+  w.hide = L.hide({
+    at: [x - 0.33, y + 1.1, z + 0.25], eye: [x - 0.04, y + 1.42, z + 0.3], yaw: Math.PI / 2, range: 0.5, label: 'Hide in the wardrobe', sound: 'wardrobe_open', soundOut: 'wardrobe_open', out: [x - 0.78, z],
+    enter: () => { w.swing(0.9); }, leave: () => { w.swing(1); },
+  });
+  return w;
 }
 
 /** The ninth-floor corridor, 1.9 m wide and 22 long. Returns its lights (nearest 94 first) and doors. */
@@ -81,20 +127,13 @@ export function flat94(L, { swing = -1 } = {}) {
   L.decal('mould', 1.364, 1.9, 0.5, 'e');
 
   // bedroom
-  f.wardrobe = L.prop('wardrobe', 4.88, 3.7, { face: 'w', live: true });
+  const w = wardrobe(L, 4.88, 3.7);
+  f.hide = w.hide; f.swingWardrobe = w.swing;
   L.prop('bed', 2.4, 5.44, { face: 'e' }); L.prop('bedside', 1.6, 4.66, { face: 'e' }); L.prop('chest_drawers', 2.7, 2.52, { face: 's' }); L.prop('curtains', 4.05, 6, { y: 0.12, face: 'n', solid: false });
   L.prop('laundry_basket', 1.75, 2.6); L.prop('picture', 2.7, 2.26, { y: 1.5, face: 's', solid: false });
   clock(L, 5.2, 1.95, 5.3, 'w');
   L.decal('stain_drip_2', 3.6, 1.7, 5.995, 'n');
 
-  const doors = ['door_l', 'door_r'].map(k => f.wardrobe.parts[k]);
-  /** 0 shut … 1 wide open. */
-  f.wardrobeDoors = k => doors.forEach((d, i) => { if (d) d.rotation.y = (i ? 1 : -1) * k * 1.7; });
-  f.swingWardrobe = secs => g.run(function* () { for (const t0 = g.time; g.time < t0 + secs;) { f.wardrobeDoors(Math.min(1, Math.sin((g.time - t0) / secs * Math.PI) * 1.6)); yield; } f.wardrobeDoors(0); }, L);
-  f.hide = L.hide({
-    at: [4.55, 1.1, 3.95], eye: [4.84, 1.42, 4.0], yaw: Math.PI / 2, range: 0.5, label: 'Hide in the wardrobe', sound: 'wardrobe_open', soundOut: 'wardrobe_open', out: [4.1, 3.7],
-    enter: () => { f.swingWardrobe(0.9); }, leave: () => { f.swingWardrobe(1); },
-  });
   for (const [key, at, label] of [['calendar', [-3.15, 1.5, 5.5], 'Look at the calendar'], ['catphoto', [-0.5, 1.35, 5.95], 'Look at the photograph'], ['post', [0.35, 0.1, 0.4], 'Look at the post']]) L.use({ at, r: 0.17, label, dist: 1.6, act: () => { g.ui.read(key); } });
   return f;
 }
