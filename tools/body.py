@@ -1240,7 +1240,7 @@ def export(name, parts, mats, rig=None, clips={}, quality=(86, 90, 82)):
     """-> assets/char/<name>.glb, written by hand: smaller than Blender's, and no surprises in the axes.
     parts  {mesh name: Geo}, with 'uv', with 'w' (n, bones) if there is a rig, and 'm_x' for every morph x. Geo.mat indexes mats.
     mats   [(name, images)]: Paint.images(), or the same dict again for a second material on the same sheet.
-    clips  {name: clip(...)}. Every bone is a node with no rest rotation; a walking clip carries extras.speed."""
+    clips  {name: clip(...)}. Every bone is a node with no rest rotation; a walking clip carries extras.speed. clip.size = {bone: scale} for all of it."""
     import io, struct
     from PIL import Image
     from scipy.spatial.transform import Rotation
@@ -1341,6 +1341,8 @@ def export(name, parts, mats, rig=None, clips={}, quality=(86, 90, 82)):
         for b in range(len(rig.names)):
             if np.abs(Q[:, b, :3]).max() > 1e-4:
                 track(b, 'rotation', Q[:, b], 'VEC4', '<i2')
+        for b, k in getattr(c, 'size', {}).items():
+            track(rig.i(b), 'scale', np.full((len(T), 3), k), 'VEC3')
         if c.w:
             track(face[0], 'weights', W, 'SCALAR')
         J['animations'].append(an)

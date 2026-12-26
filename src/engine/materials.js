@@ -85,7 +85,7 @@ export function reflective(m) {
       .replace('#include <project_vertex>', '#include <project_vertex>\nvWP=(modelMatrix*vec4(transformed,1.)).xyz;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;uniform vec3 flPos,flDir;uniform float flCos,flOn;')
       .replace('#include <emissivemap_fragment>', `vec3 rd=vWP-flPos;float rl=length(rd);
-        totalEmissiveRadiance+=vec3(.82,.88,.95)*smoothstep(flCos-.06,flCos+.1,dot(rd/rl,flDir))*step(.05,flOn)*3.4/(1.+rl*rl*.012)*(.55+.45*abs(dot(normalize(vNormal),normalize(vViewPosition))));`);
+        totalEmissiveRadiance+=vec3(.82,.88,.95)*smoothstep(flCos-.06,flCos+.1,dot(rd/rl,flDir))*step(.05,flOn)*(.15+.85*flOn)*3.4/(1.+rl*rl*.012)*(.55+.45*abs(dot(normalize(vNormal),normalize(vViewPosition))));`);
   };
   return m;
 }

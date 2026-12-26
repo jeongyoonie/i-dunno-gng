@@ -8,7 +8,7 @@ from characters import *
 
 # ── Hands, bare: any adult's ─────────────────────────────────────────────────
 
-LIVING = 'a07d69', ('86604f', '9c5949', '8d7360', '76656a', '6b4a3b')
+LIVING = 'a07d69', ('86604f', '935c4c', '8d7360', '76656a', '6b4a3b')
 
 
 def plain_hand(p, s, up=.05, fine=1):
@@ -203,7 +203,7 @@ def hammer_hand(r, g, cloth, tool):
     return h, c, rigid(tool, B, m - B @ [-.095, 0, .0145])
 
 
-FISTS = {0: ((-.110, .335, -.128), (.16, .97, -.10), (.12, -.20, -.97), (-.30, .02, -.42)), 1: ((-.170, .300, -.105), (.02, .98, .10), (.05, .05, -1.), (-.42, .02, -.36))}
+FISTS = {0: ((-.110, .335, -.128), (.16, .97, -.10), (.12, -.20, -.97), (-.30, .02, -.42)), 1: ((-.178, .300, -.012), (.02, .98, .10), (.05, .05, -1.), (-.44, .02, -.40))}
 
 
 def cord_hands(r, left, right, cloth, pull):
@@ -228,12 +228,15 @@ def coil(path, turns, rad, wire=.0021, seg=7, sides=3):
     return g
 
 
-def cord_path(ends, sag):
-    """Out of one fist, across, into the other; and the two ends that hang below."""
-    (a, u), (b, w) = ends; t = np.linspace(0, 1, 40)[:, None]
-    A, Z = a + u * .045, b + w * .045
-    mid = A * (1 - t) + Z * t + np.array([0, 0, -1.]) * sag * 4 * t * (1 - t)
-    return mid
+def cord_paths(ends, pull):
+    """Out of either fist. Slack, the two lie along each other in the middle; pulled, they have crossed at the nape, and each goes round the neck."""
+    (a, u), (b, w) = ends; t = np.linspace(0, .62, 40)[:, None]; A, Z = a + u * .045, b + w * .045; out = []
+    for P, Q, m in ((A, Z, 1), (Z, A, -1)):
+        if pull:
+            k = t / .62; far = np.array([m * .047, .335, .030 + m * .006]); p = P * (1 - k) + far * k + [0, 0, -.010] * np.sin(k * np.pi); out.append(np.r_[p, [far + [m * .007, .02, .002], far + [m * .008, .05, .004]]])
+        else:
+            p = P * (1 - t) + Q * t - np.array([0, 0, .16]) * t * (1 - t); out.append(np.r_[p, p[-1:] * [1, 1, 1] + [m * .001, 0, 0], p[-1:] + [m * .002, 0, 0]])
+    return out
 
 
 def hands():
@@ -274,9 +277,10 @@ def hands_model():
     im = hands_paint(P, S).images()
     q = get(0); a, b = views(q)
     tight = [cord_hands(r, q['hand_l'], q['hand_r'], q['sleeve'], k) for k in (0, 1)]
-    for (o, e), sag, rad in zip(tight, (.04, .001), (.0072, .0045)):
-        c = coil(cord_path(e, sag), 24, rad); c.uv = {'tile': np.repeat(sq[None], len(c.f), 0)}
-        o.append(onto(c, q['cord']))
+    for pull, (o, e) in enumerate(tight):
+        for path in cord_paths(e, pull):
+            c = coil(path, 15, (.0072, .0045)[pull]); c.uv = {'tile': np.repeat(sq[None], len(c.f), 0)}
+            o.append(onto(c, q['cord']))
     plain = lambda g, m=0: Geo(g.v, g.f, {k: x for k, x in g.pt.items() if k == 'm_pull'}, {'uv': g.uv['uv']}, np.full(len(g.f), m))
     for g, h in zip(tight[0][0], tight[1][0]):
         g.pt['m_pull'] = h.v - g.v
@@ -316,7 +320,7 @@ STEEL_IS = 1
 def flesh(t, b, s, k=1.):
     """What makes a hand somebody's: red over the joints, nails, a little dirt."""
     m, q = b['mask'], b['P']; j = b['joint'][:, 0]
-    t.mix('8f4a3c', j * .55 * k); t.mix('b48f80', smooth(m[:, 3], .3, .7) * .75, .30)
+    t.mix('8a4d40', j * .42 * k); t.mix('b48f80', smooth(m[:, 3], .3, .7) * .75, .30)
     t.mix('4b3a30', np.exp(-((m[:, 3] - .35) / .14) ** 2) * .55)
     t.h += noise(q, .0045, 86, 2) * .00012
 
@@ -358,7 +362,8 @@ def wear(p, keep, ease=.012, over=(), fine=1, pin=None, frames=40, grow=.05, gat
     """A garment: the body's own pattern where keep(g) > 0, eased out, and hung on what is underneath."""
     t = p.geo('helper-tights').subdivide(fine)
     t.pt['n0'] = t.normals()
-    g = biggest(cut(t, keep(t)))
+    g = biggest(cut(t, keep(t))); b = g.pt['b']
+    g.v[:, :2] = g.smooth(.6, 60, smooth(b[:, 1], .0, .03) * smooth(np.abs(b[:, 0]), .080, .045) * smooth(b[:, 2], -.08, -.03) * smooth(b[:, 2], .20, .13))[:, :2]         # cloth goes straight across a seat
     e = ease(g) if callable(ease) else ease
     g.v = g.v + g.pt['n0'] * (e * np.ones(len(g.v)))[:, None]
     if frames:
@@ -833,12 +838,12 @@ def dens(lo):
     b = lo.pt['b'][lo.f].mean(1); return np.select([b[:, 2] > .60, (np.abs(b[:, 0]) > .40) & (b[:, 2] < .3)], [2.4, 1.4], .8)
 
 
-def words(o, text, x, z, w, h):
-    """0-1: text on the back, centred on x, z, h tall, in base coordinates."""
+def words(o, text, x, z, w, h, back=1):
+    """0-1: text on the back (or -1, the chest), centred on x, z, h tall, in base coordinates."""
     from PIL import Image, ImageDraw, ImageFont
     f = ImageFont.load_default(120); l, u, r, d = f.getbbox(text); im = Image.new('L', (r - l + 8, d - u + 8)); ImageDraw.Draw(im).text((4 - l, 4 - u), text, 255, f)
-    a = np.asarray(im) / 255.; i = ((.5 - (o[:, 2] - z) / h) * a.shape[0]).astype(int); j = ((.5 - (o[:, 0] - x) / w) * a.shape[1]).astype(int)
-    ok = (i >= 0) & (i < a.shape[0]) & (j >= 0) & (j < a.shape[1]) & (o[:, 1] > .02)
+    a = np.asarray(im) / 255.; i = ((.5 - (o[:, 2] - z) / h) * a.shape[0]).astype(int); j = ((.5 - back * (o[:, 0] - x) / w) * a.shape[1]).astype(int)
+    ok = (i >= 0) & (i < a.shape[0]) & (j >= 0) & (j < a.shape[1]) & (o[:, 1] * back > .02)
     return np.where(ok, a[np.clip(i, 0, a.shape[0] - 1), np.clip(j, 0, a.shape[1] - 1)], 0)
 
 
@@ -861,7 +866,7 @@ def you_model():
     v = cached('you_top', lambda: shirt(p, .455, -.004, lambda g: .017 + .010 * smooth(g.pt['b'][:, 2], .2, .0), over=u, grow=.055, bend=4))
     P['legs'], P['top'] = (t.decimate(1100), t, .7, charts), (v.decimate(1500), v, .8, charts)
     h = hood(p, v); P['hood'] = h.decimate(420), h, .8, ring_uv
-    c = shell(p, lambda b: scalp(b, .772, .650), lambda g: .020 + .012 * noise(g.v, .035, 8, 2)); P['hair'] = c.decimate(480), c, 1.1, ring_uv
+    c = shell(p, lambda b: scalp(b, .765, .650), lambda g: .015 + .010 * noise(g.v, .035, 8, 2)); P['hair'] = c.decimate(480), c, 1.1, ring_uv
     for s in 'lr':
         q = shoe(p, s, .07); P['shoe_' + s] = q.decimate(170), q, .9, ring_uv
     B, at, (R, o), _ = phone_grip(r); a, b = slab(1); back = lambda g: Geo((g.v @ B.T + at - o) @ R, g.f)
@@ -871,7 +876,7 @@ def you_model():
     def paint(part, t, b, q, o):
         if part == 'skin':
             skin(t, b, *LIVING); face_paint(t, b, q, o); t.mix('b48f80', smooth(b['mask'][:, 3], .3, .7) * .6, .35)
-            t.mix('241d18', scalp(o, .772, .650) * .9, .6)
+            t.mix('241d18', scalp(o, .765, .650) * .9, .8)
         elif part == 'eyes':
             eye_paint(t, o)
         elif part in ('top', 'hood'):
@@ -883,7 +888,7 @@ def you_model():
             t.mix('2a3342', 1, .85); t.mix('55606e', np.exp(-((np.abs(o[:, 0]) - .125) / .035) ** 2) * (o[:, 1] < -.02) * smooth(o[:, 2], -.62, -.2) * .55); t.mix('1a2029', smooth(noise(q, .06, 113), .0, .9) * .5)
             e = np.exp(-(b['n0'][:, 1] / .09) ** 2); t.mix('171b22', e * .5); cloth_grain(t, q); t.mix('23211f', smooth(q[:, 2] + .03 * noise(q, .05, 114), .14, .04) * .7)
         elif part == 'hair':
-            n = noise(q, .012, 115, 3, stretch=(1, .5, .5)); t.mix('2c231c', 1, .5); t.mix('120e0b', smooth(-n, -.1, .6) * .8); t.h += n * .003
+            n = noise(q, .010, 115, 3, stretch=(1, .5, .5)); t.mix('2c231c', 1, .85); t.mix('120e0b', smooth(-n, -.1, .6) * .8, .8); t.h += n * .002
         elif part == 'phone':
             m = b['mat'] > 0; t.mix('0c0d0f', 1, .3); t.glow = np.where(m[:, None], hexa('8fb0c4') * (.55 + .45 * (np.abs(noise(q, .02, 116, 1)) > .15))[:, None], 0.)
         else:
@@ -915,15 +920,20 @@ def you():
 UNITS = dict(
     para=dict(body=(1., .72, .5, .64, .50), face={'head-fat-incr': .35, 'browInnerUp': .55, 'mouth-angles-up': .25, '*-eye-bag-incr': .9, 'eye-left-closure': .18, 'eye-right-closure': .18, 'mouth-laugh-lines-in': .5, 'nose-scale-horiz-incr': .3, 'neck-double-incr': .3}),
     pc=dict(body=(.48, .60, .48, .5, .54), face={'head-fat-incr': .15, 'browInnerUp': .45, 'mouth-angles-up': .15, '*-eye-bag-incr': .7, 'eye-left-closure': .12, 'eye-right-closure': .12, 'mouth-laugh-lines-in': .35, 'nose-hump-incr': .2}))
-BANDS = (.300, .345), (.120, .165), (.056, .096)                   # tape on the vest: two hoops and a pair of braces, on the neutral body
+BANDS = (.300, .345), (.120, .165), (.076, .114)                   # tape on the vest: two hoops and a pair of braces, on the neutral body
 
 
-def waistcoat(p, over, ease, hem, front=.44, w=.098, **kw):
+def waistcoat(p, over, ease, hem, neck, **kw):
     """Anything without sleeves that goes on top."""
     def keep(g):
         b = g.pt['b']; x = np.abs(b[:, 0])
-        return np.minimum.reduce([neckline(g, w, front, .105), .150 - x + .55 * np.maximum(.40 - b[:, 2], 0), b[:, 2] - hem, .3 - arm_of(g)[0]])
+        return np.minimum.reduce([neck(g), .150 - x + .55 * np.maximum(.40 - b[:, 2], 0), b[:, 2] - hem, .3 - arm_of(g)[0]])
     return wear(p, keep, ease, over=over, pin=lambda g: (g.pt['b'][:, 2] > .535) * 1., **{**dict(frames=30, grow=.02, stiff=40, bend=12), **kw})
+
+
+def vee(g):
+    """> 0 outside a neck that is open to the breastbone in front."""
+    b = g.pt['b']; return np.where(b[:, 1] < -.02, np.abs(b[:, 0]) - .47 * (b[:, 2] - .415), neckline(g, .068, .56, .072))
 
 
 def taped(lo):
@@ -937,13 +947,13 @@ def taped(lo):
 
 
 def torch(p):
-    """In the right fist, light out past the thumb. Its two extra bones say where the lens is and what it looks at."""
+    """In the right fist, light out past the thumb. It hangs on a bone of its own at the lens, so that it can be taken away; the next one says where it points."""
     r = p.rig; m, u = handle(r, 'r', curl(r, 'r', (.8,) * 4, .5), (np.eye(3), 0))
     g = lathe([(.0125, -.075), (.0145, -.072), (.0145, .055), (.0155, .060), (.0205, .078), (.0215, .098), (.0195, .099)], 12, u, m)
     c = lathe([(.0001, .0955), (.0193, .0956)], 12, u, m); e = cap(Geo(g.v, g.f)); n = len(e.f)
     q = join(e, Geo(c.v, c.f)); q.mat = np.r_[np.zeros(n), np.ones(len(c.f))].astype(int)
     r.add('torch', 'hand_r', m + u * .10, m + u * 1.1); r.add('beam', 'torch', m + u * 1.1, m + u * 1.2)
-    return on_bone(q, r, 'hand_r')
+    return on_bone(q, r, 'torch')
 
 
 def cap_hat(p):
@@ -962,9 +972,9 @@ def cap_hat(p):
 
 
 def unit_model(k):
-    p = person(macro(*UNITS[k]['body']), UNITS[k]['face']); r, P = p.rig, {}; body = p.geo('body').decimate(8000); fit = lambda n, fn: cached(f'unit_{k}_{n}', fn)
+    p = person(macro(*UNITS[k]['body']), UNITS[k]['face'], morphs=dict(gasp={'jawOpen': .34, 'eyeWideLeft': .9, 'eyeWideRight': .9, 'browInnerUp': .5, 'mouthLowerDownLeft': .3, 'mouthLowerDownRight': .3})); r, P = p.rig, {}; body = p.geo('body').decimate(8000); fit = lambda n, fn: cached(f'unit_{k}_{n}', fn)
     t = fit('legs', lambda: trousers(p, (.008, .022), hem=-.775)); v = fit('top', lambda: shirt(p, .455, .02, .013, over=[body], neck=(.070, .560, .088)))
-    vest = fit('vest', lambda: waistcoat(p, [body, t, v], *((lambda g: .024 + .012 * smooth(g.pt['b'][:, 2], .3, .1), .012) if k == 'para' else (.032, .100, .47, .092)), **(dict() if k == 'para' else dict(grow=.0, stiff=80, bend=90))))
+    vest = fit('vest', lambda: waistcoat(p, [body, t, v], *((lambda g: .024 + .012 * smooth(g.pt['b'][:, 2], .3, .1), .012, vee) if k == 'para' else (.032, .100, lambda g: np.where(g.pt['b'][:, 1] < -.02, neckline(g, .092, .47, .105), neckline(g, .092, .47, .080)))), **(dict() if k == 'para' else dict(grow=.0, stiff=80, bend=90))))
     P['legs'], P['top'] = (t.decimate(900), t, .7, charts), (v.decimate(950), v, .75, charts)
     P['vest'] = (taped(vest.decimate(620)) if k == 'para' else vest.decimate(520)), vest, 1., charts
     for s in 'lr':
@@ -991,7 +1001,7 @@ def unit_model(k):
 def pipe_collar(p, v):
     """A shirt collar, open at the front."""
     n = p.rig.head[p.rig.i('neck_01')]; f = np.radians(np.linspace(-152, 152, 19)); k = smooth(np.abs(f), 2.65, .9); rows = []
-    for d, z in ((.060, .000), (.056, .034), (.063, .038), (.080, .006)):
+    for d, z in ((.074, -.014), (.057, .034), (.063, .038), (.083, .002)):
         rows.append(np.c_[np.sin(f) * (d + .004), n[1] + np.cos(f) * (d + .010) - .004, n[2] + .006 + z + .026 * k - .030 * (1 - k)])
     m = len(f); g = Geo(np.concatenate(rows), [[i * m + j, i * m + j + 1, (i + 1) * m + j + 1, (i + 1) * m + j] for i in range(3) for j in range(m - 1)]).subdivide(1)
     g.pt = {'w': carry(v.v, v.pt['w'], g.v)}
@@ -999,10 +1009,10 @@ def pipe_collar(p, v):
 
 
 def unit_paint(k, part, t, b, q, o):
-    para = k == 'para'; cloth = '2c4437' if para else '15171c'; dark = '1c2d25' if para else '0b0c0f'; front = o[:, 1] < -.03 if o is not None else None
+    para = k == 'para'; cloth = '2c4437' if para else '1d2334'; dark = '1c2d25' if para else '10131d'; front = o[:, 1] < -.03 if o is not None else None
     if part == 'skin':
         skin(t, b, *LIVING); face_paint(t, b, q, o, beard=.8 if para else 0., brow='51463c' if para else '33261d', tired=.75)
-        t.mix('6b655d' if para else '2b211b', scalp(o, .79 if para else .80, .655) * .85 * smooth(noise(q, .008, 118, 2), -1., .2), .6)
+        hair = scalp(o, .79 if para else .80, .655) if para else np.maximum(scalp(o, .80, .655), smooth(o[:, 1], -.088, -.070) * smooth(o[:, 2], .712, .735) * (1 - b['mask'][:, 2])); t.mix('6b655d' if para else '2b211b', hair * .9 * smooth(noise(q, .008, 118, 2), -1., .2), .6)
         if para:                                                   # blue is help
             t.mix('2a5a9c', smooth(np.abs(o[:, 0]), .418, .424) * (o[:, 2] < .32), .38)
         else:
@@ -1021,8 +1031,8 @@ def unit_paint(k, part, t, b, q, o):
             t.mix('8b8d8a', m, .40); t.h += m * .0008; t.mix('33351a', np.exp(-(o[:, 0] / .0035) ** 2) * front * .9)
             w = words(o, 'AMBULANCE', 0, .235, .230, .052); t.mix('1f3a2c', (np.abs(z - .235) < .040) * (x < .128) * (o[:, 1] > .02), .6); t.mix('c9cbc4', w, .5)
         else:
-            t.mix('101216', 1, .80); t.mix('1f2228', smooth(noise(q, .07, 123), .0, .9) * .6); cloth_grain(t, q, .0005, .02); e = np.exp(-((z - .30) / .003) ** 2) + np.exp(-((z - .205) / .003) ** 2) + np.exp(-(o[:, 0] / .003) ** 2) * front; t.mix('050608', np.clip(e, 0, 1) * .9); t.h -= np.clip(e, 0, 1) * .0015
-            w = words(o, 'POLICE', 0, .375, .200, .058); t.mix('c3c8cb', w, .5)
+            t.mix('25282d', 1, .80); t.mix('33373d', smooth(noise(q, .07, 123), .0, .9) * .6); cloth_grain(t, q, .0005, .02); e = np.exp(-((z - .30) / .003) ** 2) + np.exp(-((z - .205) / .003) ** 2) + np.exp(-(o[:, 0] / .003) ** 2) * front; t.mix('050608', np.clip(e, 0, 1) * .9); t.h -= np.clip(e, 0, 1) * .0015
+            w = np.maximum(words(o, 'POLICE', 0, .375, .200, .058), words(o, 'POLICE', -.066, .432, .076, .021, -1)); t.mix('c3c8cb', w, .5)
     elif part == 'cap':
         m = np.round(b['mat']); a = b['round'][:, 0] * .10; h = b['h'][:, 0]; t.mix('0f1217', 1, .85); cloth_grain(t, q, .0003); t.mix('07080a', m == 2, .18)
         c = (np.floor(a / .011) + np.floor((h + .001) / .0125)) % 2; t.mix(np.where(c[:, None] > 0, hexa('b9bfc4'), hexa('23427c')), (m == 0) * (h > .0) * (h < .0375), .6)
@@ -1030,13 +1040,19 @@ def unit_paint(k, part, t, b, q, o):
     elif part == 'torch':
         m = b['mat'] > 0; t.mix('17181a', 1, .38); t.mix('4a4c4f', smooth(noise(q, .012, 124), .3, .9) * .5); t.mix('efe9d8', m, .1)
     elif part == 'hair':
-        n = noise(q, .010, 125, 3, stretch=(1, .5, .5)); t.mix('6f6a63' if para else '2a201a', 1, .55); t.mix('2b2826' if para else '110d0b', smooth(-n, -.1, .7) * .8); t.h += n * .002
+        n = noise(q, .0035, 125, 2, stretch=(1, 1, .4)); m = noise(q, .05, 128, 2); t.mix('6c6861' if para else '2a201a', 1, .8); t.mix('97938b' if para else '3a2e25', smooth(n, .0, .8) * .55, .8); t.mix('2b2724' if para else '110d0b', smooth(-n, .1, .8) * .6 + smooth(m, .2, .9) * .25, .8); t.h += n * .0009
     else:
         t.mix('111214', 1, .5); t.mix('2b2c2f', smooth(noise(q, .03, 126), .1, .9) * .5)
         if part == 'steth':
             t.mix('8b8d90', q[:, 2] < q[:, 2].min() + .035, .25)
         if 'shoe' in part:
             t.mix('2f2820', smooth(noise(q, .05, 127) - 4 * (q[:, 2] - .04), -.1, .8) * .6, .8)
+
+
+def _pull(r, secs, keys, at):
+    """The hips of somebody held by the neck: what keeps it where the cord is, a hand's breadth behind where it was."""
+    c = clip(r, secs, keys); y = c.P[:, r.i('neck_01'), 1] - at[1]
+    return lambda t: np.array([0, .045 * smooth(t, .05, .2) * (1 - .6 * smooth(t, 5, 8)) - y[min(round(t * FPS), len(y) - 1)] * smooth(t, .0, .2), 0])
 
 
 def unit_clips(p):
@@ -1064,27 +1080,34 @@ def unit_clips(p):
     up = dict(reach_r=(side[0] + .03, side[1] - .14, side[2] + .22, 1), palm_r=aim((.04, -1, .0)))
     out['startle'] = clip(r, 1.2, {0: W, .07: dict(face=(-2, 0, 0, 1)), .17: dict(**up, face=(-9, -5, 0, 1), chest=(-7, 0, 5), hips=(0, .05, -.055), clav_l=(0, -15, 0), clav_r=(0, 15, 0), arm_l=(-42, 14, 0), elbow_l=(78,), hand_l=(-30, 0, 0), fist_l=(-.15,), foot_l=(-.02, -.04, 0, 0, 6), foot_r=(.03, .11, .03, 10, -12)),
                                    .26: dict(foot_r=(.03, .17, 0, 0, -14)), .45: dict(face=(-7, -5, 0, 1), chest=(-6, 0, 5), arm_l=(-42, 14, 0), elbow_l=(78,)), 1.2: dict(**up, face=(3, -8, 0, 1), chest=(6, 0, 3), hips=(0, .03, -.03), clav_l=(0, -4, 0), clav_r=(0, 4, 0), arm_l=(-16, 11, 0), elbow_l=(40,), hand_l=(0, 0, 10), fist_l=(.1,), foot_r=(.03, .17, 0, 0, -14))})
-    # from behind. It takes six seconds, and he has the torch in his hand all the time
-    kn = .50 * (r.head[r.i('thigh_l')][2] / .93) - H; F0, F1 = feet['foot_l'], feet['foot_r']
-    c = {0: W, .13: dict(face=(-30, 5, 4, 1), chest=(-15, 0, 4), pelvis=(-6, 0, 0), hips=(0, .05, -.03), clav_l=(0, -14, 0), clav_r=(0, 14, 0), foot_l=F0, foot_r=F1), .5: dict(face=(-24, -9, -7, 1), chest=(-21, -3, -5), hips=(.01, .07, -.06), foot_l=F0),
-         .85: dict(foot_l=(-.02, -.20, .09, -10, 10)), 1.1: dict(face=(-34, 11, 9, 1), chest=(-25, 6, 6), pelvis=(-9, 2, 4), hips=(-.02, .04, -.05), foot_l=(-.02, -.34, 0, -16, 12), foot_r=F1), 1.6: dict(foot_l=(-.02, -.22, .03, 0, 10), foot_r=F1), 1.9: dict(face=(-26, -12, -9, 1), chest=(-21, -7, -6), hips=(.025, .06, -.08), foot_l=(-.02, -.06, 0, 0, 6), foot_r=(.02, -.04, .08, -6, -12)),
-         2.15: dict(foot_r=(.03, -.26, 0, -14, -14)), 2.7: dict(face=(-35, 8, 6, 1), chest=(-26, 5, 5), hips=(-.01, .02, -.12), foot_l=(-.02, -.06, 0, 0, 6), foot_r=(.02, -.08, .02, 0, -10)), 3.4: dict(face=(-28, -5, -4, 1), chest=(-24, -3, 0), pelvis=(-13, 0, 0), hips=(0, -.09, -.23), foot_l=(-.02, -.04, 0, 8, 6), foot_r=(.02, -.02, 0, 10, -10), knee_l=(3,), knee_r=(3,)),
-         4.1: dict(face=(-36, 7, 5, 1), chest=(-29, 2, 0), pelvis=(-16, 0, 0), hips=(0, -.27, kn), foot_l=(-.02, .0, 0, 52, 5), foot_r=(.02, .03, 0, 54, -7), knee_l=(9,), knee_r=(9,)), 4.9: dict(face=(-30, 9, 7, 1), chest=(-26, 3, 0), clav_l=(0, -8, 0), clav_r=(0, 8, 0)), 6: dict(face=(-46, 17, 12, 1), chest=(-30, 6, 2), pelvis=(-18, 0, 0), hips=(0, -.23, kn - .05), clav_l=(0, 4, 0), clav_r=(0, -4, 0), foot_l=(-.02, .0, 0, 56, 5), foot_r=(.02, .03, 0, 58, -7), knee_l=(12,), knee_r=(12,))}
-    grip = {0: 0, .10: 0, .30: 1, 4.7: 1, 5.5: 0, 6: 0}; claw = lambda n, a: lambda t: np.array([math.sin(t * n), math.sin(t * n * 1.31 + 1), math.sin(t * n * .83 + 2)]) * a * smooth(t, .2, .6) * smooth(t, 5., 3.6)
-    keys = {t: dict(c.get(t, {})) for t in sorted({*c, *grip})}
-    for t, g in grip.items():                                      # both hands at the cord; then they cannot find it
-        keys[t].update(reach_l=(0, 0, 0, g), palm_l=(-.55, .25, .80, -.25, .95, .1, g), arm_l=(-2, 8, 0) if t < .2 else (-8, 13, 0), elbow_l=(16,) if t < .2 else (24,), fist_l=(.28,) if t < .1 else (.42,) if g else (.2,), pole_l=(.8, -.35, -.5), pole_r=(.8, -.35, -.5))
-        keys[t].update(reach_r=(*side, 1) if t < .2 else (0, 0, 0, 1) if g else (0, 0, 0, 0), palm_r=aim((0, -1, -.16)) if t < .05 else aim((-.45, -.45, .77), (.35, .9, .25)) if g else aim((-.2, -.55, -.8), (1, 0, 0), 0), arm_r=(-6, 11, 0), elbow_r=(18,), fist_r=(.8,))
-    ride = lambda at, n: (lambda f, w: lambda t: np.r_[(f(t)[:3] + claw(n, .010)(t)) * smooth(t, .10, .30) * smooth(t, 5.5, 4.7), 0])(rides(r, 6, c, at, 'neck_01', 'spine_03'), None)
-    for t in (.30, 4.7):
-        keys[t]['reach_r'] = (0, 0, 0, 1)
-    out['choke'] = clip(r, 6, keys, reach_l=ride(nk + [.040, -.115, .030], 31), reach_r=ride(nk + [-.050, -.120, .015], 27), face=lambda t: np.array([math.sin(t * 43), math.sin(t * 37), 0, 0]) * 1.3 * smooth(t, .2, .6) * smooth(t, 5., 3.4), chest=lambda t: np.array([math.sin(t * 23), math.sin(t * 19), 0]) * .8 * smooth(t, .2, .6) * smooth(t, 4.8, 3.4))
-    # let go of, he comes down on his back, looking up at whoever it was
-    e = {n: v for t in sorted(c) for n, v in c[t].items()}; last = {**e, 'arm_l': (-8, 13, 0), 'elbow_l': (24,), 'arm_r': (-6, 11, 0), 'elbow_r': (18,), 'fist_l': (.2,), 'fist_r': (.8,), 'reach_l': (0, 0, 0, 0), 'reach_r': (0, 0, 0, 0), 'palm_r': aim((-.2, -.55, -.8), (1, 0, 0), 0), 'palm_l': (-.55, .25, .80, -.25, .95, .1, 0)}
-    fl = .118 - H; hl, hr = (sh[0] + .30, .52, .045), (-sh[0] - .24, .40, .045)
-    out['dead'] = clip(r, 2, {0: {**last, 'limp': (1,)}, .30: dict(face=(-58, 12, 10, 1), chest=(-52, 3, 0), pelvis=(-40, 0, 0), hips=(0, -.12, kn - .16), limp=(.5,), reach_l=(*hl, 0), reach_r=(*hr, 0)), .55: dict(face=(-70, 4, 6, 1), chest=(-86, 0, 0), pelvis=(-78, 0, 0), hips=(0, .04, fl + .02), limp=(0,), foot_l=(-.01, -.02, .02, 30, 10), foot_r=(.02, -.04, .02, 24, -14), knee_l=(20,), knee_r=(16,), reach_l=(hl[0], hl[1], .25, .8), reach_r=(hr[0], hr[1], .22, .8), palm_r=aim((-.5, -.8, -.2), (.2, 0, 1)), palm_l=(.85, .35, .1, 0, -.1, 1, 1)),
-                              .68: dict(face=(-88, 0, 4, 1), chest=(-93, 0, 0), pelvis=(-87, 0, 0), hips=(0, .06, fl), reach_l=(*hl, 1), reach_r=(*hr, 1)), .80: dict(face=(-80, 6, 10, 1), chest=(-90, 0, 0), hips=(0, .06, fl + .008)), 1.0: dict(face=(-86, 10, 18, 1), chest=(-92, 0, 0), hips=(0, .06, fl), foot_l=(.05, -.30, .02, -20, 24), foot_r=(-.02, -.34, .03, -30, -22), knee_l=(34,), knee_r=(20,)),
-                              1.35: dict(face=(-84, 16, 34, 1), foot_l=(.10, -.40, 0, -48, 40), foot_r=(-.06, -.62, 0, -62, -34), knee_l=(48,), knee_r=(16,), fist_l=(.32,), fist_r=(.55,), palm_r=aim((-.45, -.89, -.02), (.15, 0, 1))), 2: dict(face=(-84, 18, 40, 1))})
+    # from behind. It takes ten seconds. The torch is the first thing he drops
+    q = H / .95; kn = .455 * q - H; F0, F1 = feet['foot_l'], feet['foot_r']; low = dict(knee_l=(10,), knee_r=(10,)); S = 10
+    c = {0: W, .14: dict(face=(-27, 4, 4, 1), chest=(-13, 0, 4), pelvis=(-5, 0, 0), hips=(0, 0, -.03), clav_l=(0, -13, 0), clav_r=(0, 13, 0)), .5: dict(face=(-20, -9, -8, 1), foot_l=F0), .8: dict(foot_l=(-.02, -.17, .09, -8, 10)), 1.05: dict(chest=(-20, -4, -6), foot_l=(-.03, -.33, 0, -18, 12), hips=(.015, 0, -.05)),
+         1.1: dict(face=(-28, 11, 9, 1)), 1.6: dict(foot_l=(-.03, -.14, 0, 0, 10), foot_r=F1), 1.7: dict(chest=(-17, 6, 7), hips=(-.02, 0, -.05)), 1.9: dict(face=(-20, -12, -10, 1)), 2.0: dict(foot_r=(.03, -.06, .08, -4, -12)), 2.3: dict(foot_r=(.04, -.27, 0, -15, -14)), 2.7: dict(face=(-23, 10, -20, 1), chest=(-20, -6, -15), pelvis=(-6, -2, -7), hips=(.02, 0, -.07)),
+         2.9: dict(foot_r=(.04, -.10, 0, 0, -12)), 3.15: dict(foot_l=(-.03, -.14, 0, 0, 10)), 3.4: dict(foot_l=(-.02, -.22, .06, -6, 12), face=(-17, 13, -14, 1)), 3.7: dict(foot_l=(-.04, -.32, 0, -17, 14)), 3.9: dict(chest=(-19, 4, 5), hips=(-.015, 0, -.08)), 4.2: dict(face=(-27, -7, 8, 1)), 4.4: dict(foot_l=(-.03, -.11, 0, 0, 10), foot_r=(.04, -.10, 0, 0, -12)),
+         4.8: dict(foot_r=(.03, -.18, 0, -7, -12), pelvis=(-6, 0, 0), hips=(.01, 0, -.10)), 5.1: dict(face=(-21, 9, -5, 1), chest=(-18, -3, 0)), 5.4: dict(foot_r=(.03, -.10, 0, 6, -12)), 5.7: dict(foot_l=(-.02, -.04, 0, 10, 8), foot_r=(.03, .06, .04, 42, -12), hips=(.0, 0, -.19), knee_l=(2,), knee_r=(2,), clav_l=(0, -11, 0), clav_r=(0, 11, 0)), 6.2: dict(face=(-26, -5, 4, 1)),
+         6.4: dict(chest=(-20, 2, 0), hips=(-.02, 0, -.37), foot_r=(.02, .30, 0, 86, -8)), 6.8: dict(foot_l=(-.02, -.02, 0, 24, 8), hips=(-.01, 0, -.40)), 7.15: dict(foot_l=(-.02, .16, .05, 64, 6)), 7.5: dict(face=(-18, 8, 6, 1), foot_l=(-.02, .32, 0, 90, 6), hips=(0, 0, kn), pelvis=(-13, 0, 0), chest=(-22, 0, 0), **low),
+         8.4: dict(face=(-22, 12, 8, 1), hips=(0, 0, kn - .01), clav_l=(0, -4, 0), clav_r=(0, 6, 0)), 9.3: dict(face=(16, 14, 8, 1), chest=(-18, 3, 0), clav_l=(0, 4, 0), clav_r=(0, -2, 0)),
+         S: dict(face=(27, 17, 10, 1), chest=(-13, 5, 2), pelvis=(-15, 0, 0), hips=(0, 0, kn - .03), foot_l=(-.02, .33, 0, 91, 6), foot_r=(.02, .32, 0, 88, -8), clav_r=(0, -4, 0), **low)}
+    fit = _pull(r, S, c, nk); on = lambda t: smooth(t, .10, .30); fight = lambda t: smooth(t, .15, .5) * smooth(t, 7.6, 4.8); jerk = lambda t, n, a: np.array([math.sin(t * n), math.sin(t * n * 1.31 + 1), math.sin(t * n * .83 + 2)]) * a * fight(t)
+    ride = lambda at: rides(r, S, c, at, 'neck_01', 'spine_03', hips=fit); tl, tr, back = ride(nk + [.040, -.115, .030]), ride(nk + [-.050, -.120, .015]), ride(nk + [-.125, .165, .300])
+    claw = lambda t: smooth(t, 2.25, 2.65) * smooth(t, 3.95, 3.45)                                # one hand lets go of the cord and looks for your face
+    grip = dict(fist_l=(.42,), fist_r=(.42,), palm_l=(-.55, .25, .80, -.25, .95, .1, 1), palm_r=(.45, .25, .80, .25, .95, .1, 1), pole_l=(.8, -.35, -.5), pole_r=(.8, -.35, -.5))
+    limp = dict(arm_l=(-4, 9, 0), arm_r=(-4, 8, 0), elbow_l=(14,), elbow_r=(12,)); over = dict(fist_r=(-.10,), palm_r=(.25, .62, .74, .1, .75, -.62, 1), pole_r=(.75, -.45, .5)); hang = lambda s: {'reach_' + s: (0, 0, 0, 0), 'palm_' + s: (*grip['palm_' + s][:6], 0), 'fist_' + s: (.22,)}
+    keys = {t: dict(v) for t, v in c.items()}
+    for t, v in ((0, {**limp, 'reach_l': (0, 0, 0, 0), 'reach_r': (*side, 1), 'palm_l': (*grip['palm_l'][:6], 0), 'palm_r': aim((0, -1, -.16)), 'fist_r': (.8,)}), (.30, dict(reach_l=(0, 0, 0, 1), reach_r=(0, 0, 0, 1), **grip)), (2.2, grip), (2.7, over), (3.4, over), (4.0, grip), (7.9, dict(reach_l=(0, 0, 0, 1), **grip)), (8.7, hang('l')), (8.8, dict(reach_r=(0, 0, 0, 1), palm_r=grip['palm_r'], fist_r=(.42,))), (9.7, hang('r')), (S, limp)):
+        keys.setdefault(t, {}).update(v)
+    out['choke'] = clip(r, S, keys, reach_l=lambda t: np.r_[(tl(t)[:3] + jerk(t, 31, .010)) * on(t) * smooth(t, 8.7, 7.9), 0], reach_r=lambda t: np.r_[(tr(t)[:3] * (1 - claw(t)) + back(t)[:3] * claw(t) + jerk(t, 27, .012 + .02 * claw(t))) * on(t) * smooth(t, 9.7, 8.8) - np.array(side) * 0, 0],
+                        hips=fit, face=lambda t: np.r_[jerk(t, 43, 1.4)[:2], 0, 0], chest=lambda t: np.r_[jerk(t, 23, .9)[:2], 0], morphs=dict(gasp={0: 0, .2: 1, 8: .9, 9.4: .55, S: .5}))
+    # let go of, he folds up over his knees and tips on to his side, as if he were asleep
+    e = {n: v for t in sorted(keys) for n, v in keys[t].items()}; y0 = fit(S)[1]; e['hips'] = (0, y0, kn - .03); fl = .150 - H; at = lambda x, y, z=.035: (x * q, y0 - .32 + y * q, z)
+    out['dead'] = clip(r, 2.4, {0: {**e, 'limp': (1,)}, .28: dict(face=(64, 12, 6, 1), chest=(32, 5, 0), pelvis=(10, 2, 0), hips=(0, y0 - .06, kn + .01), limp=(1,), reach_l=(*at(-.10, -.50, .30), 0), reach_r=(*at(-.30, -.30, .30), 0), foot_l=e['foot_l'], foot_r=e['foot_r']),
+                                .46: dict(face=(108, 16, 4, 1), chest=(90, 9, 0), pelvis=(46, 4, 0), hips=(.01, y0 - .15, kn + .04), limp=(0,), reach_l=(*at(-.10, -.55, .20), .6), reach_r=(*at(-.32, -.32, .20), .6)),
+                                .62: dict(face=(122, 28, 0, 1), chest=(121, 18, -2), pelvis=(78, 10, 0), hips=(.02, y0 - .19, kn + .02), foot_l=(-.02, .36, 0, 96, 6), knee_l=(6,), knee_r=(12,)), .80: dict(chest=(110, 32, -5), pelvis=(84, 26, 0), hips=(.03, y0 - .26, kn - .13), foot_l=(-.02, .56, 0, 114, 6), foot_r=(-.02, .34, 0, 92, -20), knee_l=(14,), knee_r=(30,)),
+                                1.0: dict(face=(94, 56, 0, 1), chest=(95, 43, -7), pelvis=(86, 36, 0), hips=(.03, y0 - .31, fl + .02), reach_l=(*at(-.36, -.72), 1), reach_r=(*at(-.36, -.42), 1)),
+                                1.2: dict(chest=(92, 50, -8), pelvis=(87, 42, 0), hips=(.03, y0 - .32, fl)), 1.3: dict(face=(88, 64, 0, 1), foot_l=(-.02, .70, .0, 134, 8), foot_r=(-.10, .34, 0, 98, -34), knee_l=(0,), knee_r=(40,)),
+                                2.4: dict(face=(88, 66, 0, 1), palm_l=(-.75, -.65, .05, .05, .05, 1, 1), palm_r=(-.6, -.8, 0, .1, 0, -1, 1), fist_l=(.36,), fist_r=(.26,))}, morphs=dict(gasp={0: .5, .6: .35, 2.4: .35}))
+    out['choke'].size = out['dead'].size = dict(torch=.001)
     return out
 
 
