@@ -98,10 +98,11 @@ export class Player {
     this.covered = lerp(this.covered, cover ? 1 : 0, ease(12, dt));
     if (live && this.hasPhone && I.hit('light') && !g.noLight) { this.light = !this.light; g.audio.play('light_click', { bus: 'head', vol: 0.5 }); g.stats.light = true; }
 
-    if (this.hidden) this.inHiding(dt); else this.onFoot(dt, live);
+    const hid = this.hidden;            // the E that gets you out must not put you back in
+    if (hid) this.inHiding(dt); else this.onFoot(dt, live);
     this.view(dt);
     this.torch(dt);
-    if (live) this.reach(); else this.focus = null;
+    if (live && !hid) this.reach(); else this.focus = null;
     if (live && !this.hidden) this.fight(dt);
     this.health = Math.min(this.health < 0.5 ? 0.5 : this.health, this.health + (this.health < 0.5 ? dt * 0.03 : 0));
     if (g.opTalking && this.covered < 0.5 && this.hasPhone) this.noise(7);

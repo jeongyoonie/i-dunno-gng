@@ -217,7 +217,11 @@ function build(g, cp) {
     // a second lamp, only for his shadow: it comes into the bedroom before he does
     Object.assign(v.heroes[0], { intensity: 26, angle: 0.62, penumbra: 0.35 });
     v.heroes[0].color.set(0xffc98a); v.heroes[0].position.set(0.06, 2.2, 3.5); v.heroes[0].target.position.set(4.6, 0.3, 3.75); v.heroes[0].target.updateMatrixWorld();
-    if (!inside) { for (;;) { o.heardAt = p.pos.clone(); o.saw = o.heardT = g.time; if (!o.awake) o.think(o.alert()); yield 0.4; } }
+    if (!inside) {
+      while (!p.hidden) { o.heardAt = p.pos.clone(); o.saw = o.heardT = g.time; if (!o.awake) o.think(o.alert()); yield 0.4; }
+      o.deaf = true; o.think(o.check(f.hide, true));      // too late: he saw you get in
+      return;
+    }
     o.deaf = true;
     a.space('wardrobe');
     yield 1.4;
