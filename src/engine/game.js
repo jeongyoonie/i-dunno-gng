@@ -165,7 +165,7 @@ export class Game {
     Object.assign(this, { shot: null, amb: null, noBreath: false, fear: 0, scare: 0, quake: 0, lightHealth: 1, noLight: false, noRun: false, falsePause: null, onHang: null });
     const { view: v } = this;
     v.tint.set(1, 1, 1); v.glow.set(0, 0, 0);
-    v.heroes.forEach(h => { Object.assign(h, { intensity: 0, decay: 1.6, distance: 30 }); });
+    v.heroes.forEach(h => { Object.assign(h, { intensity: 0, decay: 1.6, distance: 30 }); h.shadow.camera.near = 0.2; h.shadow.camera.updateProjectionMatrix(); });
     v.fl.distance = 26;
     v.scene.fog.color.set(0); v.scene.fog.density = 0.02; v.scene.background.set(0); v.sky.intensity = 0.05; v.sky.color.set(0x8090a0);
     Object.assign(this.phone, { dead: false, eta: null, unit: 'UNIT 31', signal: 4, task: '' });

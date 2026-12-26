@@ -68,7 +68,7 @@ function build(g, cp) {
   L.solid(5.15, 1.6, 0.04, 7.25, 2.26, 0.12, { wall: true });
   const desk = L.prop('booth_desk', 6.42, 0.62);
   L.prop('office_chair', 6.95, 2.5, { yaw: 2.2 }); L.prop('noticeboard', 6.7, 3.7, { y: 1.45, face: 'n', solid: false }); L.prop('radiator', 4.35, 3.7, { y: 0.45, face: 'n', solid: false }); L.prop('bin_bag', 3.35, 3.35, { solid: false }); L.decal('mould', 3.005, 2, 1.1, 'e', { w: 1.2, h: 0.8 }); L.decal('stain_drip_2', 5.2, 1.5, 3.695, 'n', { w: 1, h: 1.7 });
-  L.light({ x: 6.4, y: 1.25, z: 1.2, color: 0xa8cfc4, i: 0.8, d: 4, kind: 'tv' });
+  L.light({ x: 6.4, y: 1.25, z: 1.2, color: 0xa8cfc4, i: 0.8, d: 4, air: 0.25, kind: 'tv' });
   const strip = L.light({ x: 6.3, y: 2.2, z: 2.8, color: 0xd8e6dc, i: 5, d: 7, kind: 'tube', on: false });
 
   // ── The bays ──

@@ -25,7 +25,7 @@ export class Unit extends Actor {
     this.cone = new THREE.Mesh(CONE, beam());
     this.lens = new THREE.Mesh(LENS, new THREE.MeshBasicMaterial());
     L.group.add(this.cone, this.lens);
-    this.pool = L.light({ x: 0, y: 1, z: 0, color: 0xfff0d8, i: 1.6, d: 5 });       // where it lands, for a torch that has no shadowed lamp
+    this.pool = L.light({ x: 0, y: 1, z: 0, color: 0xfff0d8, i: 1.6, d: 5, air: 0 });       // where it lands, for a torch that has no shadowed lamp
     this.think(this.patrol());
   }
 

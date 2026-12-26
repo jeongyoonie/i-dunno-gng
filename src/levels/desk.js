@@ -11,6 +11,8 @@ export function hero(g, n, intensity, color, from, to, angle, penumbra = 0.6) {
   const h = g.view.heroes[n];
   Object.assign(h, { intensity, angle, penumbra });
   h.color.set(color); h.position.set(...from); h.target.position.set(...to); h.target.updateMatrixWorld();
+  const far = h.position.distanceTo(h.target.position), eye = h.shadow.camera;
+  eye.near = far > 15 ? far * 0.35 : 0.2; eye.updateProjectionMatrix();            // or the shadow of something 50 m from the sun falls 9 m behind it
 }
 
 /** A picture tube with writing on it. show(['left|right', '!black on light', …], how many lines it has room for) */
@@ -105,7 +107,7 @@ export function office(L, hour = 3, minute = 14) {
   const board = L.prop('status_board', 0, -46.98, { y: 2.74, face: 's', solid: false });
   o.board = terminal(2.3, 0.9);
   board.parts.screen.add(o.board);
-  o.glow = L.light({ x: 0, y: 2.6, z: -46.2, color: INK, i: 1.6, d: 8 });
+  o.glow = L.light({ x: 0, y: 2.6, z: -46.2, color: INK, i: 1.6, d: 8, air: 0.4 });
   clock(L, 3.2, 2.72, -47, 's', hour, minute);
 
   // ── Out of the window ──
@@ -129,7 +131,8 @@ export function office(L, hour = 3, minute = 14) {
   o.day = k => {
     v.scene.background.setRGB(0.012 + k * 0.42, 0.0115 + k * 0.45, 0.013 + k * 0.47);
     o.town.material.color.setRGB(0.12 + k * 0.46, 0.112 + k * 0.49, 0.114 + k * 0.51);
-    v.sky.intensity = 0.05 + k * 3.2; v.fx.expo = 1 + k * 0.25; v.fx.grain = 0.13 - k * 0.08;
+    v.sky.intensity = 0.05 + k * 2.3; v.fx.expo = 1.15 + k * 0.1;
+    v.fx.grain = 0.13 - k * 0.08;
     v.scene.fog.color.setRGB(k * 0.3, k * 0.31, k * 0.32);
     hero(g, 0, k * 420, 0xe6e9ea, [3.5, 8, -58], [-0.5, 0, -42], 0.62);
   };

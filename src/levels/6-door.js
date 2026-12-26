@@ -20,7 +20,8 @@ function build(g, cp) {
   if (cp === 'nfa') return morning(g);
   if (cp === 'lastcall') return last(g);
   const L = new Level(g), { audio: a, player: p, view: v } = g;
-  L.space = 'corridor';
+  L.space = 'corridor'; v.fx.haze = 0.004;
+  if (cp === 'start') L.light({ x: 0.6, y: 2.2, z: -21.6, color: 0x9ff0b8, i: 1.6, d: 11 });      // the way out: they stand in front of it, if you look round
   let f;
   const nine = corridor9(L, { live: false }), up = lift(L, 1.55, -19.2), home = L.part(() => { f = flat94(L); });
   L.group.add(f.front.piv); home.visible = cp !== 'start';                 // nothing is drawn behind a shut door
@@ -254,10 +255,10 @@ function morning(g) {
     yield 1;
     yield g.say('op_1_good', { bus: 'head' });
     yield 2.5;
-    Object.assign(v.fx, { sat: 1, grain: 0.025, air: 0, ao: 1, bloom: 0.25 });
-    v.scene.background.setRGB(0.5, 0.55, 0.6); v.scene.fog.color.setRGB(0.5, 0.55, 0.6); v.scene.fog.density = 0.016;
-    v.sky.color.set(0xd5dde6); v.sky.intensity = 2;
-    v.heroes[0].distance = 0; hero(g, 0, 2600, 0xfff0dc, [-26, 22, -20], [2, 0, 0], 0.7, 0.3);
+    Object.assign(v.fx, { sat: 1, grain: 0.025, air: 0, ao: 1, bloom: 0.4, haze: 0, wet: 0.4, expo: 1.1 });
+    v.scene.background.setRGB(0.36, 0.41, 0.48); v.scene.fog.color.setRGB(0.36, 0.41, 0.48); v.scene.fog.density = 0.011; v.glow.setRGB(0.42, 0.29, 0.17);      // it has rained, and the sun is coming up
+    v.sky.color.set(0xc4d2e6); v.sky.intensity = 1.5;
+    v.heroes[0].distance = 200; hero(g, 0, 5200, 0xffd2a0, [47, 13, -8], [-6, 0, 0], 0.5, 0.3);
     p.put(-8.6, 0, 0.1, -Math.PI / 2);
     a.play('amb_dawn', { bus: 'amb', loop: true, vol: 0.8, fade: 3 });
     g.fade(0, 3.5);

@@ -59,15 +59,18 @@ void main(){
     c*=1.-min(.85,s/9.*aoK);
   }
   if(W>.03&&z<60.){
-    vec3 wp=(camW*vec4(p,1.)).xyz,N=normalize(up+(vec3(vn(wp*7.),vn(wp*7.+31.),vn(wp*7.+57.))-.5)*(.05+.16*(1.-W))),R=reflect(V,N),r=sky+glow*exp(-7.*max(dot(R,up),0.));
-    float t=.03*z+.05+.05*j,far=40.;
+    vec3 wp=(camW*vec4(p,1.)).xyz,N=normalize(up+(vec3(vn(wp*7.),vn(wp*7.+31.),vn(wp*7.+57.))-.5)*(.05+.16*(1.-W))*min(1.,8./z)),R=reflect(V,N),r=sky+glow*exp(-7.*max(dot(R,up),0.));
+    float t=(.05+.008*z/max(-dot(V,N),.03))*(1.+.4*j),far=40.,s=0.;bool was=false;      // sets out a few pixels off, or it hits the floor it left
     for(int i=0;i<24;i++){vec3 q=p+R*t;vec4 h=proj*vec4(q,1.);vec2 u=h.xy/h.w*.5+.5;
       if(q.z>-.05||u.x<0.||u.x>1.||u.y>1.||u.y<0.)break;
-      float dz=vp(u).z-q.z;
-      if(dz>0.&&dz<.2+t*.4){vec3 h=texture2D(tCol,u).rgb;if(h.g<1.8){vec2 e=smoothstep(0.,.12,min(u,1.-u));r=mix(r,min(h,vec3(.6)),e.x*e.y);far=t;break;}}      // the lamps themselves are too thin to hit: air3 has them
-      t*=1.2+.12*j;}
+      bool hid=vp(u).z>q.z;
+      if(hid&&!was){float a=s,b=t,d=0.;           // it has gone behind something: through its face, or only past its edge?
+        for(int k=0;k<6;k++){float m=(a+b)*.5;q=p+R*m;h=proj*vec4(q,1.);u=h.xy/h.w*.5+.5;d=vp(u).z-q.z;if(d>0.)b=m;else a=m;}
+        vec3 m=texture2D(tCol,u).rgb;
+        if(abs(d)<.1+b*.06&&m.g<1.8){vec2 e=smoothstep(0.,.12,min(u,1.-u));r=mix(r,min(m,vec3(.6)),e.x*e.y);far=b;break;}}      // the lamps themselves are too thin to hit: air3 has them
+      was=hid;s=t;t*=1.27;}
     float F=.05+.95*pow(1.-max(-dot(V,N),0.),4.);
-    c=mix(c,r+air3(p,R,far,j)*1.6,min(1.,F*W*1.15));
+    c=mix(c,mix(c,r,exp(-z*z*.0012))+air3(p,R,far,j)*1.6,min(1.,F*W*1.15));      // the fog stands in front of a far puddle too
   }
   if(lint>0.){
     float L=min(length(p),10.),st=L/12.,s=0.;

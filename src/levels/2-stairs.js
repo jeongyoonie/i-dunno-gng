@@ -191,7 +191,7 @@ function build(g, cp) {
       L.prop('bed', 3.6, -20.05, { y: F, face: 'e' }); wardrobe(L, 5.08, -18, F); L.prop('chest_drawers', 2.6, -16.7, { y: F, face: 'n' }); L.prop('curtains', 4.2, -16.4, { y: F + 0.12, face: 'n', solid: false }); L.prop('laundry_basket', 2.05, -17, { y: F });
       const b = L.prop('bedside', 2.2, -20.35, { y: F }), pills = L.prop('pills', 2.2, -20.35, { y: b.box.max.y, live: true, solid: false });
       L.use({ at: pills.box.getCenter(V()), r: 0.18, label: 'Take the painkillers', when: () => pills.obj.visible && p.health < 0.99, act: () => { pills.obj.visible = false; p.health = 1; a.play('drawer', { at: pills.obj.position, vol: 0.5 }); } });
-      L.light({ x: 4.2, y: F + 1.9, z: -16.9, color: 0xffa050, i: 0.7, d: 5 });
+      L.light({ x: 4.2, y: F + 1.9, z: -16.9, color: 0xffa050, i: 0.7, d: 5, air: 0 });
       L.decal('stain_drip_1', 5.395, F + 1.7, -19.6, 'w'); L.decal('drawing', 1.714, F + 1.4, -17.4, 'e'); clock(L, 3.6, F + 1.9, -20.6, 's');
     });
     place(L.door({ x: W, z: -18.5, y: F, face: 'e', prop: 'fire_door', w: 0.92, h: 2.05 }), [-3.7, -20.3, -0.51, -16.9], { x: 0.15, z: -18.5, yaw: -E }, { x: -1.7, z: -18.3 }, () => {

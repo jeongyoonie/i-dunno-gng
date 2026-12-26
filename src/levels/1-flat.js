@@ -19,8 +19,8 @@ function build(g, cp) {
   v.scene.fog.density = 0.03;
   f.front.locked = 'never';
   const pram = L.prop('pushchair', 1.05, -19.2, { face: 's', live: true });
-  const moon = L.light({ x: 4, y: 2.1, z: 5.4, color: 0xffa050, i: 0.5, d: 5 });       // the street, through a gap in the curtains
-  L.light({ x: -3.9, y: 1.9, z: 1.3, color: 0xffa050, i: 0.45, d: 5 });
+  const moon = L.light({ x: 4.05, y: 2.2, z: 5.75, color: 0xffa050, i: 0.6, d: 5, air: 0 });       // the street, over the top of the curtains
+  L.light({ x: -4.1, y: 2.2, z: 1.3, color: 0xffa050, i: 0.55, d: 5, air: 0 });
 
   // ── Things to do ──
   const chain = L.use({ at: [1, 1.15, 0.08], r: 0.24, label: 'Put the chain on', hold: 1.3, when: () => want >= 1 && !chained, act: () => { chained = true; a.play('chain_on', { at: V(0.95, 1.2, 0), vol: 0.8 }); hang(true); g.did(); } });

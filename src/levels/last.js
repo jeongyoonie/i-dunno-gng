@@ -80,7 +80,7 @@ export function last(g) {
     breath = a.play('breath_calm', { bus: 'head', loop: true, vol: 0.09, lp: 2600, pan: 0.12, fade: 2 });
     yield 1.6; yield hers('le_f_real');
     held.forEach(h => come(h));
-    hero(g, 1, 55, 0xcfe6d6, [0.3, 2.9, -46.4], [0, 0.9, -38.5], 0.3);                // over your head, as far as the queue
+    hero(g, 1, 130, 0xcfe6d6, [0.3, 2.9, -46.4], [0, 0.9, -38.5], 0.3);                // over your head, as far as the queue
     yield 1.2; yield hers('le_f_number');
     sing(held[0], 0.7, 5);
     yield 2.4; yield hers('le_f_gone');
@@ -113,7 +113,7 @@ export function last(g) {
     a.play('light_flick', { at: o.lamp.pos, vol: 0.5 }); o.lamp.on = false; v.heroes[1].intensity = 0;
     yield 0.5;
     him.here = true; him.calm = false; him.loops[0].set({ vol: 0.6 });
-    o.lamp.on = true; v.heroes[1].intensity = 55;
+    o.lamp.on = true; v.heroes[1].intensity = 130;
     yield 1.4;
     yield his('op_f_behind');
     yield him.go({ x: 0.6, z: -44.16 }, { speed: 0.85, straight: true, near: 0.04 });
