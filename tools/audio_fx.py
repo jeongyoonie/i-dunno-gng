@@ -1740,6 +1740,138 @@ def rings_many(r):
     return twice(lambda a: filt(a, 300, 3300, 1), y)
 
 
+# ── What you do ─────────────────────────────────────────────────────────────
+
+def bone(r, k=1., big=1.):
+    """Dry, then hollow: a stick inside a wet cloth."""
+    return ring(r, np.array([310, 560, 940, 1530, 2480, 4100]) * k, np.array([.032, .028, .02, .013, .008, .005]) * big, [.6, 1, .95, .8, .55, .35])
+
+
+@fx(1, 2, lufs=-20)
+def swing(r, i):
+    """A claw hammer and the arm on the end of it. The blow lands .28 s after this starts."""
+    s = (.44, .47)[i - 1]; v = curve(s, (0, 0), (.09, .22), (.2, .8), (.262, 1), (.31, .5), (s, 0)) * np.clip(1 + wander(r, s, 17, .1), 0, None)
+    y = norm(sweep(noise(r, s, 90, 9000, -4), 130 + 760 * v ** 1.2, 1.5, 'bp') * v ** 2.2) + .4 * norm(sweep(noise(r, s, 200, 12000, -3), 420 + (1900, 1650)[i - 1] * v, 2.6, 'bp') * v ** 3.2)
+    return fade(put(y, cloth(r)[:S(.3)], .02, .16), .004, .06)
+
+
+@fx(1, 2, lufs=-13, kbps=80)
+def hit_flesh(r, i):
+    """One: ribs. Two: the shoulder, and what is under it. There is not enough of them left to be soft."""
+    s = .6; y = np.zeros(S(s)); k = (1, .8)[i - 1]
+    put(y, thump(r, 84 * k, .13), 0, 1); put(y, strike(r, ring(r, np.array([118, 204, 335, 520]) * k, [.07, .055, .035, .02], [1, .9, .6, .3]), 5, .08, (700, 3500), 2.5), 0, .8)      # meat
+    put(y, strike(r, bone(r, k, 1.2), .5, .3, (1200, 6000), .6), .0012, .75)
+    for t in np.cumsum(r.uniform(.004, .017, (5, 2)[i - 1])):           # and the ones next to it
+        put(y, strike(r, bone(r, k * r.uniform(.85, 1.6), .8), .25, .5, (1800, 9000), .35), .003 + t, r.uniform(.2, .6))
+    put(y, squelch(r, .26, 330, 1500, 48, (1, 6), 2.6), .006, .5)
+    put(y, strike(r, ring(r, [2870, 4650, 7300], [.05, .035, .02], [1, .6, .3]), .12, .2, (3000, 9000), .3), .0005, .1)          # the hammer is still a hammer
+    put(y, rattle(r, 7, .02, .2, (1300, 4200), (.008, .02), .4), .01, .14)      # cord
+    put(y, squelch(r, .16, 420, 2300, 20, (1, 5), 2.6, True), .3, .22)          # it comes out again
+    return fade(drive(norm(y), 1.9), 0, .08)
+
+
+@fx(lufs=-14, kbps=80)
+def hit_wall(r):
+    y = np.zeros(S(.95))
+    put(y, strike(r, ring(r, [133, 251, 420, 760, 1290], [.05, .04, .03, .02, .012], [.8, 1, .8, .6, .4]), .7, .5, (1100, 8000), 1.6), 0, 1)     # skim, render, brick
+    put(y, thump(r, 97, .09), 0, .8)
+    put(y, strike(r, ring(r, [2210, 3390, 5230, 8150, 11400], [.16, .13, .09, .05, .03], [.7, 1, .7, .5, .3]), .1, .2, (4000, 13000), .25), 0, .42)
+    put(y, strike(r, ring(r, [2230, 3420, 5200], [.07, .06, .04]), .2, .2), .058, .12)                                   # it skids off
+    put(y, grit(r, curve(.9, (0, 1), (.02, .7), (.09, .25), (.3, .2), (.6, .06), (.9, 0)), 900, 1300, 8000, (.3, 2)), .002, .3)
+    for t in (.24, .33, .37, .52, .61): put(y, strike(r, ring(r, r.uniform(700, 3200, 4), r.uniform(.005, .015, 4)), .5, .3, (1800, 7000), .5), t, .09 * r.uniform(.4, 1))
+    return fade(drive(norm(y), 1.6), 0, .1)
+
+
+@fx(lufs=-15, kbps=80)
+def body_fall(r):
+    """Knees, hip, then the head, which has a telephone in it. It weighs less than it should."""
+    y = np.zeros(S(1.5)); meat = lambda k: ring(r, np.array([72, 126, 214, 350, 610]) * k, [.1, .08, .055, .035, .018], [1, .9, .7, .4, .2])
+    for t, k, g in ((0, 1.3, .5), (.043, 1.45, .4), (.315, 1, 1), (.352, 1.12, .55), (.71, 1.5, .28), (.79, 1.6, .16)):
+        put(y, strike(r, meat(k), 8 / k, .1, (600, 3600), 3), t, g); put(y, thump(r, 58 * k, .15), t, .8 * g)
+        put(y, strike(r, bone(r, 1.1 * k, .7), .7, .3, (1000, 5000), .7), t + .002, .25 * g)
+    put(y, strike(r, bone(r, .72, 1.4), .6, .25), .455, .6); put(y, clack(r, .95, 1.2, .5, .4), .461, .75); put(y, clack(r, .9), .53, .3); put(y, clack(r, .87), .569, .14)
+    rag = curve(.8, (0, .1), (.05, .7), (.3, 1), (.42, .4), (.8, 0)) * np.clip(1 + wander(r, .8, 21, .4), 0, None)
+    put(y, norm(sweep(noise(r, .8, 120, 5000, -5), 300 + 1500 * rag, .8, 'lp') * rag), 0, .2)
+    put(y, rattle(r, 14, 0, .5, (1300, 4200), (.008, .02), .4), .33, .2)
+    put(y, squelch(r, .2, 260, 1200, 22, (1.5, 6), 3.2), .32, .3)
+    put(y, norm(gag(breath(r, .8, [(0, .6, 'out', 1., 62)], 1.04, wet=.8)[:S(.6)])), .36, .16)           # the air it fell on
+    return fade(drive(norm(y), 1.6), 0, .2)
+
+
+@fx(lufs=-12, kbps=96)
+def stomp(r):
+    """Finishing it. The floor is underneath, and then the floor is nearer."""
+    s = .95; y = np.zeros(S(s))
+    put(y, thump(r, 66, .16), 0, 1); put(y, strike(r, ring(r, [104, 178, 300, 505], [.08, .06, .04, .02], [1, .9, .6, .3]), 4, .15, (800, 4000), 2), 0, .7)
+    at, gap = .002, .0035                                               # it holds, it holds, it goes
+    for j in range(17):
+        put(y, strike(r, bone(r, r.uniform(.55, 1.5), r.uniform(.6, 1.3)), r.uniform(.15, .5), .5, (1300, 9000), .5), at, (.95 if j in (0, 3) else .5) * r.uniform(.4, 1) * np.exp(-at / .09))
+        at += gap * r.uniform(.5, 1.7); gap *= 1.11
+    put(y, tear(r, .15, (90, 800), 380, 4200), .006, .4)
+    put(y, squelch(r, .3, 240, 1500, 70, (1.2, 8), 2.9), .012, .8)
+    put(y, clack(r, .8, .7, .4, .5), .004, .5); put(y, clack(r, .72, .6), .041, .25)      # the receiver
+    put(y, squelch(r, .24, 300, 1900, 34, (1.2, 6), 3, True), .5, .42)          # the boot comes away
+    put(y, thump(r, 88, .08), .76, .16); put(y, strike(r, ring(r, [160, 310, 520], [.04, .03, .02]), 3, .1), .76, .12)
+    return fade(drive(norm(y), 2.1), 0, .1)
+
+
+@fx(lufs=-18)
+def cord_tight(r):
+    """Four feet of curly cord with a neck in the middle."""
+    s = 1.25; y = np.zeros(S(s))
+    pull = curve(s, (0, .5), (.07, 1), (.12, .55), (.4, .75), (.62, 1), (.85, .8), (1.1, .5), (s, .1)) * np.clip(1 + wander(r, s, 11, .16), .05, None)
+    put(y, rattle(r, 12, 0, .1, (1500, 4600), (.006, .014), .4)[::-1][-S(.12):], 0, .5)       # the curls open, one by one, and then there are none
+    put(y, ring(r, np.array([148, 297, 447, 599, 1210]), [.2, .15, .1, .07, .03], [1, .7, .5, .3, .2], .3, glide=.8), .1, .7)
+    vinyl = ring(r, [640, 1130, 1790, 2710, 4200], [.012, .014, .011, .008, .005], [.6, 1, .9, .6, .3])
+    put(y, creak(r, vinyl, 30 + 95 * pull ** 2, .3, .4, .5, pull ** 1.5), .1, .62)
+    put(y, creak(r, ring(r, [180, 330, 560], [.03, .024, .016], [1, .9, .6]), 16 + 30 * pull, .35, .4, 2., pull), .1, .3)      # sleeves, knuckles
+    put(y, norm(filt(noise(r, s, 700, 5000, -4) * pull ** 2 * np.clip(wander(r, s, 24, 1), 0, None), 500)), .1, .08)
+    return fade(y[:S(s)], 0, .15)
+
+
+@fx(lufs=-15)
+def torch_drop(r):
+    """Aluminium, two cells in it, and a long way to roll."""
+    y = np.zeros(S(2.4)); f = np.array([1240, 2060, 3310, 4870, 6900])
+    def hit(k, g, t):
+        put(y, strike(r, ring(r, f * k, np.array([.11, .1, .075, .05, .03]), r.uniform(.4, 1, 5)), .22, .25, (2500, 10000), .4), t, g)
+        put(y, clack(r, .8, .5), t + .001, .35 * g); put(y, thump(r, 150, .04), t, .4 * g)
+        put(y, tick(r, (1500, 4200), .3), t + r.uniform(.003, .012), .25 * g)                       # the batteries land after it does
+    for t, g in ((0, 1), (.236, .6), (.247, .3), (.392, .42), (.489, .26), (.55, .17), (.589, .11)): hit(r.uniform(.985, 1.015), g, t)
+    d = 1.55; roll = curve(d, (0, .5), (.12, 1), (.7, .6), (1.2, .25), (d, 0)); turn = cum(3.4 * roll + .5)
+    skin = noise(r, d, 500, 6500, -4) * roll ** 1.5 * (.55 + .45 * np.sin(turn)) * np.clip(1 + wander(r, d, 60, .4), 0, None)
+    put(y, norm(sg.fftconvolve(skin, ring(r, f * .99, .03, [.5, 1, .8, .5, .3]))[:S(d)]), .6, .13)
+    for t in np.flatnonzero(np.diff(np.floor(turn / (2 * np.pi) + .3)) > 0) / SR: hit(1, .1 * r.uniform(.6, 1.1), .6 + t)      # the switch, once a turn
+    return fade(y, 0, .1)
+
+
+@fx(lufs=-25)
+def nb_shift(r):
+    """A slipper, a hem. It was further away a moment ago."""
+    s = .62; y = np.zeros(S(s))
+    e = curve(.3, (0, .1), (.06, 1), (.17, .55), (.24, .8), (.3, 0)) * np.clip(1 + wander(r, .3, 33, .35), 0, None)
+    put(y, norm(sweep(noise(r, .3, 180, 5000, -4), 380 + 1300 * e, .8, 'lp') * e), .0, 1)
+    put(y, grit(r, e, 1500, 900, 4200, (.3, 1.2)), 0, .14)
+    put(y, strike(r, ring(r, [96, 170, 290], [.05, .04, .025], [1, .7, .4]), 12, .04, (500, 2500), 5), .27, .5)
+    put(y, cloth(r)[:S(.36)], .2, .3)
+    return fade(y, .004, .08)
+
+
+@fx(lufs=-23, loop=True, kbps=56)
+def whispers(r):
+    """What the neighbours told the police, all of it at once."""
+    y = np.zeros(S(10.4)); n = len(y)
+    said = ("aI TOt It w@z D@ t'elI.", "wi @s'jumd s'VmbQdi 'els @d r'VN.", "ju d@Unt l'aIk t@ get Inv'Qlvd, d'u ju.", "It went 'Qn f@ @ bIt. Den It st'Qpt.", "aI t'3nd D@ telI 'Vp.", "aI dId@nt l'Uk f@ verI l'QN.",
+            "hi sed hi w@z p@l'is. hi h'ad D@ k'@Ut.", "s'VmwVn S@d du s'VmTIN.", "It w'Qz@nt a@ fl'O.", "aI l'Ukt at D@ kl'Qk. It went kw'aI@t.")
+    for k in range(17):
+        near = 1 if k in (2, 7, 11) else r.uniform(.15, .5)
+        x = say(r, said[k % len(said)], 100, r.uniform(.8, 1.12), r.uniform(.84, 1.08), True)
+        x = filt(x, 420 if near == 1 else 250, 1800 + 7000 * near ** 2, 1)
+        put(y, x, k / 17 * 10.4 + r.uniform(-.3, .3), near ** 1.2, True)
+        if near == 1: put(y, lips(r, 2, .03), k / 17 * 10.4 + r.uniform(0, 1.5), .22, True)
+    return y + .02 * noise(r, n, 250, 4000, -5)
+
+
 # ── Out to disk ─────────────────────────────────────────────────────────────
 
 def loudness(x, whole):
