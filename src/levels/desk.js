@@ -60,7 +60,7 @@ export const down = g => { const d = (g.flags.down ?? []).map(u => u.n); return 
  * The control room: x −8…8, z −47…−29. One desk by the window has its lamp on, and it looks north, over the estate to Nightjar House.
  * Returns the desk (screen, lamp, chair, headset, form), the board, the other monitors, the belts, the view from the window, sit() and stand().
  */
-export function office(L) {
+export function office(L, hour = 3, minute = 14) {
   const { g } = L, { player: p, view: v } = g, o = { others: [], belts: [] };
   L.room({ x0: -8, z0: -47, x1: 8, z1: -29.16, h: 3.3, wall: 'plasterboard', floor: 'carpet_tile', ceil: 'ceiling_tile' });
   L.hole({ x: 0, z: -47.08, y: 0, face: 's', w: 13, h: 1.25, sill: 0.95, jamb: 'metal_paint' });
@@ -99,7 +99,7 @@ export function office(L) {
   o.board = terminal(2.3, 0.9);
   board.parts.screen.add(o.board);
   o.glow = L.light({ x: 0, y: 2.6, z: -46.2, color: INK, i: 1.6, d: 8 });
-  clock(L, 3.2, 2.72, -47, 's', 3, 14);
+  clock(L, 3.2, 2.72, -47, 's', hour, minute);
 
   // ── Out of the window ──
   const c = document.createElement('canvas'), x = c.getContext('2d');
@@ -122,7 +122,7 @@ export function office(L) {
   o.day = k => {
     v.scene.background.setRGB(0.012 + k * 0.42, 0.0115 + k * 0.45, 0.013 + k * 0.47);
     o.town.material.color.setRGB(0.12 + k * 0.46, 0.112 + k * 0.49, 0.114 + k * 0.51);
-    v.sky.intensity = 0.05 + k * 1.1;
+    v.sky.intensity = 0.05 + k * 3.2; v.fx.expo = 1 + k * 0.25;
     v.scene.fog.color.setRGB(k * 0.3, k * 0.31, k * 0.32);
     hero(g, 0, k * 420, 0xe6e9ea, [3.5, 8, -58], [-0.5, 0, -42], 0.62);
   };

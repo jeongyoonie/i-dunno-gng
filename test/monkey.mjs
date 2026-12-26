@@ -6,7 +6,7 @@ import { open } from './kit.mjs';
 const dir = new URL('../src/levels/', import.meta.url).pathname, args = process.argv.slice(2), opt = (k, d) => Number(args.find(a => a.startsWith(`--${k}=`))?.split('=')[1] ?? d);
 const only = args.filter(a => /^\d$/.test(a)), secs = opt('secs', 120), seed = opt('seed', 1);
 const files = readdirSync(dir).filter(f => /^\d-/.test(f) && (!only.length || only.includes(f[0])));
-const marks = f => [...new Set(['start', ...[...readFileSync(dir + f, 'utf8').matchAll(/(?:checkpoint\(|cp: )'(\w+)'/g)].map(m => m[1])])];
+const marks = f => [...new Set(['start', ...[...readFileSync(dir + f, 'utf8').matchAll(/(?:checkpoint\(|cp: |cp === )'(\w+)'/g)].map(m => m[1])])];
 
 // In the page: play badly until the time is up or the call ends.
 function lean([seed, secs]) {

@@ -26,7 +26,7 @@ export class Officer extends Actor {
   update(dt) {
     super.update(dt);
     const { player: p } = this.g, d = this.pos.distanceTo(p.pos), k = this.hears(this.sharp);
-    if (d < 14 && Math.abs(p.pos.y - this.pos.y) < 2.2) this.g.scare = Math.max(this.g.scare, this.awake ? 1 : 0.2 + 0.5 * (1 - d / 14));
+    if (d < 14 && Math.abs(p.pos.y - this.pos.y) < 2.2 && !this.calm) this.g.scare = Math.max(this.g.scare, this.awake ? 1 : 0.2 + 0.5 * (1 - d / 14));
     if (this.deaf || this.g.over || this.killing) return;
     if (k >= 1) { this.heardAt = p.pos.clone(); this.heardT = this.g.time; if (!this.awake) this.think(this.alert()); }
     if (this.awake && this.sees()) { this.heardAt = p.pos.clone(); this.heardT = this.g.time; this.saw = this.g.time; }

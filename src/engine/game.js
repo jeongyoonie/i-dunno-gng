@@ -188,7 +188,9 @@ export class Game {
     this.input.end();
     this.paused = false;
     this.run(L.start(cp), L);
-    if (cp !== 'start' && this.again) { this.again = false; const id = 'op_d_' + Math.min(5, this.stats.deaths); if (LINES[id] && !L.quiet) this.say(id, {}); }
+    const { again } = this;
+    this.again = false;
+    if (cp !== 'start' && again) { const id = 'op_d_' + Math.min(5, this.stats.deaths); if (LINES[id] && !L.quiet) this.say(id, {}); }
   }
 
   // Draw everything once, unseen, so that nothing compiles or uploads in the middle of a scare.
