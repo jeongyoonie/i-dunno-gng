@@ -753,12 +753,14 @@ def neighbour_clips(p, k):
     out = {}
     out['cover'] = clip(r, 6, {0: cover}, loop=True, chest=wave(6, (.5, 0, 0), 2, .1), hips=wave(6, (.002, 0, 0), 1, .2))
     out['stand'] = clip(r, 6, {0: down}, loop=True, chest=wave(6, (.8, 0, 0), 2, .1), hips=wave(6, (.004, 0, 0), 1, .2), face=wave(6, (1, 0, 0, 0), 2, .2))
-    # the hands come off it as if they had been stuck there, and it opens
-    away = dict(both(reach=(.27, -.34, 1.02 * H[2] / 1.5, 1), palm=(.35, -.75, .45, -.3, -.6, -.7, 1), pole=(.8, .3, -.6), fist=(-.25,), clav=(0, 6, 0)))
-    open_ = {**away, 'face': (-15, 0, 0, 1), 'chest': (-4, 0, 0), 'hips': (0, -.03, -.03), 'pelvis': (4, 0, 0)}
+    # the hands come off it as if they had been stuck there, the arms go stiff, and all of it leans out at you and opens
+    e = cover['reach_l'], cover['reach_r']; wide = lambda v: (v[0] * 3.2 + math.copysign(.10, v[0]), v[1] - .06, v[2] - .05, 1)
+    off = {**cover, 'reach_l': wide(e[0]), 'reach_r': wide(e[1]), 'fist_l': (-.25,), 'fist_r': (-.25,), 'face': (bow['face'][0] + 4, 0, 0, 1)}
+    stiff = dict(both(arm=(20, 17, 0), elbow=(9,), hand=(-42, 0, 0), fist=(-.28,), reach=(*e[0][:3], 0), palm=(*cover['palm_l'][:6], 0)), clav_l=(0, -15, 0), clav_r=(0, 15, 0), reach_r=(*wide(e[1])[:3], 0), reach_l=(*wide(e[0])[:3], 0), palm_l=(*cover['palm_l'][:6], 0), palm_r=(*cover['palm_r'][:6], 0))
+    out_ = {**stiff, 'face': (-11, 2, 0, 1), 'chest': (17, 0, 0), 'hips': (0, -.03, -.02), 'pelvis': (5, 0, 0)}
     shake = lambda n, a: lambda t: np.array(a) * math.sin(t * n) * smooth(t, .66, .80) * smooth(t, 4.3, 3.4)
-    out['reveal'] = clip(r, 4.9, {0: cover, .22: {**cover, 'face': (bow['face'][0] + 7, 0, 0, 1)}, .52: {**away, 'face': (bow['face'][0] + 2, 0, 0, 1), 'chest': (bow['chest'][0], 0, 0)}, .78: open_, 3.7: {**open_, 'face': (-19, 0, 0, 1)}, 4.9: {**down, 'face': (18, 0, 0, 1)}},
-                         face=lambda t: shake(83, (1.2, 0, 0, 0))(t) + shake(61, (0, 1.6, 1.0, 0))(t), chest=shake(71, (.6, .5, 0)))
+    out['reveal'] = clip(r, 4.9, {0: cover, .13: cover, .27: off, .50: {**stiff, 'face': (bow['face'][0] + 8, 0, 0, 1), 'chest': (6, 0, 0)}, .64: {**stiff, 'face': (bow['face'][0] + 8, 0, 0, 1), 'chest': (5, 0, 0)}, .80: out_, 3.7: {**out_, 'face': (-15, 17, 5, 1), 'chest': (21, 0, 0)}, 4.9: {**down, 'face': (18, 0, 0, 1)}},
+                         face=lambda t: shake(83, (1.3, 0, 0, 0))(t) + shake(61, (0, 1.7, 1.0, 0))(t), chest=shake(71, (.7, .5, 0)))
     return out
 
 
