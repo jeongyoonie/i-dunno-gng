@@ -286,6 +286,7 @@ function build(g, cp) {
     yield () => (g.time > t + 1.7 || p.pos.z > N_ROW - 2.7) && deep();
     // the loud one
     jammed = true;
+    g.hear('the door comes down');
     a.play('door_slam', { at, vol: 1.7, ref: 5 }); a.play('shutter', { at, vol: 1.5, ref: 5, rate: 1.2 }); g.sting('sub_drop', 0.8);
     g.quake = 0.45; g.tween(g, 'quake', 0, 1.6); v.fx.glitch = 0.9; g.lightHealth = 0; g.fear = 1;
     yield 0.8;
@@ -337,10 +338,10 @@ function build(g, cp) {
     a.play('door_creak', { at: chain.position, vol: 0.8 }); g.tween(gates, 'k', 1, 2.2);
     // that was heard
     for (const h of [...crowd, last]) if (!h.dead && !/down|fall|hurt/.test(h.state) && gap(h.pos, chain.position) < 30) { h.heardAt = { x: 0, z: BANK + 1 }; h.heardT = g.time + 4; if (h.state !== 'hunt') h.think(h.hunt()); }
-    yield () => p.pos.z < BANK - 0.7;
+    yield* g.wait(() => p.pos.z < BANK - 0.7, ['op_3_come'], 20);
     // they come as far as the mouth of it, and no further
     [last, ...crowd, ...wait3].filter(h => !h.dead && h.state === 'hunt').forEach((h, i) => { h.queue = true; h.think((function* () { yield h.go({ x: [-0.9, 0.9, 0.1][i % 3], z: BANK + 0.7 + (i > 2 ? 0.8 : 0) }, { speed: 1.15, near: 0.2 }); h.play('idle'); h.turn('n'); })()); });
-    yield () => p.pos.z < BANK - 2.8;
+    yield* g.wait(() => p.pos.z < BANK - 2.8, ['op_3_come'], 20);
     yield* under();
   }
   L.use({ at: [0, 1.1, BANK - 0.2], r: 0.5, dist: 2.1, hold: 1.8, label: 'Cut the chain', when: () => got && !cut && !jammed, act: () => { cut = true; } });
@@ -383,6 +384,7 @@ function build(g, cp) {
     him.side = p.pos.x > 0.35 ? -1 : p.pos.x < -0.35 ? 1 : -1;
     a.play('of_coat', { at: him.headAt, vol: 0.9 });
     him.breath = a.play('of_breath', { at: him.headAt, loop: true, vol: 0.5, ref: 0.6, fade: 4 });
+    g.hear('breathing', 3);
     yield g.tween(him, 'up', 1, 3.4);
     g.phone.eta = 0;
     yield 1.2;
@@ -454,6 +456,8 @@ function build(g, cp) {
     // garage doors, the gate under the road
     if (jammed) {
       const k = p.focus === lift ? p.press / lift.hold : 0;
+      if (!k && lifted > 0.15) a.play('shutter', { at: twelve.at, vol: 1.1, rate: 1.3 });      // you let go
+      lifted = k;
       twelve.k += (k * 0.6 - twelve.k) * Math.min(1, dt * (k ? 8 : 30));
       if (k && g.input.held('use')) { p.noise(12); if ((groan -= dt) < 0) { groan = 1.2; a.play('shutter', { at: twelve.at, vol: 0.9, rate: 0.6 }); } }
     }
@@ -473,11 +477,12 @@ function build(g, cp) {
     for (const h of wait3) if (h.queue) { const d = gap(h.pos, p.pos); h.watch = clamp((6 - d) / 2, 0, 1); if (d < 1.4) h.queue = false; }
     // a swing with nobody on it, and a roundabout with somebody
     turnAt += dt * 0.32; if (round.parts.top) round.parts.top.rotation.y = turnAt;
-    if (crowd[0].state === 'idle' && !crowd[0].left) crowd[0].yaw = crowd[0].toYaw = turnAt; else crowd[0].left = true;
+    const rider = crowd[0], { x: cx, z: cz } = round.obj.position;
+    if (rider.state === 'idle' && !rider.left) { rider.yaw = rider.toYaw = turnAt; rider.pos.set(cx + Math.sin(turnAt) * 0.62, 0.24, cz + Math.cos(turnAt) * 0.62); } else rider.left = true;
     if (swinging > 0) swings.parts.swing_l.rotation.x = Math.sin(g.time * 2.1) * 0.5 * swinging;
     lit.material.color.setScalar(1.35 * Math.exp(-Math.max(4, -z) * 0.022));
   };
-  let bright = 1, turnAt = 0, swinging = 1, got = false, jammed = false, cut = false, groan = 0, lamp = -1, one = false, there = true, turned = 0, near = 0.75, foot = 0;
+  let bright = 1, turnAt = 0, swinging = 1, got = false, jammed = false, cut = false, groan = 0, lifted = 0, lamp = -1, one = false, there = true, turned = 0, near = 0.75, foot = 0;
   const gates = { k: 0 }, BLUE = new THREE.Color(0x3d6bff);
   twelve.k = 0.93;
   const HOME = V(0, 6, 0);
