@@ -7,7 +7,7 @@ import { Actor, rand, flat } from './actor.js';
 export class Held extends Actor {
   constructor(L, o = {}) {
     super(L, 'held', { fps: 12, ...o });
-    Object.assign(this, { hp: 3, state: 'idle', stride: 0.55, home: { x: this.pos.x, z: this.pos.z }, queue: !!o.queue, cool: 0, turnRate: 3 });
+    Object.assign(this, { hp: 3, state: 'idle', stride: 0.575, home: { x: this.pos.x, z: this.pos.z }, queue: !!o.queue, cool: 0, turnRate: 3 });
     this.tune = this.sound('mus_hold', { loop: true, vol: o.vol ?? 0.75, ref: 1.1, roll: 1.5, lp: 3400, rate: 1, offset: rand(0, 40) });
     this.loops = [this.tune, this.sound('held_idle', { loop: true, vol: 0.4, ref: 0.8, roll: 2, offset: rand(0, 5) })];
   }
@@ -37,6 +37,7 @@ export class Held extends Actor {
     let t = this.heardT;
     while (this.g.time - this.heardT < 7) {
       const far = flat(this.pos, this.heardAt) > 3.2;
+      this.stride = far ? 0.575 : 0.833;                     // half of what each clip covers
       const there = this.go(this.heardAt, { speed: far ? 1.15 : 2.5, near: 0.55, clip: far ? 'walk' : 'charge' });
       yield () => there() || this.heardT > t + 0.4;
       t = this.heardT;
@@ -45,7 +46,8 @@ export class Held extends Actor {
     this.state = 'idle';
     this.tune.set({ rate: 1, vol: 0.75, t: 3 });
     // it goes back to its place, and waits its turn
-    yield this.go(this.home, { speed: 0.6 });
+    this.stride = 0.575;
+    yield this.go(this.home, { speed: 0.6, rate: 0.6 / 1.15 });
     this.play('idle');
   }
 

@@ -607,10 +607,10 @@ def islands(f, uv):
 
 
 def metric(g, uv, density=1.):
-    """Scale every island to real size times density."""
+    """Scale every island to real size times density (one number, or one per face)."""
     uv, lab = uv.copy(), islands(g.f, uv)
     a3, a2 = _area(g.v[g.f], g.f), _area(uv, g.f)
-    k = np.sqrt(np.bincount(lab, a3) / np.maximum(np.bincount(lab, a2), 1e-12)) * density
+    k = np.sqrt(np.bincount(lab, a3) / np.maximum(np.bincount(lab, a2), 1e-12)) * np.bincount(lab, np.ones(len(lab)) * density) / np.bincount(lab)
     return uv * k[lab][:, None, None]
 
 
@@ -744,15 +744,17 @@ def image(px, val, size, fill=True):
     return im
 
 
+def bumped(b, size, height):
+    """High normal, bent by an extra height field (metres per texel row)."""
+    dv, du = np.gradient(image(b['px'], height, size), 1 / size)
+    r, c = b['px'].T
+    h = b['hN'] - b['gu'] * du[r, c][:, None] + b['gv'] * dv[r, c][:, None]     # rows run down, v runs up
+    return h / np.linalg.norm(h, axis=1, keepdims=True)
+
+
 def tangent_normals(b, size, height=None):
-    """High normal, bent by an extra height field (metres per texel row), in three.js' tangent frame -> (n,3) in 0-1."""
-    h = b['hN'].copy()
-    if height is not None:
-        H = image(b['px'], height, size)
-        dv, du = np.gradient(H, 1 / size)
-        r, c = b['px'].T
-        h -= b['gu'] * du[r, c][:, None] - b['gv'] * dv[r, c][:, None]     # rows run down, v runs up
-        h /= np.linalg.norm(h, axis=1, keepdims=True)
+    """The same in three.js' tangent frame -> (n,3) in 0-1."""
+    h = b['hN'] if height is None else bumped(b, size, height)
     s = 1 / np.sqrt(np.maximum((b['gu'] ** 2).sum(1), (b['gv'] ** 2).sum(1)))[:, None]
     M = np.stack([b['gu'] * s, b['gv'] * s, b['N']], 2)
     bad = np.abs(np.linalg.det(M)) < .05
@@ -825,7 +827,7 @@ class Paint:
 
     def __init__(s, b, size):
         s.b, s.size, n = b, size, len(b['px'])
-        s.col, s.rough, s.h = np.full((n, 3), .5), np.full(n, .7), np.zeros(n)
+        s.col, s.rough, s.h, s.glow = np.full((n, 3), .5), np.full(n, .7), np.zeros(n), None
 
     def __getitem__(s, k):
         return s.b[k]
@@ -841,10 +843,12 @@ class Paint:
         s.col *= np.asarray(m).reshape(len(s.col), -1)
 
     def images(s):
-        """-> {'c' colour, 'n' normal, 'r' roughness (glTF layout: green)} for export()."""
+        """-> {'c' colour, 'n' normal, 'r' roughness (glTF layout: green), 'e' light of its own, if any was drawn} for export()."""
         px, n = s.b['px'], s.size
         r = image(px, np.clip(s.rough, .04, 1), n)
         ims = {'c': image(px, np.clip(s.col, 0, 1), n), 'n': image(px, tangent_normals(s.b, n, s.h), n), 'r': np.stack([np.ones_like(r), r, np.zeros_like(r)], -1)}
+        if s.glow is not None:
+            ims['e'] = image(px, np.clip(s.glow, 0, 1), n)
         return {k: (im * 255 + .5).astype('uint8') for k, im in ims.items()}
 
 
@@ -1246,14 +1250,14 @@ def export(name, parts, mats, rig=None, clips={}, quality=(86, 90, 82)):
     sheets = {}
     for mn, im in mats:
         if id(im) not in sheets:
-            for (k, a), q in zip(im.items(), quality):
+            for (k, a), q in zip(im.items(), (*quality, quality[0])):
                 f = io.BytesIO(); Image.fromarray(a).save(f, 'WEBP', quality=q, method=6)
                 J['images'].append(dict(bufferView=view(f.getvalue()), mimeType='image/webp'))
                 J['textures'].append(dict(sampler=0, extensions=dict(EXT_texture_webp=dict(source=len(J['images']) - 1))))
-            sheets[id(im)] = len(J['textures']) - 3
+            sheets[id(im)] = len(J['textures']) - len(im)
         s = sheets[id(im)]
         J['materials'].append(dict(name=mn, doubleSided=True, normalTexture=dict(index=s + 1),
-                                   pbrMetallicRoughness=dict(baseColorTexture=dict(index=s), metallicRoughnessTexture=dict(index=s + 2), metallicFactor=0)))
+                                   pbrMetallicRoughness=dict(baseColorTexture=dict(index=s), metallicRoughnessTexture=dict(index=s + 2), metallicFactor=0), **(dict(emissiveTexture=dict(index=s + 3), emissiveFactor=[1, 1, 1]) if 'e' in im else {})))
     if rig:
         kids = [[j for j, p in enumerate(rig.parent) if p == i] for i in range(len(rig.names))]
         off = yup(np.array([h - (rig.head[p] if p >= 0 else 0) for h, p in zip(rig.head, rig.parent)]))
