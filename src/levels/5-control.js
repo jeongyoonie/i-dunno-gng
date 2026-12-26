@@ -6,7 +6,7 @@ import { Officer } from '../actors/officer.js';
 import { Held } from '../actors/held.js';
 import { LINES } from '../story/lines.js';
 import { strip, clock } from './nightjar.js';
-import { office, down, hms, SEAT } from './desk.js';
+import { office, down, hms, SEAT, INK } from './desk.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const HIS = { x: -2.9, z: -23.2 }, FAR = { x: 0.2, z: -31.6 }, STEP = 1.2, CORNER = 3.5;
@@ -144,7 +144,7 @@ function build(g, cp) {
     g.checkpoint('queue', cp === 'queue');
     waiting = true;
     board(14); o.screen.show(['POSITION 14', '', '', 'READY']);
-    v.heroes[0].intensity = 0; v.heroes[0].position.y = v.heroes[0].target.position.y = -99; v.heroes[0].target.updateMatrixWorld();      // nothing to draw shadows of
+    v.heroes[0].intensity = 0;
     L.light({ x: -3.4, y: 3.1, z: -30, color: 0xd6f0d8, i: 4, d: 6, kind: 'tube', buzz: true });
     // the light over the desk, down the length of the line
     Object.assign(v.heroes[1], { intensity: 160, angle: 0.3, penumbra: 0.7 });
@@ -304,7 +304,7 @@ function build(g, cp) {
   }
 
   // ── 5. Every phone in the room ──
-  let inside = false;
+  let inside = false, fake = false, after = false;
   const bells = { stop() {}, set() {} };
   function* every() {
     o.belts.forEach(q => { q.obj.visible = q.solid.on = false; }); L.navs.clear();
@@ -322,7 +322,8 @@ function build(g, cp) {
     him.awake = true; him.stare = false;
     him.sound('of_snap', { vol: 1, ref: 3 }); him.play('snap', { once: true, fade: 0.08 });
     yield 1.2;
-    him.stare = true;
+    yield () => !fake;
+    him.stare = after = true;
     him.think(chasing());
     yield () => inside;
     yield* riding();
@@ -339,26 +340,28 @@ function build(g, cp) {
 
   /** You have put them on hold. He comes to see. */
   function* behind() {
-    const was = { x: him.pos.x, z: him.pos.z, yaw: him.yaw, clip: him.clip, awake: him.awake }, look = v.fx.expo, f = p.dir(), side = V(-f.z, 0, f.x);
-    const at = (d, s) => p.pos.clone().addScaledVector(f, d).addScaledVector(side, s), open = q => !L.solids.some(s => s.on && s.wall && q.x > s.x0 - 0.2 && q.x < s.x1 + 0.2 && q.z > s.z0 - 0.2 && q.z < s.z1 + 0.2) && L.ray(p.eye, q.clone().setY(1.7), s => s.wall) === Infinity;
-    const s = [1, -1].find(s => open(at(2.4, s * 2.2))) ?? 1, d = [1, 0.8, 0.6].find(d => open(at(d, 0))) ?? 0.6;
-    p.frozen = true; p.look = false; g.input.unlock();
-    him.think(function* () {}()); him.halt(); him.awake = false;
-    bells.set({ vol: 0.1, lp: 500, t: 0.02 });                                         // on hold the world stops. This did not
+    const { x, z } = him.pos, { yaw, awake } = him, f = V(-Math.sin(p.yaw), 0, -Math.cos(p.yaw)), side = V(-f.z, 0, f.x), eye = v.heroes[0], back = e => { fake &&= e.target.textContent !== 'Back to the call'; };
+    const at = (d, s) => p.pos.clone().addScaledVector(f, d).addScaledVector(side, s).setY(0), open = q => L.ray(p.eye, q.clone().setY(1.7), s => s.wall) === Infinity;
+    const from = [1, -1].find(s => open(at(2.4, s * 2.2))) ?? 1, d = [1, 0.8, 0.6].find(d => open(at(d, 0.35))) ?? 0.6;
+    fake = p.frozen = true; p.look = g.input.enabled = false; g.input.unlock();
+    bells.set({ vol: 0.1, lp: 500, t: 0.02 });                                         // on hold, the world stops. This has not
     const tune = a.play('mus_hold', { bus: 'head', loop: true, vol: 0.5, offset: 7 });
     ui.hold(true);
-    let done = false;
-    ui.over.querySelector('button').onclick = () => { done = true; };
-    v.fx.expo = 4;
-    him.pos.copy(at(2.4, s * 2.6)).setY(0); him.show();
-    him.think(function* () { yield 1.5; yield him.go(at(d, s * 0.1), { speed: 0.7, straight: true, near: 0.05 }); him.play('idle'); yield him.turn(p.pos); yield 0.8; him.play('listen', { once: true, fade: 1 }); tune.stop(2.5); }());
-    yield () => done || !ui.over.classList.contains('held');
+    ui.over.addEventListener('click', back);
+    him.halt(); him.awake = false;
+    him.pos.copy(at(2.4, from * 2.6));
+    Object.assign(eye, { intensity: 40, angle: 0.7, penumbra: 0.8 });
+    eye.color.set(INK); eye.position.copy(p.eye).addScaledVector(side, -0.4); eye.target.position.copy(at(2, 0.3)).setY(1.5); eye.target.updateMatrixWorld();
+    him.think(function* () { yield 1.5; yield him.go(at(d, 0.35), { speed: 0.7, straight: true, near: 0.05 }); him.play('idle'); yield him.turn(p.pos); yield 0.8; him.play('listen', { once: true, fade: 1 }); tune.stop(2.5); }());
+    yield () => !fake || !ui.over.classList.contains('on');
+    fake = false; eye.intensity = 0;
+    ui.over.removeEventListener('click', back);
     ui.hold(false); tune.stop(0.02);
-    him.pos.set(was.x, 0, was.z); him.yaw = him.toYaw = was.yaw; him.awake = was.awake; him.play('idle', { fade: 0 });
-    v.fx.expo = look; v.fx.glitch = 0.9;
+    him.halt(); him.pos.set(x, 0, z); him.yaw = him.toYaw = yaw; him.awake = awake; him.play('idle', { fade: 0 }); him.think(function* () {}());
+    v.fx.glitch = 0.9;
     bells.set({ vol: 1.15, lp: 20000, t: 0.02 });
-    p.frozen = false; p.look = true; g.input.end(); g.input.lock();
-    if (was.awake) { yield 1.2; if (!inside) him.think(chasing()); }
+    p.frozen = false; p.look = g.input.enabled = true; g.input.end(); g.input.lock();
+    if (after) { yield 1.2; if (!inside) him.think(chasing()); }
   }
 
   function* riding() {

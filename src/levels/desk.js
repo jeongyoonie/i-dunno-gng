@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { clock, strip } from './nightjar.js';
 
-const V = (x, y, z) => new THREE.Vector3(x, y, z), INK = '#b4d2be', DARK = '#07100b';
+const V = (x, y, z) => new THREE.Vector3(x, y, z), DARK = '#07100b';
 
-export const SEAT = { x: -0.04, z: -44.56 };
+export const SEAT = { x: -0.04, z: -44.56 }, INK = '#b4d2be';
 export const hms = t => [t / 3600, t / 60 % 60, t % 60].map(n => String(Math.floor(n)).padStart(2, '0')).join(':');
 
 /** A picture tube with writing on it. show(['left|right', '!black on light', …], how many lines it has room for) */
@@ -69,7 +69,7 @@ export function office(L) {
   o.glass = d.parts.screen.getWorldPosition(V());
   o.headset = L.prop('headset', 0.02, -45.02, { y: 0.76, yaw: 0.25, live: true, solid: false }).obj;
   o.chair = L.prop('office_chair', 0.02, -44.05, { yaw: 2.9, live: true });
-  o.lamp = L.light({ x: -0.36, y: 1.2, z: -45.32, color: 0xffd9a0, i: 1.5, d: 4.2, mesh: d.parts.lamp });
+  o.lamp = L.light({ x: -0.36, y: 1.2, z: -45.32, color: 0xffd9a0, i: 2.2, d: 4.6, mesh: d.parts.lamp });
   const board = L.prop('status_board', 0, -46.98, { y: 2.74, face: 's', solid: false });
   o.board = terminal(2.3, 0.9);
   board.parts.screen.add(o.board);
@@ -79,10 +79,13 @@ export function office(L) {
   // ── Out of the window ──
   const c = document.createElement('canvas'), x = c.getContext('2d');
   c.width = 1024; c.height = 512;
-  x.fillStyle = '#8a8a88'; x.fillRect(404, 60, 176, 452);                    // one tower, and low roofs
-  x.fillStyle = '#5a5a5a'; for (let i = 0, a = 0; a < 1024; i++) { const w = 40 + i * 37 % 60; if (a + w < 400 || a > 590) x.fillRect(a, 396 - i * 29 % 40, w - 6, 200); a += w; }
-  for (let r = 0; r < 15; r++) for (let q = 0; q < 8; q++) { x.fillStyle = (r * 7 + q * 3) % 5 ? '#4c4e50' : '#606264'; x.fillRect(412 + q * 21, 74 + r * 22.4, 13, 12); }
-  const map = new THREE.CanvasTexture(c), far = (w, h, x, y, z, opt) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ fog: false, transparent: true, ...opt })); m.position.set(x, y, z); L.into.add(m); return m; };
+  const glow = x.createRadialGradient(512, 460, 0, 512, 460, 512);
+  glow.addColorStop(0, '#d8cfc4'); glow.addColorStop(1, '#d8cfc400');
+  x.fillStyle = glow; x.fillRect(0, 0, 1024, 512);
+  x.fillStyle = '#4a4b4d'; x.fillRect(404, 60, 176, 452);                    // one tower, and low roofs
+  x.fillStyle = '#303133'; for (let i = 0, a = 0; a < 1024; i++) { const w = 40 + i * 37 % 60; if (a + w < 400 || a > 590) x.fillRect(a, 396 - i * 29 % 40, w - 6, 200); a += w; }
+  for (let r = 0; r < 15; r++) for (let q = 0; q < 8; q++) { x.fillStyle = (r * 7 + q * 3) % 5 ? '#2a2c2e' : '#3a3c3e'; x.fillRect(412 + q * 21, 74 + r * 22.4, 13, 12); }
+  const map = new THREE.CanvasTexture(c), far = (w, h, x, y, z, opt) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ fog: false, transparent: true, depthWrite: false, ...opt })); m.position.set(x, y, z); L.into.add(m); return m; };
   map.colorSpace = THREE.SRGBColorSpace;
   o.town = far(128, 64, 1, 12, -137, { map });
   o.hers = far(1.6, 1.5, 5.06, 17.2, -136.5, { color: 0xffc070 });            // ninth floor
@@ -93,7 +96,7 @@ export function office(L) {
   /** 0 is night, 1 is morning. */
   o.day = k => {
     v.scene.background.setRGB(0.012 + k * 0.42, 0.0115 + k * 0.45, 0.013 + k * 0.47);
-    o.town.material.color.setRGB(0.016 + k * 0.5, 0.0165 + k * 0.53, 0.019 + k * 0.56);
+    o.town.material.color.setRGB(0.12 + k * 0.46, 0.112 + k * 0.49, 0.114 + k * 0.51);
     v.sky.intensity = 0.05 + k * 1.1;
     v.scene.fog.color.setRGB(k * 0.3, k * 0.31, k * 0.32);
     Object.assign(v.heroes[0], { intensity: k * 420, angle: 0.62, penumbra: 0.6 });

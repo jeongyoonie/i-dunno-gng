@@ -60,8 +60,9 @@ export default async (h, { shots } = {}) => {
   await h.reply(0, 90);
   // the log
   await step('no log', 30, "G.save.cp === 'log'");
-  await h.reply(0, 90);
+  await step('the log never ended', 90, 'G.asking');
   await pic('log');
+  await h.reply(0);
   await h.use(/form/);
   await h.run(0.5);
   await pic('form');
