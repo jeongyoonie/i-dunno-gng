@@ -230,6 +230,7 @@ function build(g, cp) {
 
   const arm = () => { ham.obj.visible = !p.hammer; };
   L.use({ at: ham.box.getCenter(V()), r: 0.2, label: 'Take the hammer', when: () => !p.hammer, act: () => { p.hammer = g.flags.hammer = true; arm(); a.play('pickup', { vol: 0.5 }); ui.note1(g.input.touch ? 'Hit swings it' : 'Click, or R, swings it'); } });
+  L.use({ at: [1.72, F + 1.15, -5.3], r: 0.4, first: 1, label: 'Unlock the door', when: () => f52.d.locked && p.pos.x > 1.71, act: () => { f52.d.shut = f52.d.locked = false; a.play('door_unlock', { at: f52.d.at, vol: 0.7 }); } });
   // the padlock takes blows like anybody else
   const hasp = { pos: V(0.4, F, -0.3), hard: true, hp: 2, update() {}, struck() { a.play('locker', { at: dc.at, vol: 0.9, rate: 1.3 }); if (!--hasp.hp) broken(); } };
   const broken = () => { hasp.dead = true; lock.visible = false; dc.locked = false; a.play('chain_snap', { at: dc.at, vol: 0.8 }); L.officer?.spots.push(cupboard); };
@@ -248,6 +249,7 @@ function build(g, cp) {
   });
   L.use({ at: [0.9, F + 1.4, 2.12], r: 0.14, dist: 1.2, label: 'Take the keys', when: () => solved && phase === 3, act: () => { L.tasks.forEach(t => t.stop()); g.did(); g.run(peel(), L); } });
 
+  place(d5, [-1.1, -27.4, 2.3, -22.16], { x: 0.6, z: -21.4, yaw: Math.PI }, { x: 0.6, z: -22.9 }, () => {});      // the landing
   /** The place you have shut yourself into, if you have. */
   const shutIn = () => places.find(r => r !== his && r.d.want < 0.5 && within(r, p.pos));
   const show = () => {
@@ -390,6 +392,7 @@ function build(g, cp) {
     for (let k = SEVEN; k <= END; k++) lamp(k).on = false;
     glass?.remove();
     d5.locked = false;
+    L.actors.push(hasp);
     held = new Held(L, { x: 2.35, y: F, z: -9.2, face: 'n' });
     for (const [kind, z, says] of [['a', -3.6, ['n1_telly', 'n3_involved']], ['b', -9.4, ['n5_up', 'n2_rung']]]) rows.push(new Neighbour(L, kind, { x: -0.72, y: F, z, face: 'e', says }));
     L.screamed = n => { if (held.dead || held.state !== 'idle') return; held.heardAt = { x: n.pos.x, z: n.pos.z }; held.heardT = g.time; held.think(held.hunt()); };
@@ -534,6 +537,7 @@ function build(g, cp) {
     let away = false;
     g.run(function* () { yield () => !away && gap(o.pos, p.pos) < 0.95 && L.sees(o.headAt, p.eye); o.take(); }, L);
     g.run(function* () {
+      yield 0.55;                                // whoever keeps running gets past him
       o.go(p.pos, { speed: 3.4, near: 0.4, clip: 'stalk' });
       yield () => p.pos.z < -22.55;
       d5.set(0, { speed: 7 });

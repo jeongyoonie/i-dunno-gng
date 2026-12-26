@@ -79,7 +79,7 @@ Assets come out of scripts in `tools/`. Tests drive the built game in headless C
 
 **Files:** `src/levels/2-stairs.js` (exports `stairs`), additions to `src/levels/nightjar.js`, `src/levels/index.js`, `test/play/2.mjs`.
 
-**Produces:** in `nightjar.js`, `landline(L, {obj, handset, at, say, cp, after})`: a telephone that rings (`ring_land`) until answered with E, checkpoints, sets `g.flags.leah`, plays Leah, and hangs up. Chapters 3, 4 and 6 use it.
+**Produces:** in `nightjar.js`, `landline(L, tel, {say, cp, after})`, where `tel` is a live `landline` prop: a telephone that rings (`ring_land`) until answered with E, checkpoints, sets `g.flags.leah`, plays Leah, and hangs up. Chapters 3, 4 and 6 use it.
 
 Checkpoints: `start` `stairs` `five` `hammer` `keys` (the peel). `new Level(g, {peels: true})` from the start.
 

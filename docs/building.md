@@ -47,7 +47,7 @@ once a frame at most. A scene dies with its level.
 
 ## Places
 
-`L.room({x0,z0,x1,z1,y,h,wall,floor,ceil,skirt,sides})` a box you stand in · `L.hole({x,z,y,face,w,h,sill})` · `L.box(tex, x0,y0,z0, x1,y1,z1, {solid, floor})` · `L.ground(tex, x0,z0,x1,z1,{y,surf})` ·
+`L.room({x0,z0,x1,z1,y,h,wall,floor,ceil,skirt,sides})` a box you stand in · `L.hole({x,z,y,face,w,h,sill,jamb})` · `L.box(tex, x0,y0,z0, x1,y1,z1, {solid, floor})` · `L.ground(tex, x0,z0,x1,z1,{y,surf})` ·
 `L.stairs({x0,z0,x1,z1,y0,y1,axis})` · `L.prop(name, x, z, {y,yaw,face,solid,live,scale,tilt})` → `{obj, parts, box}` (**`live: true` if you will ever move it**; `parts.lamp` for the child `x__lamp`) ·
 `L.door({x,z,y,face,prop,w,h,hinge,swing,open,locked,num,label,on})` → `.set(0‥1,{speed,quiet})`, `.locked` (`false`, a sentence, or `'never'` = not usable), `.shut = true` keeps actors out ·
 `L.decal(name, x,y,z, face, {w,h,rot})` · `L.sign(text, x,y,z, face, {w,h,fg,bg})` · `L.light({x,y,z,color,i,d,kind,on,mesh,buzz})` (`kind`: steady tube dying tv; i ≈ 3–8; only the best six burn at once) ·
@@ -67,7 +67,7 @@ once a frame at most. A scene dies with its level.
 ## Trying it
 
 `node build.mjs --dev`, then a script using `test/kit.mjs` (no GPU here, so time moves only when you say): `h.go(chapter, cp)`, `h.run(secs, 'JS that ends it early')`, `h.put(x,y,z,yawDeg,pitchDeg)`,
-`h.key('KeyQ', true)`, `h.press('KeyE')`, `h.reply(0)`, `h.js(fn)`, `h.shot('name')` → `.shots/name.png`. On foot, with the real controls: `h.walk(x, z)`, `h.use(/label/)`, `h.face(x, y, z)`, `h.next(n)`.
+`h.key('KeyQ', true)`, `h.press('KeyE')`, `h.reply(0)`, `h.js(fn)`, `h.shot('name')` → `.shots/name.png`. On foot, with the real controls: `h.walk(x, z)` (`{straight: true}` where the path finder knows no way: stairs, holes), `h.use(/label/)`, `h.face(x, y, z)`, `h.next(n)`.
 `test/play/N.mjs` plays chapter N through that way, as `test/play/1.mjs` does: `node test/play.mjs N --shots`. It fails when anything is out of reach, which is how blocked doorways are found. `node test/monkey.mjs N` starts every checkpoint of chapter N cold and leans on the keyboard for two minutes: nothing may throw or leave the player stuck. `window.G` is the game. `python3 test/tile.py sheet name name…` tiles pictures.
 **Look at your pictures.** Every room from where the player stands, light on and off, and every scare at the moment it happens. `h.bad` must be empty.
 
