@@ -165,7 +165,7 @@ function build(g, cp) {
   const shine = v.heroes[1];
   shine.position.set(G12.x + 0.4, 2, N_ROW + 2.4); shine.target.position.set(G12.x, 0.4, BANK); shine.target.updateMatrixWorld(); shine.color.set(0xffc58a); shine.angle = 0.6; shine.penumbra = 0.5;
   const tool = L.prop('cutters', 27.1, -69.5, { y: 0.87, yaw: 0.5, live: true, solid: false }), sheet = shroud(L, 28.85, -69.25);
-  twelve.panel.attach(L.decal('notice_a', G12.x - 0.5, 1.2, N_ROW - 0.07, 'n', { w: 0.3, h: 0.42 }));      // on the inside of the door: you see it once you are shut in
+  twelve.panel.attach(L.decal('notice_a', G12.x - 0.5, 1.2, N_ROW - 0.11, 'n', { w: 0.3, h: 0.42 }));      // on the inside of the door: you see it once you are shut in
 
   // ── The underpass, inside: a tube every five metres, and a blue light where it comes out ──
   let tubes;
@@ -207,7 +207,7 @@ function build(g, cp) {
     g.todo('come');
     yield g.say('op_3_come');
     g.run(g.stray(['dog_far', 'bottle', 'drip_2', 'cat', 'pipe_2'], 15, 36, 0.4), L);
-    yield* g.wait(() => p.pos.z < -20.5, ['op_3_come'], 24);
+    yield* g.wait(() => p.pos.z < -20.5, ['op_3_come'], 20);
     yield* calling();
   }
 
@@ -244,7 +244,8 @@ function build(g, cp) {
   function* after() {
     g.todo('come');
     g.run(queueing(), L);
-    yield* g.wait(() => p.pos.z < -66.4 || p.pos.x > SIDE + 0.4, ['op_3_come'], 26);
+    g.run(function* () { yield () => p.pos.z < -49.5 && !facing(swings.obj.position, 0.1); creak.stop(0.02); swinging = swings.parts.swing_l.rotation.x = 0; }, L);
+    yield* g.wait(() => p.pos.z < -66.4 || p.pos.x > SIDE + 0.4, ['op_3_come'], 20);
     yield* chained();
   }
 
@@ -271,7 +272,7 @@ function build(g, cp) {
     g.did();
     yield g.say('op_3_chain');
     g.todo('cutters');
-    yield* g.wait(() => got, ['op_3_chain'], 24);
+    yield* g.wait(() => got, ['op_3_chain'], 20);
   }
   L.use({ at: [0, 1.1, BANK - 0.2], r: 0.5, dist: 2.1, label: 'Open the gate', when: () => !got, act: () => { a.play('door_locked', { at: chain.position, vol: 0.8 }); p.noise(5); ui.note1('It’s chained.'); } });
   L.use({ at: tool.box.getCenter(V()), r: 0.3, label: 'Take the bolt cutters', when: () => !got, act: () => { got = true; tool.obj.visible = false; a.play('door_unlock', { at: tool.obj.position, vol: 0.7, rate: 0.7 }); return shut(); } });
@@ -280,8 +281,8 @@ function build(g, cp) {
   // ── 4. Garage 12 ──
   function* shut() {
     const t = g.time, at = V(G12.x, 1.2, N_ROW), deep = () => p.pos.z < N_ROW - 1.9;
-    g.did();
-    a.fadeBus('amb', 0, 0.7);
+    g.did(); g.hush();
+    a.fadeBus('amb', 0, 0.7); for (const h of crowd) h.tune.set({ vol: 0, t: 0.6 });
     yield () => (g.time > t + 1.7 || p.pos.z > N_ROW - 2.7) && deep();
     // the loud one
     jammed = true;
@@ -294,21 +295,27 @@ function build(g, cp) {
     for (const h of crowd) if (!h.dead && (h === crowd[3] || h.pos.z < N_ROW)) { h.mind?.stop(); h.halt(); h.state = 'idle'; h.play('idle'); place(h, h === crowd[3] ? 19.4 : h.home.x, h === crowd[3] ? N_ROW - 2.6 : h.home.z, 0); }
     for (const k of [0.4, 0, 0.7, 0.2, 1]) { g.lightHealth = k; yield 0.11; }
     yield 0.9;
+    for (const h of crowd) if (!h.dead) h.tune.set({ vol: h.vol, t: 6 });
     // somebody has been under that sheet all along, and it is their turn
-    last.vol = 1.2; last.tune.set({ vol: 1.2, t: 1.5 });
-    g.hear('music', 2);
-    const t1 = g.time;
-    yield () => !L.seen(sheet.at, 0.15) || g.time > t1 + 7;
-    a.play('cloth', { at: sheet.at, vol: 1.3, rate: 0.7 });
-    g.tween(sheet.obj.scale, 'y', 0.05, 0.45); g.tween(sheet.obj.scale, 'x', 1.7, 0.45); g.tween(sheet.obj.scale, 'z', 1.7, 0.45);
-    sheet.solid.on = false;
-    last.mixer.timeScale = 1; last.loops[1].set({ vol: 0.5 });
+    if (last.queue) {
+      last.tune.set({ vol: 1.2, t: 1.5 });
+      g.hear('music', 2);
+      const t1 = g.time;
+      yield () => !L.seen(sheet.at, 0.15) || g.time > t1 + 7;
+      bare();
+    }
     let ready = 0;                               // time to look at it, and to think of the door
     yield () => (ready += (L.seen(last.headAt) ? 1 : p.loudBefore > 9 ? 1.5 : 0.3) * g.dt) > 3.6;
     last.queue = false;
     yield () => !jammed;
     yield* back();
   }
+  const bare = () => {
+    a.play('cloth', { at: sheet.at, vol: 1.3, rate: 0.7 });
+    for (const [k, to] of [['y', 0.05], ['x', 1.7], ['z', 1.7]]) g.tween(sheet.obj.scale, k, to, 0.45);
+    sheet.solid.on = false;
+    last.vol = 1.2; last.mixer.timeScale = 1; last.loops[1].set({ vol: 0.5 });
+  };
   const lift = L.use({ at: [G12.x + 0.2, 0.75, N_ROW - 0.1], r: 0.55, dist: 2, hold: 4, label: 'Lift the door', when: () => jammed, act: () => { jammed = false; g.tween(twelve, 'k', 1, 0.6); a.play('shutter', { at: twelve.at, vol: 1.1, ref: 3 }); } });
 
   // ── The way back, between open doors, and the chain ──
@@ -323,7 +330,7 @@ function build(g, cp) {
       a.play('knock_metal', { at: twelve.at, vol: 1.3, ref: 5 }); g.hear('three knocks');
       L.decal('footprints_wet', G12.x - 0.2, 0, N_ROW + 1.1, 'u', { rot: 0.05 }); L.decal('footprints_wet', G12.x + 1, 0, N_ROW + 2.4, 'u', { rot: E });
     }, L);
-    yield* g.wait(() => cut, ['op_3_come'], 26);
+    yield* g.wait(() => cut, ['op_3_come'], 20);
     a.play('chain_snap', { at: chain.position, vol: 1.2, ref: 3 }); p.noise(12);
     chain.visible = false;
     yield 0.5;
@@ -388,7 +395,6 @@ function build(g, cp) {
     const s = v.heroes[0], { x, z } = p.pos, north = Math.cos(p.yaw), k = him.up * clamp((north - 0.26) / 0.35, 0, 1);
     him.off += (Math.min(him.off, near) - him.off) * Math.min(1, dt);
     you.obj.visible = !one; him.obj.visible = k > 0.01;
-    you.pos.set(x, 0, z); you.yaw = you.toYaw = p.yaw + Math.PI;
     him.pos.set(clamp(x + him.side * him.off, -1.35, 1.35), 0, z + (one ? 0 : 0.2)); him.yaw = him.toYaw = Math.PI;
     him.obj.scale.set(him.side > 0 ? -1 : 1, Math.max(0.01, k), 1);
     // you stop, and he takes one step more; you stay, and he bends down to you
@@ -403,7 +409,7 @@ function build(g, cp) {
     tubes[lamp].i = north < 0.6 ? 3 : 0.7;
     if (him.up) {
       g.scare = Math.max(g.scare, 0.55 + 0.35 * him.up);
-      if (there && north < 0.2) {
+      if (there && north < -0.17) {
         there = false; turned++; g.stats.turnsSomebody++;
         prints.forEach((q, i) => { q.position.set(x + Math.sin(i * 1.7) * 0.05, 0.006, z + 1.5 + i * 2.4); q.visible = q.position.z < BANK - 1; });
         him.breath?.set({ vol: 0, t: 0.05 }); g.hush();
@@ -439,10 +445,11 @@ function build(g, cp) {
     if (watched) { looked += dt; away = 0; } else away += dt;
     // its light behind you
     const s = v.heroes[0], on = lit.visible && z > -31;
+    you.pos.set(x, 0, z); you.yaw = you.toYaw = p.yaw + Math.PI; you.obj.scale.y = p.height / 1.62;
     if (lamp < 0) {
-    you.obj.visible = on;
-    if (on) { you.pos.set(x, 0, z); you.yaw = you.toYaw = p.yaw + Math.PI; s.position.set(0, 5.4, -0.6); s.target.position.set(0, 0, -24); s.target.updateMatrixWorld(); s.color.set(0xffd9a0); s.angle = 0.75; s.penumbra = 0.6; }
-    s.intensity += ((on ? 420 : 0) - s.intensity) * Math.min(1, dt * 14);
+      you.obj.visible = on;
+      if (on) { s.position.set(0, 5.4, -0.6); s.target.position.set(0, 0, -24); s.target.updateMatrixWorld(); s.color.set(0xffd9a0); s.angle = 0.75; s.penumbra = 0.6; }
+      s.intensity += ((on ? 420 : 0) - s.intensity) * Math.min(1, dt * 14);
     } else shade(dt);
     // garage doors, the gate under the road
     if (jammed) {
@@ -461,6 +468,7 @@ function build(g, cp) {
     blue.i = at === 'tunnel' ? 9 * beat : 0; help.visible = at === 'tunnel'; help.material.color.copy(BLUE).multiplyScalar((0.12 + beat) * 1.1);
     // who can be made out
     for (const h of L.actors) if (h.tune) { const d = gap(h.pos, eye); h.obj.visible = d < (z > APRON ? 21 : 15) && (d < 3 || facing(h.pos, -0.1)); }
+    if (!last.queue && sheet.solid.on) bare();   // you hit it
     if (wait3.some(h => !h.queue)) wait3.forEach(h => { h.queue = false; });
     for (const h of wait3) if (h.queue) { const d = gap(h.pos, p.pos); h.watch = clamp((6 - d) / 2, 0, 1); if (d < 1.4) h.queue = false; }
     // a swing with nobody on it, and a roundabout with somebody
@@ -505,7 +513,7 @@ function shroud(L, x, z) {
   const q = new THREE.CylinderGeometry(1, 1, 1, 40, 26, true), { position: at, uv } = q.attributes, dark = new Float32Array(at.count * 3);
   for (let i = 0; i < at.count; i++) {
     const t = 0.5 - at.getY(i), th = Math.atan2(at.getZ(i), at.getX(i)), fold = (Math.sin(th * 7) * 0.6 + Math.sin(th * 11 + 2) * 0.4) * Math.max(0, t - 0.12);
-    const r = (t < 0.09 ? 0.135 * Math.sqrt(1 - (1 - t / 0.09) ** 2) : t < 0.24 ? 0.135 + ((t - 0.09) / 0.15) ** 1.7 * 0.16 : 0.295 + (t - 0.24) * 0.1) + fold * 0.075 + 0.19 * Math.exp(-(((t - 0.125) / 0.05) ** 2) - ((th - E) / 0.42) ** 2);      // and what it has in its mouth
+    const r = (t < 0.09 ? 0.135 * Math.sqrt(1 - (1 - t / 0.09) ** 2) : t < 0.24 ? 0.135 + ((t - 0.09) / 0.15) ** 1.7 * 0.16 : 0.295 + (t - 0.24) * 0.1) + fold * 0.075 + 0.22 * Math.exp(-(((t - 0.13) / 0.065) ** 2) - ((th - E + 0.25) / 0.55) ** 2);      // and what it has in its mouth
     at.setXYZ(i, Math.cos(th) * r * 1.12, 0.09 + 1.74 * (1 - t), Math.sin(th) * r * 0.92);
     uv.setXY(i, uv.getX(i) * 2.2, uv.getY(i) * 1.8);
     dark.fill(0.62 + fold * 0.45, i * 3, i * 3 + 3);
