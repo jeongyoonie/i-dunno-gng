@@ -9,7 +9,8 @@ Older notes (decisions, failed attempts): `git show 24937da:HANDOFF.md`.
 
 ## Chapter 4
 
-- `node test/play.mjs 4` passes, start to end. Being finished now: random play, fairness, draw calls, a look at every scene.
+- Finished. `node test/play.mjs 4 --units=0|1|3` and random play pass. Every scene looked at.
+- Fairness, by a player made of code: careful or hesitant gets behind all three every time; spotted at three metres and running within a second mostly gets away (units go where they last saw or heard you, not where you are); walking up to a face is caught.
 
 ## Chapters 5 and 6 (task 7)
 
@@ -21,8 +22,8 @@ Older notes (decisions, failed attempts): `git show 24937da:HANDOFF.md`.
 
 ## Leftovers
 
-- `docs/assets.md` lacks the new clips (`you` walk; units `run`, `gasp`, `torch`/`beam`). Black patches on the phone hand's fingertips in the underpass. The neighbours' `reveal` was seen only in the test room.
-- Random play and draw calls have not been run since the people and chapter 4 were merged. Up to 373 draw calls in flat 52 (the plan's limit is 220).
+- Black patches on the phone hand's fingertips in the underpass. The neighbours' `reveal` was seen only in the test room.
+- Busiest views: 304 draw calls in flat 52, 289 in the fifth-floor corridor, 259 at the start of chapter 4 (the plan's limit is 220; half of them are shadows), at most 217 000 triangles (limit 200 000). Everywhere else is inside the limit.
 - Never checked by anybody: the sound by ear, a real graphics card, touch.
 
 ## Exact next steps
