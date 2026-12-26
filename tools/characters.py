@@ -608,19 +608,19 @@ def held_cords(p):
         A, B = H(a), H(b); k = {'thigh_r': (.38, .92), 'lowerarm_l': (.12, 1.), 'upperarm_l': (.2, .85), 'calf_l': (.45, .98), 'lowerarm_r': (.68, 1.)}[a]
         s = a[-1]; own = [a, b] + [f'lowerarm_{s}'] * ('arm' in a)
         C.append(taut(around(A + (B - A) * k[0], A + (B - A) * k[1], r, turns, at, tip), surface(p, *own), CURL * .45 + .006 * (a == 'thigh_r'), step))
-    m = MOUTH
-    return C, [m + [-.010, .030, -.020], m + [-.016, -.012, -.040], m + [-.024, -.038, -.080], m + [-.026, -.042, -.150], m + [-.012, -.038, -.215], m + [.018, -.030, -.225], m + [.042, -.010, -.180], C[0][0][0] + [.004, -.006, -.004]]
+    m, q = MOUTH, C[1][0]
+    return C, [m + [-.010, .030, -.022], m + [-.016, -.012, -.044], m + [-.028, -.038, -.090], m + [-.038, -.044, -.155], m + [-.024, -.042, -.212], m + [.014, -.036, -.235], m + [.060, -.018, -.240], q[np.linalg.norm(q - [.115, -.12, 1.285], axis=1).argmin()]]
 
 
-MOUTH, CUP = np.array([.004, -.127, 1.554]), .076
-OUT = unit(np.array([.24, -.68, .69]))                            # the way the handset leaves it, and what the earpiece looks at
-FACE = unit(np.array([-.35, -.6, -.7]) - OUT * (np.array([-.35, -.6, -.7]) @ OUT))
+MOUTH, CUP = np.array([.004, -.127, 1.552]), .092
+OUT = unit(np.array([.28, -.80, .52]))                            # the way the handset leaves it, and what the earpiece looks at
+FACE = unit(np.cross(np.cross(OUT, [-.45, -.55, -.70]), OUT))
 
 
 def handset(n, fine=1):
     """The end of it that did not go down. 'h' = the same points lying on a table: x along it, z up its back."""
     sec = lambda x, w, h, z: [np.r_[x, w * np.sign(np.cos(a)) * abs(np.cos(a)) ** .7, z + h * np.sign(np.sin(a)) * abs(np.sin(a)) ** .7] for a in np.linspace(0, 2 * np.pi, n, endpoint=False)]
-    bar = [sec(*q) for q in ((.1062, .0001, .0001, .008), (.106, .016, .008, .008), (.100, .0225, .0125, .007), (.078, .0235, .0135, .007), (.050, .0170, .0118, .012), (.018, .0158, .0110, .014), (-.03, .0158, .0110, .014))]
+    bar = [sec(*q) for q in ((.1222, .0001, .0001, .008), (.122, .016, .008, .008), (.116, .0225, .0125, .007), (.094, .0235, .0135, .007), (.064, .0170, .0118, .012), (.025, .0158, .0110, .014), (-.045, .0158, .0110, .013))]
     pro = [(.0245, -.0145), (.0262, -.012), (.0262, -.004), (.0235, .006), (.017, .014)] if fine == 1 else [(.0238, -.0145), (.0252, -.0140), (.0262, -.0125), (.0263, -.004), (.0255, .001), (.0225, .008), (.017, .014)]
     cup = [[(CUP + r * math.cos(a), -r * math.sin(a), z) for a in np.linspace(0, 2 * np.pi, n + 4, endpoint=False)] for r, z in pro]
     cup = [[(CUP, 0, -.0118)] * (n + 4), [(CUP + .0205 * math.cos(a), -.0205 * math.sin(a), -.0118) for a in np.linspace(0, 2 * np.pi, n + 4, endpoint=False)]] + cup
@@ -640,18 +640,18 @@ def held_rags(p, cords):
     t = t.keep((far < .5)[t.f].all(1) & (t.pt['b'][t.f].mean(1)[:, 2] > -.55)).subdivide(1)
     b = t.pt['b']; x, z = b[:, 0], b[:, 2]; sh, el = np.array([.168, -.015, .525]), np.array([.313, -.013, .349])
     arm = ((np.c_[np.abs(x), b[:, 1:]] - sh) @ (el - sh)) / ((el - sh) @ (el - sh))
-    fray = noise(b, .05, 41, 2, stretch=(1, 1, .12)); rag = noise(b, .045, 42, 2)
-    s = np.interp(x, [-.16, -.10, -.03, .04, .12, .2], [.80, .60, .50, .455, .425, .41]) + .012 * rag - z                      # neckline
-    s = np.minimum(s, np.where((x < -.14) & (z > .25), .72 - arm + .22 * noise(b, .05, 43, 2, stretch=(.12, 1, .12)), 9) * .22)                                   # one sleeve
-    s = np.minimum(s, z - np.where(x > 0, -.17, -.29) - .11 * fray)                                                             # legs
+    fray = noise(b, .036, 41, 2, stretch=(1, 1, .08)); rag = noise(b, .045, 42, 2)
+    s = np.interp(x, [-.16, -.10, -.03, .04, .12, .2], [.80, .60, .50, .455, .425, .41]) + .020 * rag - z                      # neckline
+    s = np.minimum(s, np.where((x < -.14) & (z > .25), .80 - arm + .40 * noise(b, .036, 43, 2, stretch=(.1, 1, .1)), 9) * .22)                                   # one sleeve
+    s = np.minimum(s, z - np.minimum(np.where(x > 0, -.19, -.30) + .20 * fray, -.10))                                                             # legs
     for c, r in (((-.125, -.07, .345), (.05, .08, .055)), ((.10, .09, .33), (.06, .08, .07)), ((.15, -.07, -.09), (.035, .08, .05)), ((-.10, .08, -.16), (.05, .07, .07))):
         s = np.minimum(s, (np.linalg.norm((b - c) / r, axis=1) - 1 + .45 * rag) * .04)
     d = np.min([to_path(t.v, q)[0] for q, _ in cords[1:4]], 0)
-    t.v = t.v + t.normals() * (.004 + .012 * smooth(d, .010, .035))[:, None]
+    t.v = t.v + t.normals() * (.004 + .009 * smooth(d, .010, .035))[:, None]
     t.pt['bind'] = smooth(d, .013, .007)[:, None]
     g = biggest(cut(t, s))
     pin = np.maximum(g.pt['bind'][:, 0], smooth(g.pt['b'][:, 2], .50, .54) * (g.pt['b'][:, 0] < -.05))
-    return drape(g, [p.geo('body').decimate(9000)], pin=pin, frames=40, mass=.3, stiff=18, bend=.8, grow=.10, damp=6, gap=.003)
+    return drape(g, [p.geo('body').decimate(9000)], pin=pin, frames=44, mass=.3, stiff=18, bend=.8, grow=.07, damp=6, gap=.003)
 
 
 def hidden(g, over, margin=.04):
@@ -686,7 +686,7 @@ def held_model():
     front, hands, feet = smooth(-b[:, 1], .0, .08) * smooth(z, .57, .63), smooth(x, .40, .43) * (z < .3), z < -.72
     P['skin'] = g.decimate(4800, dense=np.max([front, hands * .72, feet * .35, .05 + .25 * (z > .55)], 0)), g
     t = p.geo('helper-upper-teeth', 'helper-lower-teeth'); P['teeth'] = t, t.subdivide(1)
-    P['rag'] = rag.decimate(1350), rag
+    P['rag'] = rag.decimate(1750), rag
     P['handset'] = handset(9), handset(16, 2)
     q = lambda n: np.c_[np.full(n, 5.), np.zeros(n), np.linspace(0, TILE * .011, n)]                                # the tiles, out of everybody's way
     out = lambda n: np.tile([0, -1., 0], (n, 1))
@@ -716,7 +716,7 @@ def held_model():
     head = np.eye(len(r.names))[r.i('head')]
     for c in cords:
         c.pt['w'] = on(c.pt['q']); onto(c, P['cord'][0])
-    c = curls(loop, .013); k = smooth(c.pt['along'], .1, 1); c.pt['w'] = (1 - k) * head + k * on(loop[-1][None]); onto(c, P['wire'][0]); cords.append(c)
+    c = curls(loop, .013); k = smooth(c.pt['along'], .1, .9); c.pt['w'] = (1 - k) * head + k * on(loop[-1][None]); onto(c, P['wire'][0]); cords.append(c)
     P['handset'][0].pt['w'] = np.tile(head, (len(P['handset'][0].v), 1)); P['teeth'][0].pt['w'] = np.tile(head, (len(P['teeth'][0].v), 1))
     return join(*[Geo(g.v, g.f, {'w': g.pt['w']}, {'uv': g.uv['uv']}) for g in [P[k][0] for k in ('skin', 'teeth', 'rag', 'handset')] + cords]), im, r
 
@@ -726,7 +726,7 @@ def held():
     export('held', {'held': g}, [('held', im)], r, held_clips(r))
 
 
-COLD = ('5b676c', '55484f', '3f4a4d', '364250', '2a2a30')
+COLD = ('434e53', '43353d', '2d3639', '27323f', '1d1d23')
 
 
 def held_paint(P, S):
@@ -734,16 +734,16 @@ def held_paint(P, S):
     for k, (lo, hi) in P.items():
         b = bake(lo, hi, S); t, q, ao = Paint(b, S), b['P'], b['ao'][:, 0]
         if k == 'skin':
-            skin(t, b, '7d8b8f', COLD)
+            skin(t, b, '5c686c', COLD)
             m, c = b['mask'], b['b']; x = np.abs(c[:, 0])
-            t.mix('43343f', np.maximum(smooth(c[:, 2], -.40, -.76), smooth(x, .36, .44) * (c[:, 2] < .3)) * (.75 + .3 * noise(q, .05, 51)), .45)       # what blood there was has gone down
+            t.mix('2e222c', np.maximum(smooth(c[:, 2], -.40, -.76), smooth(x, .36, .44) * (c[:, 2] < .3)) * (.75 + .3 * noise(q, .05, 51)), .45)       # what blood there was has gone down
             r = np.sqrt(((x - .033) / .021) ** 2 + ((c[:, 2] - .7335) / .015) ** 2) + 9 * (c[:, 1] > -.09)
-            t.mix('474d55', smooth(r, 1.5, .9) * .75); t.mix('8b9294', smooth(r, .85, .1) * .55, .32)                  # over the holes the skin is thin, and shines
-            t.mix('3c2a31', np.exp(-((c[:, 2] - .7305) / .0012) ** 2) * smooth(r, 1., .7) * .6)
-            t.mix('4c333a', m[:, 0] * .9, .3)
-            t.mix('4a2b2f', smooth(noise(c, .012, 52, 2), .1, .8) * np.exp(-((x - .030) / .012) ** 2 - ((c[:, 2] - .655) / .03) ** 2) * (c[:, 1] < -.08), .3)     # the corners have torn
+            t.mix('22262b', smooth(r, 1.7, 1.) * .85); t.mix('6f787a', smooth(r, .95, .1) * .8, .34)                  # over the holes the skin is thin, and shines
+            t.mix('2a1a20', np.exp(-((c[:, 2] - .7305) / .0011) ** 2) * smooth(r, 1., .7) * .7)
+            t.mix('33212a', m[:, 0] * .9, .3)
+            t.mix('361a1d', smooth(noise(c, .012, 52, 2), .1, .8) * np.exp(-((x - .030) / .012) ** 2 - ((c[:, 2] - .655) / .03) ** 2) * (c[:, 1] < -.08), .3)     # the corners have torn
             t.mix('120a0b', smooth(m[:, 5], .2, .7), .25)
-            t.mix('3d2a35', b['bite'][:, 0] * .8, .5)
+            t.mix('261820', b['bite'][:, 0] * .85, .5)
             t.mix('24221f', smooth(m[:, 3], .3, .7) * .8, .4)
             t.mix('1f1c18', smooth(q[:, 2] + .03 * noise(q, .04, 53), .10, .01) * .75, .7)
             t.h += noise(q, .006, 54, 2) * .0002
@@ -751,12 +751,12 @@ def held_paint(P, S):
             t.mix('6b5f45', 1, .3); t.mix('1f1509', smooth(noise(q, .01, 20), 0, .8) * .8)
         elif k == 'rag':
             c = b['b']; a = np.where(np.abs(c[:, 1]) > .06, c[:, 0], c[:, 1])
-            t.mix('4b4740', 1, .85); t.mix('343c40', smooth(np.abs((a / .026) % 1 - .5), .22, .30) * .6)                        # pyjamas, once
-            t.mix('25211c', smooth(noise(q, .16, 55), -.3, .7) * .75, .6); t.mix('2a1c14', smooth(noise(q, .06, 56), .2, .8) * .6)
-            t.mix('17130f', smooth(c[:, 2] + .08 * noise(q, .06, 57), -.10, -.34) * .8)
+            t.mix('2d2822', 1, .85); t.mix('3b3b3a', smooth(np.abs((a / .026) % 1 - .5), .22, .30) * .6)                        # pyjamas, once
+            t.mix('181511', smooth(noise(q, .16, 55), -.3, .7) * .75, .6); t.mix('1e130d', smooth(noise(q, .06, 56), .2, .8) * .6)
+            t.mix('0f0c0a', smooth(c[:, 2] + .08 * noise(q, .06, 57), -.10, -.34) * .8)
             t.h += noise(q, .02, 58, 3) * .0008
         elif k == 'handset':
-            h = b['h']; t.mix('a39a80', 1, .32); t.mix('6d5f45', smooth(noise(q, .03, 59), .0, .9) * .6, .4)
+            h = b['h']; t.mix('857c66', 1, .32); t.mix('574b36', smooth(noise(q, .03, 59), .0, .9) * .6, .4)
             t.mix('3a2f24', smooth(h[:, 0] + .008 * noise(q, .012, 60), .025, .0) * .85, .15)                                     # as far as the teeth: wet
             u, v = h[:, 0] - CUP, h[:, 1]; face = h[:, 2] < -.0112
             hole = np.min([np.hypot(u - a * math.cos(o), v - a * math.sin(o)) for a, n in ((0, 1), (.0068, 6), (.0135, 11)) for o in 2 * np.pi * np.arange(n) / n], 0)
@@ -764,10 +764,10 @@ def held_paint(P, S):
         elif k == 'cord':
             h = q - [5, 0, 0]; th = np.degrees(np.arctan2(h[:, 0], -h[:, 1])); c = h[:, 2] / .011 + th / 360
             d = np.abs((c % 1) - .5) / .27
-            t.mix('15120f', 1, .8); t.mix('a89f86', smooth(d, 1.05, .85), .35); t.mix('5d523e', smooth(d, .45, 1.) * (d < 1.05) * .8)
-            t.mix('4a3f2e', smooth(noise(q, .03, 61), .1, .9) * .6); t.h += np.sqrt(np.clip(1 - d ** 2, 0, 1)) * .0018
+            t.mix('100e0c', 1, .8); t.mix('766d59', smooth(d, 1.05, .85), .4); t.mix('453c2d', smooth(d, .45, 1.) * (d < 1.05) * .8)
+            t.mix('3a3123', smooth(noise(q, .03, 61), .1, .9) * .6); t.h += np.sqrt(np.clip(1 - d ** 2, 0, 1)) * .0018
         else:
-            t.mix('a89f86', 1, .35); t.mix('5d523e', smooth(noise(q, .008, 62), 0, .9) * .5)
+            t.mix('766d59', 1, .4); t.mix('453c2d', smooth(noise(q, .008, 62), 0, .9) * .5)
         if k not in ('cord', 'wire'):
             t.mul(.16 + .84 * ao ** 1.4)
         out.append((b, t))
@@ -823,19 +823,19 @@ def ear_paint(P, S, solid):
     out = []
     for k, (lo, hi) in P.items():
         b = bake(lo, hi, S, .004); t, q = Paint(b, S), b['P']
-        lamp, eye = unit(np.array([-.62, -.30, .72])), unit([0, -EAR[1] * 1.5, 0] - q * [1, 1, 1])       # the light from the end of the corridor, round the edge of the door frame
+        lamp, eye = unit(np.array([-.50, -.62, .60])), unit([0, -EAR[1] * 1.5, 0] - q * [1, 1, 1])       # the light from the end of the corridor, round the edge of the door frame
         if k == 'ear':
             skin(t, b, '84776a'); f, e, ao = b['flat'][:, 0], b['ear'][:, 0], b['ao'][:, 0]
             t.mix('7a4d45', e * .45); t.mix('7f3f39', e * smooth(noise(q, .012, 71), -.1, .8) * .55)          # worn raw
             t.mix('5a2622', np.clip(4 * f * (1 - f), 0, 1) * .75, .25); t.mix('c4b8a0', smooth(f, .6, 1.) * .8, .12)       # where it is pressed the blood has gone out of it
-            lock_ = noise(q + .003 * noise(q, .02, 72)[:, None], .006, 73, 2, stretch=(1, 1, .07))
+            lock_ = noise(q + .003 * noise(q, .02, 72)[:, None], .0034, 73, 3, stretch=(1, 1, .06), gain=.8)
             line = q[:, 2] - .7 * np.maximum(q[:, 0] - .012, 0) + .004 * noise(q, .012, 74)
-            hair = np.maximum(smooth(lock_, -.25, .15) * smooth(line, .032, .048), smooth(lock_, -.15, .25) * smooth(-q[:, 0] + .003 * noise(q, .012, 77), .027, .040) * smooth(q[:, 2], -.045, -.02)) * (1 - e)
-            t.mix('14110e', hair * .95, .22); t.h += hair * .0008 * smooth(lock_, -.2, .6)
+            hair = np.maximum(np.maximum(smooth(lock_, -.45, -.05), smooth(line, .045, .07) * .9) * smooth(line + .010 * lock_, .030, .042), smooth(lock_, -.35, .1) * smooth(-q[:, 0] + .003 * noise(q, .012, 77), .027, .040) * smooth(q[:, 2], -.045, -.02)) * (1 - e)
+            t.mix('1b1713', hair * .95, .24); t.h += hair * .0006 * lock_
             d, i = cells(q, .006, 75, 2); drop = smooth(d[:, 0], .34, .10) * ((i[:, 0] * 7919 % 10) < 4) * (1 - f)            # and it is running with water
             run = smooth(np.abs(noise(q, .02, 76, 1, stretch=(1, 1, .10))), .07, .0) * (1 - hair)
             t.h += drop * .0006 + run * .0002; t.rough += (.06 - t.rough) * np.clip(np.maximum(drop, run) + .35, 0, 1)
-            t.mul(.10 + .90 * ao[:, None] ** 1.6); t.mix('080304', smooth(ao, .28, .08), .3)
+            t.mul(.25 + .75 * ao[:, None] ** 1.2); t.mix('080304', smooth(ao, .22, .05), .3)
         else:
             t.mix('15120f', 1, .2); ao, e = np.ones(len(q)), np.zeros(len(q))
         # no light in the scene gets to this side of him: draw it on
@@ -849,7 +849,7 @@ def ear_paint(P, S, solid):
         thin[on] = [math.exp(-(x or 9) / .0035) for x in (hit(a, d, .03) for a, d in zip((b['P'][on] - b['N'][on] * .0008).tolist(), (-b['N'][on]).tolist()))]
         sun = sun if k == 'ear' else 1.
         shine = np.maximum((N * unit(lamp + eye)).sum(1), 0) ** (2 / np.maximum(t.rough, .1) ** 2.2) * (1.1 - t.rough)
-        lit = base_ * (.07 * ao + 1.25 * sun * np.maximum(N @ lamp, 0))[:, None] * [.92, 1., .86] + (thin * e * .10)[:, None] * [1, .16, .07] + (.42 * sun * shine)[:, None] * [.92, 1., .92]
+        lit = base_ * (.15 * ao + 1.15 * sun * np.maximum(N @ lamp, 0))[:, None] * [.92, 1., .86] + (thin * e * .10)[:, None] * [1, .16, .07] + (.42 * sun * shine)[:, None] * [.92, 1., .92]
         t.glow = np.clip(lit, 0, 1) ** (1 / 2.2)
         out.append((b, t))
     return sheet(out, S)
@@ -900,7 +900,7 @@ def officer_clips(r):
 
 
 # He waits with the cord wound round a finger, as anybody would. When he hears you: head level, hands ready.
-QUEUE = dict(face=(2, 7, -8, 1), chest=(9, 3, -4), pelvis=(-5, -2, 0), hips=(.012, 0, -.012), clav_l=(0, 7, 0), clav_r=(0, -3, 0), arm_l=(-2, 6, 0), arm_r=(-10, 14, 0), elbow_l=(12,), elbow_r=(95,), hand_l=(10, 0, 20), hand_r=(28, 0, -30), fist_l=(.25,), fist_r=(.42,), pole_r=(.75, .25, -.7), reach_r=(0, 0, 0, 1), foot_l=(-.045, -.03, 0, 0, 5), foot_r=(.045, .04, 0, 0, -14))
+QUEUE = dict(face=(9, 7, -8, 1), chest=(9, 3, -4), pelvis=(-5, -2, 0), hips=(.012, 0, -.012), clav_l=(0, 7, 0), clav_r=(0, -3, 0), arm_l=(-2, 6, 0), arm_r=(-10, 14, 0), elbow_l=(12,), elbow_r=(95,), hand_l=(10, 0, 20), hand_r=(28, 0, -30), fist_l=(.25,), fist_r=(.42,), pole_r=(.75, .25, -.7), reach_r=(0, 0, 0, 1), foot_l=(-.045, -.03, 0, 0, 5), foot_r=(.045, .04, 0, 0, -14))
 AIM = dict(face=(14, 0, 0, 1), chest=(17, 0, 0), pelvis=(5, 0, 0), hips=(0, -.02, -.045), clav_l=(0, -5, 0), clav_r=(0, 5, 0), arm_l=(-24, 17, 0), arm_r=(-18, 19, 0), elbow_l=(40,), elbow_r=(48,), hand_l=(-14, 0, 0), hand_r=(-14, 0, 0), fist_l=(-.15,), fist_r=(-.15,), reach_l=(0, 0, 0, 0), reach_r=(0, 0, 0, 0))
 STAND = dict(foot_l=(-.025, -.10, 0, 0, 5), foot_r=(.025, .09, 0, 0, -12))
 FLAT = dict(face=(-60, 6, 0, 1), chest=(-92, 0, 0), pelvis=(-86, 0, 0), hips=(0, .36, -.800), clav_l=(0, 0, 0), clav_r=(0, 0, 0), arm_l=(-60, 30, 0), arm_r=(-60, 30, 0), elbow_l=(60,), elbow_r=(60,), hand_l=(25, 0, 0), hand_r=(25, 0, 0), fist_l=(.6,), fist_r=(.6,), limp=(0,), pole_l=(.8, .1, -.6), pole_r=(.8, .1, -.6),
@@ -918,15 +918,15 @@ def rides(r, secs, keys, at, *bones, **add):
 def held_clips(r):
     c, both = {}, lambda *f: lambda t: sum(g(t) for g in f)
     grips = lambda secs, keys, **kw: dict(reach_r=rides(r, secs, keys, MOUTH + OUT * .040 + [-.050, -.012, .010], 'head', **kw), reach_l=rides(r, secs, keys, MOUTH + OUT * .012 + [.052, -.026, -.004], 'head', **kw))
-    at = MOUTH + [.004, -.030, -.232]                              # the bottom of the loop
+    at = MOUTH + [-.012, -.036, -.228]                              # the bottom of the loop
     # half asleep on his feet: once in a while the head goes, and comes back
     T = 6
-    k = {0: QUEUE, 3.5: dict(face=(2, 7, -8, 1)), 4.1: dict(face=(17, 10, -8, 1)), 4.3: dict(face=(-3, 6, -8, 1)), 5: dict(face=(2, 7, -8, 1))}
+    k = {0: QUEUE, 3.5: dict(face=(9, 7, -8, 1)), 4.1: dict(face=(25, 10, -8, 1)), 4.3: dict(face=(3, 6, -8, 1)), 5: dict(face=(9, 7, -8, 1))}
     kw = dict(loop=True, hips=both(wave(T, (.024, 0, 0), 1, .2), wave(T, (.006, .010, 0), 2, .1)), chest=both(wave(T, (0, -3, 0), 1, .25), wave(T, (1.6, 0, 0), 2, .3)), pelvis=wave(T, (0, 2.5, 0), 1, .2), face=wave(T, (0, 4, 3, 0), 1, .33))
     twirl = lambda t: np.array([math.cos(t * math.pi * 4 / 3), 0, math.sin(t * math.pi * 4 / 3), 0]) * .013
     c['idle'] = clip(r, T, k, hand_r=wave(T, (0, 12, 22), 4, .1), reach_r=both(rides(r, T, k, at, 'head', 'neck_01', **kw), twirl), **kw)
     # and the head comes round, in its own time
-    k = {0: QUEUE, .3: dict(face=(2, 7, -8, 1), chest=(9, 3, -4)), 1.3: dict(face=(3, 0, 38, 1)), 2.4: dict(face=(2, -6, 90, 1), chest=(8, 1, 17)), 3.2: dict(face=(2, -6, 90, 1))}
+    k = {0: QUEUE, .3: dict(face=(9, 7, -8, 1), chest=(9, 3, -4)), 1.3: dict(face=(9, 0, 38, 1)), 2.4: dict(face=(7, -6, 90, 1), chest=(8, 1, 17)), 3.2: dict(face=(7, -6, 90, 1))}
     c['turn'] = clip(r, 3.2, k, reach_r=rides(r, 3.2, k, at, 'head', 'neck_01'))
     loose = {**QUEUE, 'reach_r': (0, 0, 0, 0)}
     c['twitch'] = clip(r, 22 / 30, {0: loose, 2 / 30: dict(face=(-14, -34, 32, 1), chest=(-6, -12, 14), clav_l=(0, -20, 0), clav_r=(0, 18, 0), arm_l=(-15, 38, 0), arm_r=(15, 42, 0), elbow_l=(80,), elbow_r=(70,), fist_l=(-.3,), fist_r=(-.3,)),
