@@ -124,11 +124,11 @@ export class Level {
   /** A solid block: pillars, kerbs, steps, lintels. tex may be {side, top}. under: can its underside be seen? */
   box(tex, x0, y0, z0, x1, y1, z1, { solid = true, other, floor = false, wall = false, under = y0 > 0.3, ...opt } = {}) {
     const t = typeof tex === 'string' ? { side: tex, top: tex } : tex, o = this.peels ? { other: other ?? 'wall', ...opt } : opt;
-    const ao = (_, b) => dark(b - y0, 0.5, 0.3), up = V(0, 1, 0), ys = lines(y0, y1), one = () => 1;
-    this.sheet(t.side, V(0, 0, z1), V(1, 0, 0), up, lines(x0, x1), ys, ao, o);
-    this.sheet(t.side, V(0, 0, z0), V(-1, 0, 0), up, lines(-x1, -x0), ys, ao, o);
-    this.sheet(t.side, V(x1, 0, 0), V(0, 0, -1), up, lines(-z1, -z0), ys, ao, o);
-    this.sheet(t.side, V(x0, 0, 0), V(0, 0, 1), up, lines(z0, z1), ys, ao, o);
+    const ao = (_, b) => dark(b, 0.5, 0.3), up = V(0, 1, 0), ys = lines(0, y1 - y0), one = () => 1;
+    this.sheet(t.side, V(0, y0, z1), V(1, 0, 0), up, lines(x0, x1), ys, ao, o);
+    this.sheet(t.side, V(0, y0, z0), V(-1, 0, 0), up, lines(-x1, -x0), ys, ao, o);
+    this.sheet(t.side, V(x1, y0, 0), V(0, 0, -1), up, lines(-z1, -z0), ys, ao, o);
+    this.sheet(t.side, V(x0, y0, 0), V(0, 0, 1), up, lines(z0, z1), ys, ao, o);
     this.sheet(t.top, V(0, y1, 0), V(0, 0, 1), V(1, 0, 0), lines(z0, z1), lines(x0, x1), one, o, (a, b) => [b, -a]);
     if (under) this.sheet(t.top, V(0, y0, 0), V(1, 0, 0), V(0, 0, 1), lines(x0, x1), lines(z0, z1), () => 0.6, o);
     if (solid) this.solid(x0, y0, z0, x1, y1, z1, { wall });
