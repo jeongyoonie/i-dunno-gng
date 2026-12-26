@@ -76,32 +76,39 @@ function build(g, cp) {
     L.box('concrete', -14, 2.5, z - 0.16, 14, UP, z + 0.16, { solid: false });
     for (const x of [-10.5, -3.5, 3.5, 10.5]) L.prop('pillar', x, z, { yaw: Math.PI / 2 * (Math.round(x * 2 + z) & 3) }).solid.wall = true;
   }
-  for (const [n, x, z, yaw] of [['b', -12.3, -8, 0], ['a', -7.6, -7.7, Math.PI], ['a', -0.9, -7.8, 0.03], ['b', 1.7, -8, Math.PI], ['a', 6.7, -7.7, 0.02], ['a', 12.5, -7.9, Math.PI],
-    ['a', -8.4, -18.2, 0], ['b', -1.2, -18.4, Math.PI], ['b', 6.2, -18.3, -0.04], ['a', 12.3, -18.2, Math.PI]]) L.prop('car_' + n, x, z, { yaw }).solid.wall = true;
+  // four lots, so that a torch only has to light the one it points at
+  for (const lot of [[['b', -12.3, -8, 0], ['a', -7.6, -7.7, Math.PI]], [['a', -0.9, -7.8, 0.03], ['b', 1.7, -8, Math.PI], ['a', 6.7, -7.7, 0.02], ['a', 12.5, -7.9, Math.PI]],
+    [['a', -8.4, -18.2, 0], ['b', -1.2, -18.4, Math.PI]], [['b', 6.2, -18.3, -0.04], ['a', 12.3, -18.2, Math.PI]]]) L.part(() => { for (const [n, x, z, yaw] of lot) L.prop('car_' + n, x, z, { yaw }).solid.wall = true; });
 
   // ── The way out, and the stairs behind it ──
-  L.room({ x0: -13.2, z0: -31.5, x1: -10, z1: -26.16, h: 4.8, wall: 'corridor', floor: 'terrazzo', ceil: 'concrete', skirt: null });
   const exit = L.door({ x: -11.6, z: -26.08, face: 's', prop: 'fire_door', w: 0.92, h: 2.05, swing: -1, locked: 'never', metal: true });
-  L.stairs({ x0: -13.2, z0: -30.4, x1: -12, z1: -27, y0: 2.4, y1: 0 });
-  L.box('concrete', -13.2, 2.2, -31.5, -10, 2.4, -30.4, { floor: true });
-  L.solid(-12.05, 0, -30.4, -11.95, 3.3, -27.9, { clear: true });
-  L.hole({ x: -10.8, z: -31.58, y: 0, face: 's', w: 0.94, h: 2.07, sill: 2.4, jamb: 'metal_paint' });       // in the wall of the stairwell, which begins a storey lower
-  L.door({ x: -10.8, z: -31.58, y: 2.4, face: 's', prop: 'fire_door', w: 0.92, h: 2.05, label: 'door', metal: true });
-  const shelf = L.prop('hall_table', -10.3, -28.6, { face: 'w' }), tel = landline(L, L.prop('landline', -10.32, -28.6, { y: shelf.box.max.y, face: 'w', live: true, solid: false }), { say: 'le_4_phone', cp: 'exit', after: leaving });
-  L.room({ x0: -12, z0: -34, x1: -9.6, z1: -31.66, y: 2.4, h: 2.4, wall: 'plasterboard', floor: 'carpet_tile', ceil: 'ceiling_tile' });
   L.decal('exit_sign', -11.6, 2.3, -25.995, 's', { w: 0.5, h: 0.2 });
+  let tel;
+  const well = L.part(() => {
+    L.room({ x0: -13.2, z0: -31.5, x1: -10, z1: -26.16, h: 4.8, wall: 'corridor', floor: 'terrazzo', ceil: 'concrete', skirt: null });
+    L.stairs({ x0: -13.2, z0: -30.4, x1: -12, z1: -27, y0: 2.4, y1: 0 });
+    L.box('concrete', -13.2, 2.2, -31.5, -10, 2.4, -30.4, { floor: true });
+    L.solid(-12.05, 0, -30.4, -11.95, 3.3, -27.9, { clear: true });
+    L.hole({ x: -10.8, z: -31.58, y: 0, face: 's', w: 0.94, h: 2.07, sill: 2.4, jamb: 'metal_paint' });       // in the wall of the stairwell, which begins a storey lower
+    L.door({ x: -10.8, z: -31.58, y: 2.4, face: 's', prop: 'fire_door', w: 0.92, h: 2.05, label: 'door', metal: true });
+    const shelf = L.prop('hall_table', -10.3, -28.6, { face: 'w' }), lamp = L.prop('bulkhead_light', -10, -27.4, { y: 2.3, face: 'w', solid: false });
+    tel = landline(L, L.prop('landline', -10.32, -28.6, { y: shelf.box.max.y, face: 'w', live: true, solid: false }), { say: 'le_4_phone', cp: 'exit', after: function* () {} });
+    L.light({ x: -10.3, y: 2.3, z: -27.4, color: 0xffd9a0, i: 3, d: 8, mesh: lamp.parts.lamp });
+    L.decal('exit_sign', -10.8, 4.62, -31.49, 's', { w: 0.4, h: 0.16 }); L.light({ x: -10.9, y: 4.4, z: -31, color: 0x9ff0b8, i: 1, d: 4 });
+    L.room({ x0: -12, z0: -34, x1: -9.6, z1: -31.66, y: 2.4, h: 2.4, wall: 'plasterboard', floor: 'carpet_tile', ceil: 'ceiling_tile' });
+  });
 
   // ── A room nobody can get into, only a camera ──
-  L.room({ x0: 8.4, z0: 0.16, x1: 11.4, z1: 3.2, h: 2.4, wall: 'concrete', floor: 'concrete_floor', ceil: 'concrete', skirt: null });
-  L.sign('BOOTH DOOR', 9.75, 1.85, 0.165, 's', { w: 1.7, h: 0.34, fg: '#cfccc0' }); L.sign(CODE, 9.75, 1.25, 0.165, 's', { w: 1.7, h: 0.95, fg: '#cfccc0' });
-  L.light({ x: 10.6, y: 2, z: 1.8, color: 0xffd9a0, i: 1.2, d: 4 });
+  const plant = L.part(() => {
+    L.room({ x0: 8.4, z0: 0.16, x1: 11.4, z1: 3.2, h: 2.4, wall: 'concrete', floor: 'concrete_floor', ceil: 'concrete', skirt: null });
+    L.sign('BOOTH DOOR', 9.75, 1.85, 0.165, 's', { w: 1.7, h: 0.34, fg: '#cfccc0' }); L.sign(CODE, 9.75, 1.25, 0.165, 's', { w: 1.7, h: 0.95, fg: '#cfccc0' });
+    L.light({ x: 10.6, y: 2, z: 1.8, color: 0xffd9a0, i: 1.2, d: 4 });
+  });
 
   // ── Lamps ──
   const beacons = [[amb, V(-5.6, 2.3, 6.32), 0], [car, V(0.3, 1.66, 5.7), 2.2]].map(([o, at, off]) => ({ at, off, on: true, lamp: L.light({ x: at.x, y: at.y + 0.25, z: at.z, color: BLUE, i: 2, d: 7, mesh: o.parts.beacon, glow: 5 }) }));
   L.light({ x: -5.6, y: 2.1, z: 9, color: 0xfff0d8, i: 2.6, d: 4.5, mesh: amb.parts.lamp });
   L.light({ x: -11.6, y: 2.2, z: -25.6, color: 0x9ff0b8, i: 1.1, d: 5 });
-  const well = L.prop('bulkhead_light', -10, -27.4, { y: 2.3, face: 'w', solid: false });
-  L.light({ x: -10.3, y: 2.3, z: -27.4, color: 0xffd9a0, i: 3, d: 8, mesh: well.parts.lamp });
 
   /** The two shadowed lamps are for the two torches that matter. What they do not need is the blue light, going round. */
   const free = [0, 0];
@@ -167,13 +174,16 @@ function build(g, cp) {
     you.pos.copy(p.pos); you.yaw = you.toYaw = p.yaw + Math.PI;
     you.show(); him.show();
     for (const t of tv) t.face.visible = false;          // a camera that sees its own picture
-    you.obj.visible = him.obj.visible = true;
+    you.obj.visible = him.obj.visible = plant.visible = true;
     v.feed(cam, pic);
-    you.obj.visible = him.obj.visible = false;
+    you.obj.visible = him.obj.visible = plant.visible = false;
     for (const t of tv) t.face.visible = true;
   };
 
-  L.tick = () => { lamps(); cctv(); };
+  /** With the light off, eyes get used to the dark. */
+  const eyes = () => { const to = p.light || p.pos.z > 0.1 ? 0.2 : 1.3; v.sky.intensity += (to - v.sky.intensity) * Math.min(1, g.dt * (to > v.sky.intensity ? 0.7 : 5)); };
+
+  L.tick = () => { lamps(); cctv(); eyes(); well.visible = exit.open > 0 || p.pos.z < -26; };
 
   // ── The door out of the booth: a code, and a telephone cord wound round the handle ──
   L.box('metal_paint', 4.47, 0, 0.16, 4.52, 2.4, 0.21, { solid: false });
@@ -455,7 +465,6 @@ function build(g, cp) {
     yield 1.4;
     tel.ring();
   }
-  function* leaving() {}
   L.zone([-12, -33.5, -9.6, -31.7], () => g.run(function* () { yield g.fade(1, 1.2); g.goto(5); }), { y0: 2 });
 
   L.start = at => {
@@ -470,6 +479,7 @@ function build(g, cp) {
     if (at === 'booth') { p.put(4.4, 0, 2.3, -0.7); return watching(); }
     open = true; take();
     if (at === 'exit') { p.put(-11.3, 0, -27.4, 0); return stairwell(); }
+    v.sky.intensity = 1.3;
     if (at === 'arena') { p.put(3.95, 0, 0.9, 0); muster(); return bays(); }
     const { x, z, yaw } = down.at(-1);
     p.put(x - Math.sin(yaw) * 1.1, 0, z - Math.cos(yaw) * 1.1, yaw + Math.PI, -0.5);
