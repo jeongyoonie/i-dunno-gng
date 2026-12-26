@@ -3,4 +3,4 @@ __pycache__/
 *.blend1
 .shots/
 .superpowers/
-dist/web/
+dist/
