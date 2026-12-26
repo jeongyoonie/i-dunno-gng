@@ -1,6 +1,6 @@
 # Stay on the line
 
-**Unfinished:** only the first of six chapters is complete so far, and the rest of this page describes the finished game. See [HANDOFF.md](HANDOFF.md) (spoilers).
+**Unfinished:** three of six chapters are complete so far, and the rest of this page describes the finished game. See [HANDOFF.md](HANDOFF.md) (spoilers).
 
 A first-person horror story for the browser. About an hour, best in one sitting, with headphones, in the dark.
 
