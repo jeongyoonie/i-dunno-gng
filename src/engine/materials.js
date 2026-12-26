@@ -94,7 +94,15 @@ export function reflective(m) {
 export function inHand(m) {
   m.customProgramCacheKey = () => 'hand';
   m.onBeforeCompile = s => {
+    s.uniforms.flOn = U.flOn;
     s.vertexShader = s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\ngl_Position.z=(gl_Position.z+gl_Position.w)*.04-gl_Position.w;');
+    // Your own light is on the far side of the phone: none of it falls on that hand, and it does not blind you off the other. What comes back from the room lights the edges.
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float flOn;')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*flOn*.14*(1.-normal.z);')
+      .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace('getSpotLightInfo( spotLight, geometryPosition, directLight );', `$&
+        #if UNROLLED_LOOP_INDEX == 0
+          directLight.color=min(directLight.color,vec3(1.6))*smoothstep(.18,.34,distance(spotLight.position,geometryPosition));
+        #endif`));
   };
   return m;
 }

@@ -6,6 +6,7 @@ const EYE = 1.62, LOW = 0.92, R = 0.25;
 const SPEED = { crouch: 1.05, walk: 2.05, run: 3.95 }, STRIDE = { crouch: 0.62, walk: 0.74, run: 1.05 }, CARRY = { crouch: 1.5, walk: 5, run: 12 };
 const lerp = (a, b, t) => a + (b - a) * t, ease = (r, dt) => 1 - Math.exp(-r * dt), clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), tmp = new THREE.Vector3(), Z = new THREE.Vector3(0, 0, 1);
+const ELBOW = new THREE.Vector3(0.3, -0.44, -0.02), SWING = [[0, 0, 0, 0, 0, 0, 0], [0.3, 0.42, -0.1, -0.25, 0.02, 0.05, -0.12], [0.45, -0.34, 0.42, 0.1, -0.05, 0.16, -0.2], [0.58, -0.42, 0.46, 0.12, -0.05, 0.12, -0.18], [1, 0, 0, 0, 0, 0, 0]];
 
 export class Player {
   constructor(g) {
@@ -16,7 +17,7 @@ export class Player {
     this.rig.add(this.hands.hand_phone, this.hands.hand_hammer, this.hands.hands_cord);
     g.view.cam.add(this.rig);
     this.glow = new THREE.PointLight(0xa8c4e0, 0.03, 1.4, 2);      // the screen, on your chin and on the walls when you are close
-    this.glow.position.set(-0.16, -0.16, -0.3);
+    this.glow.position.set(-0.15, -0.05, -0.15);
     g.view.cam.add(this.glow);
     this.reset();
   }
@@ -24,7 +25,7 @@ export class Player {
   reset() {
     Object.assign(this, {
       yaw: 0, pitch: 0, height: EYE, crouch: false, stamina: 1, health: 1, light: false, hasPhone: true, hammer: false, cord: false, swing: 0, frozen: false, look: true,
-      hidden: null, breath: 1, holding: false, covered: 0, loud: 0, walked: 0, bob: 0, foot: 0, tired: 0, echo: 0, moving: false, still: 0, focus: null, speed: 1, kick: new THREE.Vector3(), lean: 0, shake: 0, aim: null, turned: 0, lastYaw: 0,
+      hidden: null, breath: 1, holding: false, covered: 0, loud: 0, walked: 0, bob: 0, foot: 0, tired: 0, echo: 0, moving: false, still: 0, focus: null, speed: 1, strain: 0, pulling: false, kick: new THREE.Vector3(), lean: 0, shake: 0, aim: null, turned: 0, lastYaw: 0,
     });
     this.vel.set(0, 0, 0);
   }
@@ -189,14 +190,26 @@ export class Player {
     this.sway.lerp(tmp.set(sx, sy, 0), ease(8, dt));
     const bx = Math.cos(this.bob) * this.amp * 0.35 + this.sway.x, by = -Math.abs(Math.sin(this.bob)) * this.amp * 0.5 + this.sway.y - br * 0.6, C = this.covered, tremble = (1 - this.health) * 0.004 + g.fear * 0.0035;
     const tr = f => (Math.sin(t * f) + Math.sin(t * f * 1.37)) * tremble;
-    h.hand_phone.visible = this.hasPhone; h.hand_hammer.visible = this.hammer && !this.cord && !this.hidden; h.hands_cord.visible = !!this.cord;
+    h.hand_phone.visible = this.hasPhone && !this.cord; h.hand_hammer.visible = this.hammer && !this.cord && !this.hidden; h.hands_cord.visible = !!this.cord;
     h.hand_phone.position.set(bx + tr(17) + C * 0.1, by + tr(21) - C * 0.05, C * 0.13);
     h.hand_phone.rotation.set(-C * 1.25 + tr(13), C * 0.5, C * 0.25);
-    const q = this.swing > 0 ? 1 - this.swing : 0, arc = Math.sin(Math.min(1, q * 1.25) * Math.PI);
-    h.hand_hammer.position.set(-bx - arc * 0.2, by + tr(19) + (q < 0.3 ? q * 0.5 : arc * 0.06), -arc * 0.24);
-    h.hand_hammer.rotation.set(q ? (q < 0.3 ? q * 2.6 : 0.8 - (q - 0.3) * 3.2) : 0, arc * 0.5, arc * 0.4);
-    h.hands_cord.position.set(bx + tr(29), by + tr(31), 0);
+    h.hand_hammer.position.set(-bx, by + tr(19), 0);
+    h.hand_hammer.rotation.set(0, 0, 0);
+    if (this.swing > 0) this.strike(h.hand_hammer, 1 - this.swing);
+    this.strain = lerp(this.strain, this.cord && (this.pulling || this.press > 0) ? 1 : 0, ease(8, dt));
+    const pull = this.strain;
+    h.hands_cord.position.set(bx + tr(29) + Math.sin(t * 47) * 0.0015 * pull, by + tr(31) + Math.sin(t * 61) * 0.0015 * pull, 0);
+    h.hands_cord.traverse(m => { if (m.morphTargetInfluences) m.morphTargetInfluences[0] = pull; });
     this.glow.intensity = this.hasPhone && !g.phone.dead ? 0.035 * (1 - C * 0.8) : 0;
+  }
+
+  // From the elbow: up beside the ear, down through the middle of the picture, and back. q 0..1
+  strike(o, q) {
+    let i = 1;
+    while (SWING[i][0] < q) i++;
+    const a = SWING[i - 1], b = SWING[i], u = (q - a[0]) / (b[0] - a[0]), k = i === 2 ? u * u : u * u * (3 - 2 * u), v = j => lerp(a[j], b[j], k);
+    o.rotation.set(v(1), v(2), v(3), 'YXZ');
+    o.position.add(ELBOW).sub(tmp.copy(ELBOW).applyEuler(o.rotation)).add(tmp.set(v(4), v(5), v(6)));
   }
 
   torch(dt) {
